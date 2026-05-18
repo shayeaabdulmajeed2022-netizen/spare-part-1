@@ -10,11 +10,17 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as OrdersRouteImport } from './routes/orders'
+import { Route as MaterialsWithOrdersRouteImport } from './routes/materials-with-orders'
 import { Route as IndexRouteImport } from './routes/index'
 
 const OrdersRoute = OrdersRouteImport.update({
   id: '/orders',
   path: '/orders',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MaterialsWithOrdersRoute = MaterialsWithOrdersRouteImport.update({
+  id: '/materials-with-orders',
+  path: '/materials-with-orders',
   getParentRoute: () => rootRouteImport,
 } as any)
 const IndexRoute = IndexRouteImport.update({
@@ -25,27 +31,31 @@ const IndexRoute = IndexRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/materials-with-orders': typeof MaterialsWithOrdersRoute
   '/orders': typeof OrdersRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/materials-with-orders': typeof MaterialsWithOrdersRoute
   '/orders': typeof OrdersRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/materials-with-orders': typeof MaterialsWithOrdersRoute
   '/orders': typeof OrdersRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/orders'
+  fullPaths: '/' | '/materials-with-orders' | '/orders'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/orders'
-  id: '__root__' | '/' | '/orders'
+  to: '/' | '/materials-with-orders' | '/orders'
+  id: '__root__' | '/' | '/materials-with-orders' | '/orders'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  MaterialsWithOrdersRoute: typeof MaterialsWithOrdersRoute
   OrdersRoute: typeof OrdersRoute
 }
 
@@ -56,6 +66,13 @@ declare module '@tanstack/react-router' {
       path: '/orders'
       fullPath: '/orders'
       preLoaderRoute: typeof OrdersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/materials-with-orders': {
+      id: '/materials-with-orders'
+      path: '/materials-with-orders'
+      fullPath: '/materials-with-orders'
+      preLoaderRoute: typeof MaterialsWithOrdersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/': {
@@ -70,6 +87,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  MaterialsWithOrdersRoute: MaterialsWithOrdersRoute,
   OrdersRoute: OrdersRoute,
 }
 export const routeTree = rootRouteImport
