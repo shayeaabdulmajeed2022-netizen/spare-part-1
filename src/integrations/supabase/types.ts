@@ -14,7 +14,126 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      indents: {
+        Row: {
+          code: string | null
+          created_at: string
+          description: string | null
+          id: number
+          images: Json
+          indent_no: string
+          name_of_materials: string | null
+          note: string | null
+          ordered_date: string | null
+          pr: string | null
+          quantity_no: number
+          sp: string | null
+          status: string | null
+          updated_at: string
+        }
+        Insert: {
+          code?: string | null
+          created_at?: string
+          description?: string | null
+          id?: number
+          images?: Json
+          indent_no: string
+          name_of_materials?: string | null
+          note?: string | null
+          ordered_date?: string | null
+          pr?: string | null
+          quantity_no?: number
+          sp?: string | null
+          status?: string | null
+          updated_at?: string
+        }
+        Update: {
+          code?: string | null
+          created_at?: string
+          description?: string | null
+          id?: number
+          images?: Json
+          indent_no?: string
+          name_of_materials?: string | null
+          note?: string | null
+          ordered_date?: string | null
+          pr?: string | null
+          quantity_no?: number
+          sp?: string | null
+          status?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      materials: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: number
+          images: Json
+          location: string | null
+          manufacturer_number: string | null
+          material_number: string
+          name: string
+          quantity: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: number
+          images?: Json
+          location?: string | null
+          manufacturer_number?: string | null
+          material_number: string
+          name: string
+          quantity?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: number
+          images?: Json
+          location?: string | null
+          manufacturer_number?: string | null
+          material_number?: string
+          name?: string
+          quantity?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      orders: {
+        Row: {
+          created_at: string
+          id: number
+          material_number: string
+          order_number: string
+          order_status: string
+          quantity: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: number
+          material_number: string
+          order_number: string
+          order_status: string
+          quantity?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: number
+          material_number?: string
+          order_number?: string
+          order_status?: string
+          quantity?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
