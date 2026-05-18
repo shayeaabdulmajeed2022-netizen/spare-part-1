@@ -1,26 +1,445 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import * as XLSX from "xlsx";
+import { Search, Package, Trash2, Upload, Edit, X, Image as ImageIcon, Menu, ChevronDown, FileSpreadsheet } from "lucide-react";
+import { AppHeader } from "@/components/parts/AppHeader";
+import { supabase } from "@/integrations/supabase/client";
+import { type Indent, type Material, imageUrl, listIndents, listMaterials, uploadFile } from "@/lib/parts-db";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/")({
-  component: Index,
+  head: () => ({
+    meta: [
+      { title: "إدارة المواد — قطع الغيار" },
+      { name: "description", content: "كتالوج المواد والمخزون مع البحث والفلترة وإدارة الصور." },
+    ],
+  }),
+  component: MaterialsPage,
 });
 
-// IMPORTANT: Replace this placeholder. For sites with multiple pages (About, Services, Contact, etc.),
-// create separate route files (about.tsx, services.tsx, contact.tsx) — don't put all pages in this file.
-function PlaceholderIndex() {
+function formatDate(dateStr: string | null) {
+  if (!dateStr) return "-";
+  const num = parseFloat(dateStr);
+  if (!isNaN(num) && num > 40000 && num < 60000) {
+    const excelEpoch = new Date(1899, 11, 30);
+    const d = new Date(excelEpoch.getTime() + num * 86400000);
+    return d.toLocaleDateString("en-GB");
+  }
+  const d = new Date(dateStr);
+  return isNaN(d.getTime()) ? dateStr : d.toLocaleDateString("en-GB");
+}
+
+function MaterialsPage() {
+  const [materials, setMaterials] = useState<Material[]>([]);
+  const [indents, setIndents] = useState<Indent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filterIndentNo, setFilterIndentNo] = useState("");
+  const [filterSP, setFilterSP] = useState("");
+  const [editing, setEditing] = useState<Material | null>(null);
+  const [showMenu, setShowMenu] = useState(false);
+  const [showBatch, setShowBatch] = useState(false);
+  const [batchImages, setBatchImages] = useState<File[]>([]);
+
+  async function refresh() {
+    try {
+      const [m, i] = await Promise.all([listMaterials(), listIndents()]);
+      setMaterials(m);
+      setIndents(i);
+    } catch (e: any) {
+      toast.error("فشل تحميل البيانات: " + e.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+  useEffect(() => { refresh(); }, []);
+
+  const getMaterialIndents = (mn: string) =>
+    indents.filter((i) => i.code === mn || i.name_of_materials?.toLowerCase().includes(mn.toLowerCase()));
+
+  const uniqueIndentNos = useMemo(
+    () => Array.from(new Set(indents.map((i) => i.indent_no).filter(Boolean))).sort(),
+    [indents],
+  );
+  const uniqueSPs = useMemo(
+    () => Array.from(new Set(indents.map((i) => i.sp).filter(Boolean) as string[])).sort(),
+    [indents],
+  );
+
+  const filtered = materials.filter((m) => {
+    const q = searchQuery.toLowerCase();
+    const matches =
+      m.name.toLowerCase().includes(q) ||
+      m.material_number.toLowerCase().includes(q) ||
+      (m.description?.toLowerCase().includes(q) ?? false) ||
+      (m.manufacturer_number?.toLowerCase().includes(q) ?? false);
+    if (!matches) return false;
+    if (filterIndentNo) {
+      const mi = getMaterialIndents(m.material_number);
+      if (!mi.some((i) => i.indent_no === filterIndentNo)) return false;
+    }
+    if (filterSP) {
+      const mi = getMaterialIndents(m.material_number);
+      if (!mi.some((i) => i.sp === filterSP)) return false;
+    }
+    return true;
+  });
+
+  async function handleExcelImport(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setBusy(true);
+    try {
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf);
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json<any>(ws);
+      let imp = 0, upd = 0;
+      for (const row of rows) {
+        const data = {
+          name: row["اسم المادة"] || row.name || "",
+          material_number: String(row["رقم المادة"] || row.material_number || "").trim(),
+          manufacturer_number: row["الرقم المصنعي"] || row.manufacturer_number || null,
+          description: row["الوصف"] || row.description || null,
+          location: row["موقع المادة"] || row.location || null,
+          quantity: parseInt(row["الكمية"] || row.quantity || "0") || 0,
+        };
+        if (!data.material_number) continue;
+        const existing = materials.find((m) => m.material_number === data.material_number);
+        if (existing) {
+          await supabase.from("materials").update(data).eq("id", existing.id);
+          upd++;
+        } else {
+          await supabase.from("materials").insert(data);
+          imp++;
+        }
+      }
+      toast.success(`تم! جديد: ${imp} | محدّث: ${upd}`);
+      refresh();
+    } catch (err: any) {
+      toast.error("خطأ في الاستيراد: " + err.message);
+    } finally {
+      setBusy(false);
+      e.target.value = "";
+    }
+  }
+
+  async function handleDeleteAll() {
+    if (!confirm("هل تريد حذف جميع المواد؟")) return;
+    const { error } = await supabase.from("materials").delete().neq("id", -1);
+    if (error) toast.error(error.message); else { toast.success("تم الحذف"); refresh(); }
+  }
+
+  async function saveEdit(m: Material) {
+    const { error } = await supabase.from("materials").update({
+      name: m.name, material_number: m.material_number,
+      manufacturer_number: m.manufacturer_number, description: m.description,
+      location: m.location, quantity: m.quantity,
+    }).eq("id", m.id);
+    if (error) toast.error(error.message);
+    else { toast.success("تم التحديث"); setEditing(null); refresh(); }
+  }
+
+  async function handleBatchImageUpload() {
+    if (!batchImages.length) return;
+    setBusy(true);
+    let ok = 0, skip = 0;
+    for (const file of batchImages) {
+      const code = file.name.match(/^([^.-]+)/)?.[1];
+      const mat = materials.find((m) => m.material_number === code);
+      if (!mat) { skip++; continue; }
+      try {
+        const key = await uploadFile(`materials/${mat.id}`, file);
+        await supabase.from("materials").update({ images: [...mat.images, key] }).eq("id", mat.id);
+        ok++;
+      } catch { skip++; }
+    }
+    toast.success(`تم رفع ${ok}، تخطي ${skip}`);
+    setBatchImages([]); setShowBatch(false); setBusy(false); refresh();
+  }
+
+  if (loading) {
+    return <div className="min-h-screen flex items-center justify-center bg-background">
+      <div className="animate-spin rounded-full h-12 w-12 border-4 border-primary border-t-transparent" />
+    </div>;
+  }
+
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+    <div className="min-h-screen bg-background text-foreground">
+      <AppHeader title="إدارة المواد" subtitle="نظام شامل لإدارة المواد والمخزون">
+        <div className="relative">
+          <button
+            onClick={() => setShowMenu((s) => !s)}
+            className="flex items-center gap-2 px-3 sm:px-4 py-2.5 bg-primary text-primary-foreground rounded-xl hover:opacity-90 shadow-lg"
+          >
+            <Menu className="w-5 h-5" />
+            <span className="font-semibold text-sm hidden sm:inline">القائمة</span>
+            <ChevronDown className={`w-4 h-4 transition-transform ${showMenu ? "rotate-180" : ""}`} />
+          </button>
+          {showMenu && (
+            <>
+              <div className="fixed inset-0 z-40" onClick={() => setShowMenu(false)} />
+              <div className="absolute left-0 mt-2 w-64 bg-card border border-border rounded-xl shadow-2xl overflow-hidden z-50">
+                <label className="flex items-center gap-3 px-4 py-3 hover:bg-muted cursor-pointer border-b border-border">
+                  <Upload className="w-5 h-5 text-green-500" />
+                  <span className="font-semibold text-sm">استيراد Excel</span>
+                  <input type="file" accept=".xlsx,.xls" disabled={busy} onChange={(e) => { handleExcelImport(e); setShowMenu(false); }} className="hidden" />
+                </label>
+                <button onClick={() => { setShowBatch(true); setShowMenu(false); }} className="flex items-center gap-3 px-4 py-3 hover:bg-muted w-full text-right border-b border-border">
+                  <ImageIcon className="w-5 h-5 text-purple-500" />
+                  <span className="font-semibold text-sm">رفع صور دفعة</span>
+                </button>
+                <button onClick={() => { handleDeleteAll(); setShowMenu(false); }} className="flex items-center gap-3 px-4 py-3 hover:bg-muted w-full text-right">
+                  <Trash2 className="w-5 h-5 text-destructive" />
+                  <span className="font-semibold text-sm text-destructive">حذف الكل</span>
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </AppHeader>
+
+      <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div className="relative mb-4">
+          <Search className="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+          <input
+            type="text"
+            placeholder="ابحث عن المواد..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full pr-12 pl-4 py-3 sm:py-4 bg-card border border-input rounded-xl focus:outline-none focus:ring-2 focus:ring-ring shadow-sm text-right"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+          <select value={filterIndentNo} onChange={(e) => setFilterIndentNo(e.target.value)} className="w-full px-4 py-3 bg-card border border-input rounded-xl focus:outline-none focus:ring-2 focus:ring-ring shadow-sm text-right">
+            <option value="">جميع INDENT.NO</option>
+            {uniqueIndentNos.map((n) => <option key={n} value={n!}>{n}</option>)}
+          </select>
+          <select value={filterSP} onChange={(e) => setFilterSP(e.target.value)} className="w-full px-4 py-3 bg-card border border-input rounded-xl focus:outline-none focus:ring-2 focus:ring-ring shadow-sm text-right">
+            <option value="">جميع SP</option>
+            {uniqueSPs.map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </div>
+
+        <div className="grid grid-cols-3 gap-3 sm:gap-6 mt-4 sm:mt-6">
+          <Stat label="إجمالي" value={materials.length} />
+          <Stat label="متوفرة" value={materials.filter((m) => m.quantity > 0).length} color="text-green-600" />
+          <Stat label="منتهية" value={materials.filter((m) => m.quantity === 0).length} color="text-red-600" />
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 mt-6">
+          {filtered.map((m) => {
+            const matIndents = getMaterialIndents(m.material_number);
+            return (
+              <article key={m.id} className="bg-card rounded-xl shadow-sm border border-border overflow-hidden hover:shadow-lg transition">
+                {m.images.length > 0 ? (
+                  <div className="relative h-48 bg-gradient-to-br from-muted to-muted/40 overflow-hidden border-b border-border">
+                    <div className="flex gap-0.5 h-full overflow-x-auto snap-x snap-mandatory">
+                      {m.images.map((k, i) => (
+                        <div key={i} className="flex-shrink-0 w-full h-full snap-center flex items-center justify-center p-2">
+                          <img src={imageUrl(k)} alt={`${m.name} ${i + 1}`} className="max-w-full max-h-full object-contain rounded-lg" loading="lazy" />
+                        </div>
+                      ))}
+                    </div>
+                    <div className="absolute top-2 right-2 px-2 py-1 bg-black/50 text-white text-xs rounded-full">{m.images.length} صورة</div>
+                  </div>
+                ) : (
+                  <div className="h-48 bg-gradient-to-br from-muted to-muted/40 flex items-center justify-center border-b border-border">
+                    <div className="text-center"><Package className="w-12 h-12 text-muted-foreground opacity-40 mx-auto" /><p className="text-xs text-muted-foreground mt-2">لا توجد صورة</p></div>
+                  </div>
+                )}
+                <div className="p-4 sm:p-6">
+                  <div className="flex items-start justify-between mb-3">
+                    <div className="flex-1">
+                      <h3 className="text-base sm:text-lg font-bold line-clamp-2">{m.name}</h3>
+                      <p className="text-xs sm:text-sm text-muted-foreground">رقم: {m.material_number}</p>
+                    </div>
+                    <span className={`px-2 sm:px-3 py-1 rounded-full text-xs font-semibold flex-shrink-0 mr-2 ${m.quantity > 0 ? "bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-300" : "bg-red-100 dark:bg-red-900/50 text-red-700 dark:text-red-300"}`}>{m.quantity}</span>
+                  </div>
+                  <div className="space-y-1 mb-3 text-xs sm:text-sm">
+                    {m.manufacturer_number && <p className="text-muted-foreground"><span className="font-semibold">رقم مصنعي:</span> {m.manufacturer_number}</p>}
+                    {m.location && <p className="text-muted-foreground"><span className="font-semibold">موقع:</span> {m.location}</p>}
+                    {m.description && <p className="text-muted-foreground line-clamp-2"><span className="font-semibold">وصف:</span> {m.description}</p>}
+                  </div>
+                  {matIndents.length > 0 && (
+                    <div className="mb-3">
+                      <div className="flex items-center gap-2 mb-2"><div className="w-1.5 h-4 bg-indigo-500 rounded-full" /><p className="text-xs font-bold">الطلبات المعلقة ({matIndents.length})</p></div>
+                      <div className="space-y-2 max-h-64 overflow-y-auto">
+                        {matIndents.slice(0, 3).map((i, idx) => (
+                          <div key={idx} className="bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 rounded-xl overflow-hidden">
+                            <div className="flex items-center justify-between px-3 py-2 bg-indigo-100/70 dark:bg-indigo-900/40 border-b border-indigo-200 dark:border-indigo-800">
+                              <span className="text-xs font-bold text-indigo-800 dark:text-indigo-200">INDENT: {i.indent_no}</span>
+                              {i.status && <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-card">{i.status}</span>}
+                            </div>
+                            <div className="px-3 py-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
+                              {i.ordered_date && <span><b>التاريخ:</b> {formatDate(i.ordered_date)}</span>}
+                              {i.quantity_no > 0 && <span><b>الكمية:</b> {i.quantity_no}</span>}
+                              {i.sp && <span><b>SP:</b> {i.sp}</span>}
+                              {i.pr && <span><b>PR:</b> {i.pr}</span>}
+                            </div>
+                          </div>
+                        ))}
+                        {matIndents.length > 3 && <p className="text-xs text-center text-muted-foreground">+{matIndents.length - 3} طلبات أخرى</p>}
+                      </div>
+                    </div>
+                  )}
+                  <button onClick={() => setEditing(m)} className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-primary text-primary-foreground rounded-lg hover:opacity-90 font-semibold text-sm">
+                    <Edit className="w-4 h-4" /> تحرير
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+
+        {filtered.length === 0 && (
+          <div className="text-center py-16">
+            <Package className="w-16 h-16 text-muted-foreground opacity-30 mx-auto mb-4" />
+            <p className="text-muted-foreground text-lg">لا توجد مواد</p>
+            <p className="text-sm text-muted-foreground mt-2">قم باستيراد ملف Excel من القائمة لإضافة مواد</p>
+          </div>
+        )}
+      </main>
+
+      {editing && <EditModal material={editing} onClose={() => setEditing(null)} onSave={saveEdit} onRefresh={refresh} />}
+      {showBatch && (
+        <BatchImageModal
+          materials={materials}
+          batchImages={batchImages}
+          setBatchImages={setBatchImages}
+          busy={busy}
+          onClose={() => { setShowBatch(false); setBatchImages([]); }}
+          onUpload={handleBatchImageUpload}
+        />
+      )}
     </div>
   );
 }
 
-function Index() {
-  return <PlaceholderIndex />;
+function Stat({ label, value, color = "" }: { label: string; value: number; color?: string }) {
+  return (
+    <div className="bg-card p-3 sm:p-6 rounded-xl shadow-sm border border-border">
+      <p className="text-xs sm:text-sm text-muted-foreground mb-1">{label}</p>
+      <p className={`text-xl sm:text-3xl font-bold ${color}`}>{value}</p>
+    </div>
+  );
+}
+
+function EditModal({ material, onClose, onSave, onRefresh }: { material: Material; onClose: () => void; onSave: (m: Material) => void; onRefresh: () => void }) {
+  const [m, setM] = useState<Material>(material);
+  const [uploading, setUploading] = useState(false);
+  async function uploadOne(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    setUploading(true);
+    try {
+      const keys: string[] = [];
+      for (const f of files) keys.push(await uploadFile(`materials/${m.id}`, f));
+      const next = [...m.images, ...keys];
+      await supabase.from("materials").update({ images: next }).eq("id", m.id);
+      setM({ ...m, images: next });
+      onRefresh();
+      toast.success("تم رفع الصور");
+    } catch (err: any) { toast.error(err.message); }
+    finally { setUploading(false); e.target.value = ""; }
+  }
+  async function removeImage(key: string) {
+    const next = m.images.filter((k) => k !== key);
+    await supabase.from("materials").update({ images: next }).eq("id", m.id);
+    await supabase.storage.from("parts-images").remove([key]);
+    setM({ ...m, images: next });
+    onRefresh();
+  }
+  return (
+    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+      <div className="bg-card rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+        <div className="border-b border-border px-6 py-4 flex items-center justify-between sticky top-0 bg-card">
+          <h2 className="text-2xl font-bold">تحرير المادة</h2>
+          <button onClick={onClose} className="p-2 hover:bg-muted rounded-lg"><X className="w-6 h-6" /></button>
+        </div>
+        <div className="p-6 space-y-4">
+          <Field label="اسم المادة"><input value={m.name} onChange={(e) => setM({ ...m, name: e.target.value })} className="w-full px-4 py-3 bg-background border border-input rounded-xl focus:outline-none focus:ring-2 focus:ring-ring" /></Field>
+          <Field label="رقم المادة"><input value={m.material_number} onChange={(e) => setM({ ...m, material_number: e.target.value })} className="w-full px-4 py-3 bg-background border border-input rounded-xl focus:outline-none focus:ring-2 focus:ring-ring" /></Field>
+          <Field label="الرقم المصنعي"><input value={m.manufacturer_number || ""} onChange={(e) => setM({ ...m, manufacturer_number: e.target.value })} className="w-full px-4 py-3 bg-background border border-input rounded-xl focus:outline-none focus:ring-2 focus:ring-ring" /></Field>
+          <Field label="الوصف"><textarea rows={3} value={m.description || ""} onChange={(e) => setM({ ...m, description: e.target.value })} className="w-full px-4 py-3 bg-background border border-input rounded-xl focus:outline-none focus:ring-2 focus:ring-ring resize-none" /></Field>
+          <Field label="موقع المادة"><input value={m.location || ""} onChange={(e) => setM({ ...m, location: e.target.value })} className="w-full px-4 py-3 bg-background border border-input rounded-xl focus:outline-none focus:ring-2 focus:ring-ring" /></Field>
+          <Field label="الكمية"><input type="number" value={m.quantity} onChange={(e) => setM({ ...m, quantity: parseInt(e.target.value) || 0 })} className="w-full px-4 py-3 bg-background border border-input rounded-xl focus:outline-none focus:ring-2 focus:ring-ring" /></Field>
+
+          <div>
+            <label className="block text-sm font-semibold mb-2">الصور ({m.images.length})</label>
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 mb-3">
+              {m.images.map((k) => (
+                <div key={k} className="relative group aspect-square bg-muted rounded-lg overflow-hidden border border-border">
+                  <img src={imageUrl(k)} className="w-full h-full object-cover" alt="" />
+                  <button onClick={() => removeImage(k)} className="absolute top-1 right-1 p-1 bg-destructive text-white rounded-full opacity-0 group-hover:opacity-100"><X className="w-3 h-3" /></button>
+                </div>
+              ))}
+            </div>
+            <label className="flex items-center justify-center gap-2 px-4 py-3 border-2 border-dashed border-border rounded-xl cursor-pointer hover:bg-muted">
+              <ImageIcon className="w-5 h-5" />
+              <span className="text-sm font-semibold">{uploading ? "جاري الرفع..." : "إضافة صور"}</span>
+              <input type="file" accept="image/*" multiple onChange={uploadOne} className="hidden" disabled={uploading} />
+            </label>
+          </div>
+
+          <div className="flex gap-3 pt-4">
+            <button onClick={onClose} className="flex-1 px-6 py-3 bg-muted text-foreground rounded-xl hover:bg-muted/80 font-semibold">إلغاء</button>
+            <button onClick={() => onSave(m)} className="flex-1 px-6 py-3 bg-primary text-primary-foreground rounded-xl hover:opacity-90 font-semibold">حفظ التغييرات</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return <div><label className="block text-sm font-semibold mb-2">{label}</label>{children}</div>;
+}
+
+function BatchImageModal({ materials, batchImages, setBatchImages, busy, onClose, onUpload }: {
+  materials: Material[]; batchImages: File[]; setBatchImages: (f: File[]) => void; busy: boolean; onClose: () => void; onUpload: () => void;
+}) {
+  return (
+    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+      <div className="bg-card rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
+        <div className="border-b border-border px-6 py-4 flex items-center justify-between sticky top-0 bg-card">
+          <div><h2 className="text-2xl font-bold">رفع صور دفعة واحدة</h2><p className="text-sm text-muted-foreground mt-1">سمِّ كل صورة برقم المادة (مثال: 12345.jpg)</p></div>
+          <button onClick={onClose} className="p-2 hover:bg-muted rounded-lg"><X className="w-6 h-6" /></button>
+        </div>
+        <div className="p-6">
+          <label className="flex flex-col items-center justify-center w-full h-40 border-2 border-dashed border-border rounded-xl hover:border-primary cursor-pointer bg-muted/30">
+            <FileSpreadsheet className="w-10 h-10 text-muted-foreground mb-2" />
+            <p className="text-sm font-medium">اضغط لاختيار الصور</p>
+            <input type="file" accept="image/*" multiple onChange={(e) => setBatchImages(Array.from(e.target.files || []))} className="hidden" />
+          </label>
+          {batchImages.length > 0 && (
+            <div className="mt-6">
+              <p className="text-sm font-semibold mb-3">الصور المحددة ({batchImages.length})</p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 max-h-80 overflow-y-auto p-2">
+                {batchImages.map((img, i) => {
+                  const code = img.name.match(/^([^.-]+)/)?.[1];
+                  const mat = materials.find((m) => m.material_number === code);
+                  return (
+                    <div key={i} className={`border-2 rounded-lg p-2 ${mat ? "border-green-500 bg-green-500/10" : "border-destructive bg-destructive/10"}`}>
+                      <img src={URL.createObjectURL(img)} alt="" className="w-full h-20 object-cover rounded" />
+                      <p className="text-xs mt-1 font-semibold truncate">{code || "?"}</p>
+                      <p className={`text-[10px] truncate ${mat ? "text-green-600" : "text-destructive"}`}>{mat?.name || "لم يتم العثور"}</p>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          <div className="flex gap-3 mt-6">
+            <button onClick={onClose} className="flex-1 px-6 py-3 bg-muted rounded-xl hover:bg-muted/80 font-semibold">إلغاء</button>
+            <button onClick={onUpload} disabled={busy || !batchImages.length} className="flex-1 px-6 py-3 bg-primary text-primary-foreground rounded-xl hover:opacity-90 font-semibold disabled:opacity-50">
+              {busy ? "جاري الرفع..." : "رفع الصور"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 }
