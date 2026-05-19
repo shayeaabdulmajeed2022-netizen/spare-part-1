@@ -53,6 +53,7 @@ function IndentsPage() {
   const [editing, setEditing] = useState<Indent | null>(null);
   const [creating, setCreating] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
+  const [progress, setProgress] = useState<{ label: string; current: number; total: number } | null>(null);
 
   async function refresh() {
     try {
