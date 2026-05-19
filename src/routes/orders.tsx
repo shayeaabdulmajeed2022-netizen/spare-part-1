@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import * as XLSX from "xlsx";
 import { Search, Upload, FileSpreadsheet } from "lucide-react";
 import { AppHeader } from "@/components/parts/AppHeader";
+import { ProgressOverlay } from "@/components/parts/ProgressOverlay";
 import { supabase } from "@/integrations/supabase/client";
 import { type Order, listOrders, listMaterials } from "@/lib/parts-db";
 import { toast } from "sonner";
@@ -26,6 +27,7 @@ function OrdersPage() {
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<{ label: string; current: number; total: number } | null>(null);
 
   async function refresh() {
     const [o, m] = await Promise.all([listOrders(), listMaterials()]);
@@ -48,12 +50,21 @@ function OrdersPage() {
         quantity: Number(r.quantity || r["الكمية"] || 0) || 0,
       })).filter((o) => o.material_number && o.order_number && o.order_status);
       if (!parsed.length) { toast.error("لا توجد بيانات صالحة"); return; }
-      const { error } = await supabase.from("orders").upsert(parsed, { onConflict: "material_number,order_number" });
-      if (error) throw error;
+
+      setProgress({ label: "جاري رفع الطلبات...", current: 0, total: parsed.length });
+      const BATCH = 100;
+      let done = 0;
+      for (let i = 0; i < parsed.length; i += BATCH) {
+        const chunk = parsed.slice(i, i + BATCH);
+        const { error } = await supabase.from("orders").upsert(chunk, { onConflict: "material_number,order_number" });
+        if (error) throw error;
+        done += chunk.length;
+        setProgress({ label: "جاري رفع الطلبات...", current: done, total: parsed.length });
+      }
       toast.success(`تم رفع ${parsed.length} طلب`);
       refresh();
     } catch (err: any) { toast.error(err.message); }
-    finally { setBusy(false); e.target.value = ""; }
+    finally { setBusy(false); setProgress(null); e.target.value = ""; }
   }
 
   const filtered = orders.filter((o) => {
@@ -65,6 +76,7 @@ function OrdersPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
+      {progress && <ProgressOverlay {...progress} />}
       <AppHeader title="حالة الطلبات" subtitle="إدارة وتتبع طلبات المواد" accent="purple">
         <label className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-purple-500 to-purple-600 text-white rounded-xl hover:opacity-90 shadow-lg cursor-pointer">
           {busy ? <div className="animate-spin h-5 w-5 border-2 border-white border-t-transparent rounded-full" /> : <Upload className="w-5 h-5" />}

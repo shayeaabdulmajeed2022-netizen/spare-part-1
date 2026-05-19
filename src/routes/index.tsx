@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
 import { Search, Package, Trash2, Upload, Edit, X, Image as ImageIcon, Menu, ChevronDown, FileSpreadsheet } from "lucide-react";
 import { AppHeader } from "@/components/parts/AppHeader";
+import { ProgressOverlay } from "@/components/parts/ProgressOverlay";
 import { supabase } from "@/integrations/supabase/client";
 import { type Indent, type Material, imageUrl, listIndents, listMaterials, uploadFile } from "@/lib/parts-db";
 import { toast } from "sonner";
@@ -41,6 +42,7 @@ function MaterialsPage() {
   const [showMenu, setShowMenu] = useState(false);
   const [showBatch, setShowBatch] = useState(false);
   const [batchImages, setBatchImages] = useState<File[]>([]);
+  const [progress, setProgress] = useState<{ label: string; current: number; total: number } | null>(null);
 
   async function refresh() {
     try {
@@ -128,9 +130,11 @@ function MaterialsPage() {
 
       let imp = 0, upd = 0, fail = 0;
       const errors: string[] = [];
+      setProgress({ label: "جاري استيراد المواد...", current: 0, total: items.length });
 
       // Process in parallel batches
       const BATCH = 25;
+      let done = 0;
       for (let i = 0; i < items.length; i += BATCH) {
         const batch = items.slice(i, i + BATCH);
         await Promise.all(
@@ -152,6 +156,8 @@ function MaterialsPage() {
             }
           }),
         );
+        done += batch.length;
+        setProgress({ label: "جاري استيراد المواد...", current: done, total: items.length });
       }
 
       const msg = `تم! جديد: ${imp} | محدّث: ${upd}${fail ? ` | فشل: ${fail}` : ""}`;
@@ -162,6 +168,7 @@ function MaterialsPage() {
       toast.error("خطأ في الاستيراد: " + err.message);
     } finally {
       setBusy(false);
+      setProgress(null);
       e.target.value = "";
     }
   }
@@ -185,19 +192,24 @@ function MaterialsPage() {
   async function handleBatchImageUpload() {
     if (!batchImages.length) return;
     setBusy(true);
-    let ok = 0, skip = 0;
+    setProgress({ label: "جاري رفع الصور...", current: 0, total: batchImages.length });
+    let ok = 0, skip = 0, done = 0;
     for (const file of batchImages) {
       const code = file.name.match(/^([^.-]+)/)?.[1];
       const mat = materials.find((m) => m.material_number === code);
-      if (!mat) { skip++; continue; }
-      try {
-        const key = await uploadFile(`materials/${mat.id}`, file);
-        await supabase.from("materials").update({ images: [...mat.images, key] }).eq("id", mat.id);
-        ok++;
-      } catch { skip++; }
+      if (!mat) { skip++; }
+      else {
+        try {
+          const key = await uploadFile(`materials/${mat.id}`, file);
+          await supabase.from("materials").update({ images: [...mat.images, key] }).eq("id", mat.id);
+          ok++;
+        } catch { skip++; }
+      }
+      done++;
+      setProgress({ label: "جاري رفع الصور...", current: done, total: batchImages.length });
     }
     toast.success(`تم رفع ${ok}، تخطي ${skip}`);
-    setBatchImages([]); setShowBatch(false); setBusy(false); refresh();
+    setBatchImages([]); setShowBatch(false); setBusy(false); setProgress(null); refresh();
   }
 
   if (loading) {
@@ -208,6 +220,7 @@ function MaterialsPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
+      {progress && <ProgressOverlay {...progress} />}
       <AppHeader title="إدارة المواد" subtitle="نظام شامل لإدارة المواد والمخزون">
         <div className="relative">
           <button

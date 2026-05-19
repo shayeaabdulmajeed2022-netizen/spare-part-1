@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
 import { Search, FileText, Trash2, Upload, Edit, X, Image as ImageIcon, Menu, ChevronDown, Plus } from "lucide-react";
 import { AppHeader } from "@/components/parts/AppHeader";
+import { ProgressOverlay } from "@/components/parts/ProgressOverlay";
 import { supabase } from "@/integrations/supabase/client";
 import { type Indent, imageUrl, listIndents, uploadFile } from "@/lib/parts-db";
 import { toast } from "sonner";
@@ -52,6 +53,7 @@ function IndentsPage() {
   const [editing, setEditing] = useState<Indent | null>(null);
   const [creating, setCreating] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
+  const [progress, setProgress] = useState<{ label: string; current: number; total: number } | null>(null);
 
   async function refresh() {
     try {
@@ -94,37 +96,52 @@ function IndentsPage() {
       const buf = await file.arrayBuffer();
       const wb = XLSX.read(buf);
       const ws = wb.Sheets[wb.SheetNames[0]];
-      const rows = XLSX.utils.sheet_to_json<any>(ws);
-      let imp = 0, upd = 0;
-      for (const row of rows) {
-        const data = {
-          indent_no: String(row["INDENT.NO"] || row["INDENT NO"] || row.indent_no || "").trim(),
-          ordered_date: row["ORDERED DATE"] || row["DATE"] || row.ordered_date || null,
-          code: row["CODE"] || row.code || null,
-          description: row["DESCRIPTION"] || row.description || null,
-          name_of_materials: row["NAME OF MATERIALS"] || row["NAME"] || row.name_of_materials || null,
-          quantity_no: parseInt(row["QUANTITY NO"] || row["QUANTITY"] || row.quantity_no || "0") || 0,
-          sp: row["SP"] || row.sp || null,
-          pr: row["PR"] || row.pr || null,
-          status: row["STATUS"] || row.status || null,
-          note: row["NOTE"] || row.note || null,
-        };
-        if (!data.indent_no) continue;
-        const existing = indents.find((i) => i.indent_no === data.indent_no && i.code === data.code);
-        if (existing) {
-          await supabase.from("indents").update(data).eq("id", existing.id);
-          upd++;
-        } else {
-          await supabase.from("indents").insert(data);
-          imp++;
-        }
+      const rows = XLSX.utils.sheet_to_json<any>(ws, { defval: "" });
+      const items = rows.map((row) => ({
+        indent_no: String(row["INDENT.NO"] || row["INDENT NO"] || row.indent_no || "").trim(),
+        ordered_date: row["ORDERED DATE"] || row["DATE"] || row.ordered_date || null,
+        code: row["CODE"] || row.code || null,
+        description: row["DESCRIPTION"] || row.description || null,
+        name_of_materials: row["NAME OF MATERIALS"] || row["NAME"] || row.name_of_materials || null,
+        quantity_no: parseInt(row["QUANTITY NO"] || row["QUANTITY"] || row.quantity_no || "0") || 0,
+        sp: row["SP"] || row.sp || null,
+        pr: row["PR"] || row.pr || null,
+        status: row["STATUS"] || row.status || null,
+        note: row["NOTE"] || row.note || null,
+      })).filter((d) => d.indent_no);
+
+      if (!items.length) { toast.error("لا توجد بيانات صالحة"); return; }
+
+      let imp = 0, upd = 0, fail = 0;
+      setProgress({ label: "جاري استيراد الإندنتات...", current: 0, total: items.length });
+      const BATCH = 25;
+      let done = 0;
+      for (let i = 0; i < items.length; i += BATCH) {
+        const batch = items.slice(i, i + BATCH);
+        await Promise.all(batch.map(async (data) => {
+          try {
+            const existing = indents.find((i) => i.indent_no === data.indent_no && i.code === data.code);
+            if (existing) {
+              const { error } = await supabase.from("indents").update(data).eq("id", existing.id);
+              if (error) throw error;
+              upd++;
+            } else {
+              const { error } = await supabase.from("indents").insert(data);
+              if (error) throw error;
+              imp++;
+            }
+          } catch { fail++; }
+        }));
+        done += batch.length;
+        setProgress({ label: "جاري استيراد الإندنتات...", current: done, total: items.length });
       }
-      toast.success(`تم! جديد: ${imp} | محدّث: ${upd}`);
+      toast.success(`تم! جديد: ${imp} | محدّث: ${upd}${fail ? ` | فشل: ${fail}` : ""}`);
       refresh();
     } catch (err: any) {
       toast.error("خطأ في الاستيراد: " + err.message);
     } finally {
       setBusy(false);
+      setProgress(null);
       e.target.value = "";
     }
   }
@@ -167,6 +184,7 @@ function IndentsPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
+      {progress && <ProgressOverlay {...progress} />}
       <AppHeader title="إدارة الإندنتات" subtitle="طلبات الإندنت وحالاتها" accent="indigo">
         <button
           onClick={() => setCreating(true)}
