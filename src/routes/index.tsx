@@ -168,6 +168,7 @@ function MaterialsPage() {
       toast.error("خطأ في الاستيراد: " + err.message);
     } finally {
       setBusy(false);
+      setProgress(null);
       e.target.value = "";
     }
   }
