@@ -80,6 +80,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "twitter:site", content: "@Lovable" },
+      { name: "twitter:title", content: "إدارة قطع الغيار" },
+      { name: "twitter:description", content: "نظام شامل لإدارة المواد والطلبات والإندنتات" },
+      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/a1d67912-0292-4053-a02a-71635257eb5e/id-preview-5f943fea--16904f9b-3403-4faf-a5c5-5c13cce8ffbd.lovable.app-1779177838119.png" },
+      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/a1d67912-0292-4053-a02a-71635257eb5e/id-preview-5f943fea--16904f9b-3403-4faf-a5c5-5c13cce8ffbd.lovable.app-1779177838119.png" },
     ],
     links: [
       {
