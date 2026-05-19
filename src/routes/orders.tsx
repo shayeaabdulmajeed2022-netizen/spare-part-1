@@ -76,6 +76,7 @@ function OrdersPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
+      {progress && <ProgressOverlay {...progress} />}
       <AppHeader title="حالة الطلبات" subtitle="إدارة وتتبع طلبات المواد" accent="purple">
         <label className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-purple-500 to-purple-600 text-white rounded-xl hover:opacity-90 shadow-lg cursor-pointer">
           {busy ? <div className="animate-spin h-5 w-5 border-2 border-white border-t-transparent rounded-full" /> : <Upload className="w-5 h-5" />}
