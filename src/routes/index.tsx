@@ -94,28 +94,69 @@ function MaterialsPage() {
       const buf = await file.arrayBuffer();
       const wb = XLSX.read(buf);
       const ws = wb.Sheets[wb.SheetNames[0]];
-      const rows = XLSX.utils.sheet_to_json<any>(ws);
-      let imp = 0, upd = 0;
-      for (const row of rows) {
-        const data = {
-          name: row["اسم المادة"] || row.name || "",
-          material_number: String(row["رقم المادة"] || row.material_number || "").trim(),
-          manufacturer_number: row["الرقم المصنعي"] || row.manufacturer_number || null,
-          description: row["الوصف"] || row.description || null,
-          location: row["موقع المادة"] || row.location || null,
-          quantity: parseInt(row["الكمية"] || row.quantity || "0") || 0,
-        };
-        if (!data.material_number) continue;
-        const existing = materials.find((m) => m.material_number === data.material_number);
-        if (existing) {
-          await supabase.from("materials").update(data).eq("id", existing.id);
-          upd++;
-        } else {
-          await supabase.from("materials").insert(data);
-          imp++;
-        }
+      const rows = XLSX.utils.sheet_to_json<any>(ws, { defval: "" });
+
+      // Normalize all rows first
+      const items = rows
+        .map((row) => ({
+          name: String(row["اسم المادة"] ?? row.name ?? "").trim(),
+          material_number: String(row["رقم المادة"] ?? row.material_number ?? "").trim(),
+          manufacturer_number: String(row["الرقم المصنعي"] ?? row.manufacturer_number ?? "").trim() || null,
+          description: String(row["الوصف"] ?? row.description ?? "").trim() || null,
+          location: String(row["موقع المادة"] ?? row.location ?? "").trim() || null,
+          quantity: parseInt(String(row["الكمية"] ?? row.quantity ?? "0")) || 0,
+        }))
+        .filter((d) => d.material_number);
+
+      if (!items.length) {
+        toast.error("لا توجد أصناف صالحة في الملف");
+        return;
       }
-      toast.success(`تم! جديد: ${imp} | محدّث: ${upd}`);
+
+      // Fetch all existing material numbers in one query (chunked to avoid URL limits)
+      const allNumbers = Array.from(new Set(items.map((i) => i.material_number)));
+      const existingMap = new Map<string, number>();
+      for (let i = 0; i < allNumbers.length; i += 200) {
+        const chunk = allNumbers.slice(i, i + 200);
+        const { data, error } = await supabase
+          .from("materials")
+          .select("id, material_number")
+          .in("material_number", chunk);
+        if (error) throw error;
+        for (const r of data ?? []) existingMap.set(r.material_number, r.id);
+      }
+
+      let imp = 0, upd = 0, fail = 0;
+      const errors: string[] = [];
+
+      // Process in parallel batches
+      const BATCH = 25;
+      for (let i = 0; i < items.length; i += BATCH) {
+        const batch = items.slice(i, i + BATCH);
+        await Promise.all(
+          batch.map(async (data) => {
+            try {
+              const existingId = existingMap.get(data.material_number);
+              if (existingId) {
+                const { error } = await supabase.from("materials").update(data).eq("id", existingId);
+                if (error) throw error;
+                upd++;
+              } else {
+                const { error } = await supabase.from("materials").insert(data);
+                if (error) throw error;
+                imp++;
+              }
+            } catch (err: any) {
+              fail++;
+              if (errors.length < 3) errors.push(`${data.material_number}: ${err.message}`);
+            }
+          }),
+        );
+      }
+
+      const msg = `تم! جديد: ${imp} | محدّث: ${upd}${fail ? ` | فشل: ${fail}` : ""}`;
+      if (fail) toast.error(msg + (errors.length ? `\n${errors.join("\n")}` : ""));
+      else toast.success(msg);
       refresh();
     } catch (err: any) {
       toast.error("خطأ في الاستيراد: " + err.message);
