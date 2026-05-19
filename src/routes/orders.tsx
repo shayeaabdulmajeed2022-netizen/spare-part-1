@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import * as XLSX from "xlsx";
 import { Search, Upload, FileSpreadsheet } from "lucide-react";
 import { AppHeader } from "@/components/parts/AppHeader";
+import { ProgressOverlay } from "@/components/parts/ProgressOverlay";
 import { supabase } from "@/integrations/supabase/client";
 import { type Order, listOrders, listMaterials } from "@/lib/parts-db";
 import { toast } from "sonner";
