@@ -192,19 +192,24 @@ function MaterialsPage() {
   async function handleBatchImageUpload() {
     if (!batchImages.length) return;
     setBusy(true);
-    let ok = 0, skip = 0;
+    setProgress({ label: "جاري رفع الصور...", current: 0, total: batchImages.length });
+    let ok = 0, skip = 0, done = 0;
     for (const file of batchImages) {
       const code = file.name.match(/^([^.-]+)/)?.[1];
       const mat = materials.find((m) => m.material_number === code);
-      if (!mat) { skip++; continue; }
-      try {
-        const key = await uploadFile(`materials/${mat.id}`, file);
-        await supabase.from("materials").update({ images: [...mat.images, key] }).eq("id", mat.id);
-        ok++;
-      } catch { skip++; }
+      if (!mat) { skip++; }
+      else {
+        try {
+          const key = await uploadFile(`materials/${mat.id}`, file);
+          await supabase.from("materials").update({ images: [...mat.images, key] }).eq("id", mat.id);
+          ok++;
+        } catch { skip++; }
+      }
+      done++;
+      setProgress({ label: "جاري رفع الصور...", current: done, total: batchImages.length });
     }
     toast.success(`تم رفع ${ok}، تخطي ${skip}`);
-    setBatchImages([]); setShowBatch(false); setBusy(false); refresh();
+    setBatchImages([]); setShowBatch(false); setBusy(false); setProgress(null); refresh();
   }
 
   if (loading) {
