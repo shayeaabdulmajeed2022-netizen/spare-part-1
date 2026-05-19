@@ -130,9 +130,11 @@ function MaterialsPage() {
 
       let imp = 0, upd = 0, fail = 0;
       const errors: string[] = [];
+      setProgress({ label: "جاري استيراد المواد...", current: 0, total: items.length });
 
       // Process in parallel batches
       const BATCH = 25;
+      let done = 0;
       for (let i = 0; i < items.length; i += BATCH) {
         const batch = items.slice(i, i + BATCH);
         await Promise.all(
@@ -154,6 +156,8 @@ function MaterialsPage() {
             }
           }),
         );
+        done += batch.length;
+        setProgress({ label: "جاري استيراد المواد...", current: done, total: items.length });
       }
 
       const msg = `تم! جديد: ${imp} | محدّث: ${upd}${fail ? ` | فشل: ${fail}` : ""}`;
