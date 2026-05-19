@@ -50,12 +50,21 @@ function OrdersPage() {
         quantity: Number(r.quantity || r["الكمية"] || 0) || 0,
       })).filter((o) => o.material_number && o.order_number && o.order_status);
       if (!parsed.length) { toast.error("لا توجد بيانات صالحة"); return; }
-      const { error } = await supabase.from("orders").upsert(parsed, { onConflict: "material_number,order_number" });
-      if (error) throw error;
+
+      setProgress({ label: "جاري رفع الطلبات...", current: 0, total: parsed.length });
+      const BATCH = 100;
+      let done = 0;
+      for (let i = 0; i < parsed.length; i += BATCH) {
+        const chunk = parsed.slice(i, i + BATCH);
+        const { error } = await supabase.from("orders").upsert(chunk, { onConflict: "material_number,order_number" });
+        if (error) throw error;
+        done += chunk.length;
+        setProgress({ label: "جاري رفع الطلبات...", current: done, total: parsed.length });
+      }
       toast.success(`تم رفع ${parsed.length} طلب`);
       refresh();
     } catch (err: any) { toast.error(err.message); }
-    finally { setBusy(false); e.target.value = ""; }
+    finally { setBusy(false); setProgress(null); e.target.value = ""; }
   }
 
   const filtered = orders.filter((o) => {
