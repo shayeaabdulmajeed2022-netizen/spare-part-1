@@ -1,0 +1,419 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import * as XLSX from "xlsx";
+import { Search, FileText, Trash2, Upload, Edit, X, Image as ImageIcon, Menu, ChevronDown, Plus } from "lucide-react";
+import { AppHeader } from "@/components/parts/AppHeader";
+import { supabase } from "@/integrations/supabase/client";
+import { type Indent, imageUrl, listIndents, uploadFile } from "@/lib/parts-db";
+import { toast } from "sonner";
+
+export const Route = createFileRoute("/indents")({
+  head: () => ({
+    meta: [
+      { title: "الإندنتات — قطع الغيار" },
+      { name: "description", content: "إدارة طلبات الإندنت مع استيراد Excel ورفع الصور." },
+    ],
+  }),
+  component: IndentsPage,
+});
+
+const EMPTY: Omit<Indent, "id" | "created_at" | "updated_at"> = {
+  indent_no: "",
+  ordered_date: null,
+  code: null,
+  description: null,
+  name_of_materials: null,
+  quantity_no: 0,
+  sp: null,
+  pr: null,
+  status: null,
+  note: null,
+  images: [],
+};
+
+function formatDate(dateStr: string | null) {
+  if (!dateStr) return "-";
+  const num = parseFloat(dateStr);
+  if (!isNaN(num) && num > 40000 && num < 60000) {
+    const d = new Date(new Date(1899, 11, 30).getTime() + num * 86400000);
+    return d.toLocaleDateString("en-GB");
+  }
+  const d = new Date(dateStr);
+  return isNaN(d.getTime()) ? dateStr : d.toLocaleDateString("en-GB");
+}
+
+function IndentsPage() {
+  const [indents, setIndents] = useState<Indent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filterStatus, setFilterStatus] = useState("");
+  const [filterSP, setFilterSP] = useState("");
+  const [editing, setEditing] = useState<Indent | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [showMenu, setShowMenu] = useState(false);
+
+  async function refresh() {
+    try {
+      setIndents(await listIndents());
+    } catch (e: any) {
+      toast.error("فشل التحميل: " + e.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+  useEffect(() => { refresh(); }, []);
+
+  const uniqueStatuses = useMemo(
+    () => Array.from(new Set(indents.map((i) => i.status).filter(Boolean) as string[])).sort(),
+    [indents],
+  );
+  const uniqueSPs = useMemo(
+    () => Array.from(new Set(indents.map((i) => i.sp).filter(Boolean) as string[])).sort(),
+    [indents],
+  );
+
+  const filtered = indents.filter((i) => {
+    const q = searchQuery.toLowerCase();
+    const matches =
+      i.indent_no.toLowerCase().includes(q) ||
+      (i.code?.toLowerCase().includes(q) ?? false) ||
+      (i.name_of_materials?.toLowerCase().includes(q) ?? false) ||
+      (i.description?.toLowerCase().includes(q) ?? false);
+    if (!matches) return false;
+    if (filterStatus && i.status !== filterStatus) return false;
+    if (filterSP && i.sp !== filterSP) return false;
+    return true;
+  });
+
+  async function handleExcelImport(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setBusy(true);
+    try {
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf);
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json<any>(ws);
+      let imp = 0, upd = 0;
+      for (const row of rows) {
+        const data = {
+          indent_no: String(row["INDENT.NO"] || row["INDENT NO"] || row.indent_no || "").trim(),
+          ordered_date: row["ORDERED DATE"] || row["DATE"] || row.ordered_date || null,
+          code: row["CODE"] || row.code || null,
+          description: row["DESCRIPTION"] || row.description || null,
+          name_of_materials: row["NAME OF MATERIALS"] || row["NAME"] || row.name_of_materials || null,
+          quantity_no: parseInt(row["QUANTITY NO"] || row["QUANTITY"] || row.quantity_no || "0") || 0,
+          sp: row["SP"] || row.sp || null,
+          pr: row["PR"] || row.pr || null,
+          status: row["STATUS"] || row.status || null,
+          note: row["NOTE"] || row.note || null,
+        };
+        if (!data.indent_no) continue;
+        const existing = indents.find((i) => i.indent_no === data.indent_no && i.code === data.code);
+        if (existing) {
+          await supabase.from("indents").update(data).eq("id", existing.id);
+          upd++;
+        } else {
+          await supabase.from("indents").insert(data);
+          imp++;
+        }
+      }
+      toast.success(`تم! جديد: ${imp} | محدّث: ${upd}`);
+      refresh();
+    } catch (err: any) {
+      toast.error("خطأ في الاستيراد: " + err.message);
+    } finally {
+      setBusy(false);
+      e.target.value = "";
+    }
+  }
+
+  async function handleDeleteAll() {
+    if (!confirm("هل تريد حذف جميع الإندنتات؟")) return;
+    const { error } = await supabase.from("indents").delete().neq("id", -1);
+    if (error) toast.error(error.message); else { toast.success("تم الحذف"); refresh(); }
+  }
+
+  async function handleDelete(id: number) {
+    if (!confirm("حذف هذا الإندنت؟")) return;
+    const { error } = await supabase.from("indents").delete().eq("id", id);
+    if (error) toast.error(error.message); else { toast.success("تم الحذف"); refresh(); }
+  }
+
+  async function saveEdit(i: Indent) {
+    const payload = {
+      indent_no: i.indent_no, ordered_date: i.ordered_date, code: i.code,
+      description: i.description, name_of_materials: i.name_of_materials,
+      quantity_no: i.quantity_no, sp: i.sp, pr: i.pr, status: i.status, note: i.note,
+    };
+    const { error } = await supabase.from("indents").update(payload).eq("id", i.id);
+    if (error) toast.error(error.message);
+    else { toast.success("تم التحديث"); setEditing(null); refresh(); }
+  }
+
+  async function createNew(data: typeof EMPTY) {
+    if (!data.indent_no.trim()) { toast.error("رقم الإندنت مطلوب"); return; }
+    const { error } = await supabase.from("indents").insert(data);
+    if (error) toast.error(error.message);
+    else { toast.success("تم الإضافة"); setCreating(false); refresh(); }
+  }
+
+  if (loading) {
+    return <div className="min-h-screen flex items-center justify-center bg-background">
+      <div className="animate-spin rounded-full h-12 w-12 border-4 border-primary border-t-transparent" />
+    </div>;
+  }
+
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      <AppHeader title="إدارة الإندنتات" subtitle="طلبات الإندنت وحالاتها" accent="indigo">
+        <button
+          onClick={() => setCreating(true)}
+          className="flex items-center gap-2 px-3 sm:px-4 py-2.5 bg-indigo-600 text-white rounded-xl hover:opacity-90 shadow-lg"
+        >
+          <Plus className="w-5 h-5" />
+          <span className="font-semibold text-sm hidden sm:inline">جديد</span>
+        </button>
+        <div className="relative">
+          <button
+            onClick={() => setShowMenu((s) => !s)}
+            className="flex items-center gap-2 px-3 sm:px-4 py-2.5 bg-primary text-primary-foreground rounded-xl hover:opacity-90 shadow-lg"
+          >
+            <Menu className="w-5 h-5" />
+            <span className="font-semibold text-sm hidden sm:inline">القائمة</span>
+            <ChevronDown className={`w-4 h-4 transition-transform ${showMenu ? "rotate-180" : ""}`} />
+          </button>
+          {showMenu && (
+            <>
+              <div className="fixed inset-0 z-40" onClick={() => setShowMenu(false)} />
+              <div className="absolute left-0 mt-2 w-64 bg-card border border-border rounded-xl shadow-2xl overflow-hidden z-50">
+                <label className="flex items-center gap-3 px-4 py-3 hover:bg-muted cursor-pointer border-b border-border">
+                  <Upload className="w-5 h-5 text-green-500" />
+                  <span className="font-semibold text-sm">استيراد Excel</span>
+                  <input type="file" accept=".xlsx,.xls" disabled={busy} onChange={(e) => { handleExcelImport(e); setShowMenu(false); }} className="hidden" />
+                </label>
+                <button onClick={() => { handleDeleteAll(); setShowMenu(false); }} className="flex items-center gap-3 px-4 py-3 hover:bg-muted w-full text-right">
+                  <Trash2 className="w-5 h-5 text-destructive" />
+                  <span className="font-semibold text-sm text-destructive">حذف الكل</span>
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </AppHeader>
+
+      <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div className="relative mb-4">
+          <Search className="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+          <input
+            type="text"
+            placeholder="ابحث في الإندنتات..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full pr-12 pl-4 py-3 sm:py-4 bg-card border border-input rounded-xl focus:outline-none focus:ring-2 focus:ring-ring shadow-sm text-right"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+          <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="w-full px-4 py-3 bg-card border border-input rounded-xl focus:outline-none focus:ring-2 focus:ring-ring shadow-sm text-right">
+            <option value="">جميع الحالات</option>
+            {uniqueStatuses.map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+          <select value={filterSP} onChange={(e) => setFilterSP(e.target.value)} className="w-full px-4 py-3 bg-card border border-input rounded-xl focus:outline-none focus:ring-2 focus:ring-ring shadow-sm text-right">
+            <option value="">جميع SP</option>
+            {uniqueSPs.map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </div>
+
+        <div className="grid grid-cols-3 gap-3 sm:gap-6 mt-4 sm:mt-6">
+          <Stat label="إجمالي" value={indents.length} />
+          <Stat label="بصور" value={indents.filter((i) => i.images.length > 0).length} color="text-indigo-600" />
+          <Stat label="الكميات" value={indents.reduce((s, i) => s + (i.quantity_no || 0), 0)} color="text-green-600" />
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 mt-6">
+          {filtered.map((i) => (
+            <article key={i.id} className="bg-card rounded-xl shadow-sm border border-border overflow-hidden hover:shadow-lg transition">
+              {i.images.length > 0 ? (
+                <div className="relative h-48 bg-gradient-to-br from-muted to-muted/40 overflow-hidden border-b border-border">
+                  <div className="flex gap-0.5 h-full overflow-x-auto snap-x snap-mandatory">
+                    {i.images.map((k, idx) => (
+                      <div key={idx} className="flex-shrink-0 w-full h-full snap-center flex items-center justify-center p-2">
+                        <img src={imageUrl(k)} alt="" className="max-w-full max-h-full object-contain rounded-lg" loading="lazy" />
+                      </div>
+                    ))}
+                  </div>
+                  <div className="absolute top-2 right-2 px-2 py-1 bg-black/50 text-white text-xs rounded-full">{i.images.length} صورة</div>
+                </div>
+              ) : (
+                <div className="h-32 bg-gradient-to-br from-indigo-50 to-indigo-100 dark:from-indigo-950/40 dark:to-indigo-900/20 flex items-center justify-center border-b border-border">
+                  <FileText className="w-10 h-10 text-indigo-400 opacity-60" />
+                </div>
+              )}
+              <div className="p-4 sm:p-5">
+                <div className="flex items-start justify-between mb-3">
+                  <div className="flex-1 min-w-0">
+                    <h3 className="text-base font-bold text-indigo-700 dark:text-indigo-300">INDENT: {i.indent_no}</h3>
+                    {i.name_of_materials && <p className="text-sm font-semibold mt-1 line-clamp-2">{i.name_of_materials}</p>}
+                  </div>
+                  {i.status && (
+                    <span className="px-2 py-1 rounded-full text-xs font-semibold flex-shrink-0 mr-2 bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300">{i.status}</span>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs sm:text-sm mb-3">
+                  {i.code && <p><span className="font-semibold text-muted-foreground">CODE:</span> {i.code}</p>}
+                  {i.ordered_date && <p><span className="font-semibold text-muted-foreground">التاريخ:</span> {formatDate(i.ordered_date)}</p>}
+                  {i.quantity_no > 0 && <p><span className="font-semibold text-muted-foreground">الكمية:</span> {i.quantity_no}</p>}
+                  {i.sp && <p><span className="font-semibold text-muted-foreground">SP:</span> {i.sp}</p>}
+                  {i.pr && <p><span className="font-semibold text-muted-foreground">PR:</span> {i.pr}</p>}
+                </div>
+                {i.description && <p className="text-xs text-muted-foreground line-clamp-2 mb-3"><span className="font-semibold">الوصف:</span> {i.description}</p>}
+                {i.note && <p className="text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 rounded-lg p-2 mb-3 line-clamp-2"><span className="font-semibold">ملاحظة:</span> {i.note}</p>}
+                <div className="flex gap-2">
+                  <button onClick={() => setEditing(i)} className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-primary text-primary-foreground rounded-lg hover:opacity-90 font-semibold text-sm">
+                    <Edit className="w-4 h-4" /> تحرير
+                  </button>
+                  <button onClick={() => handleDelete(i.id)} className="px-3 py-2 bg-destructive/10 text-destructive rounded-lg hover:bg-destructive/20 font-semibold text-sm">
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+
+        {filtered.length === 0 && (
+          <div className="text-center py-16">
+            <FileText className="w-16 h-16 text-muted-foreground opacity-30 mx-auto mb-4" />
+            <p className="text-muted-foreground text-lg">لا توجد إندنتات</p>
+            <p className="text-sm text-muted-foreground mt-2">قم بإضافة إندنت أو استيراد Excel</p>
+          </div>
+        )}
+      </main>
+
+      {editing && <IndentModal indent={editing} onClose={() => setEditing(null)} onSave={saveEdit} onRefresh={refresh} />}
+      {creating && <NewIndentModal onClose={() => setCreating(false)} onCreate={createNew} />}
+    </div>
+  );
+}
+
+function Stat({ label, value, color = "" }: { label: string; value: number; color?: string }) {
+  return (
+    <div className="bg-card p-3 sm:p-6 rounded-xl shadow-sm border border-border">
+      <p className="text-xs sm:text-sm text-muted-foreground mb-1">{label}</p>
+      <p className={`text-xl sm:text-3xl font-bold ${color}`}>{value}</p>
+    </div>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return <div><label className="block text-sm font-semibold mb-2">{label}</label>{children}</div>;
+}
+
+const inputCls = "w-full px-4 py-3 bg-background border border-input rounded-xl focus:outline-none focus:ring-2 focus:ring-ring";
+
+function IndentFormFields({ i, setI }: { i: any; setI: (i: any) => void }) {
+  return (
+    <>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Field label="INDENT NO *"><input value={i.indent_no} onChange={(e) => setI({ ...i, indent_no: e.target.value })} className={inputCls} /></Field>
+        <Field label="CODE"><input value={i.code || ""} onChange={(e) => setI({ ...i, code: e.target.value || null })} className={inputCls} /></Field>
+        <Field label="التاريخ"><input value={i.ordered_date || ""} onChange={(e) => setI({ ...i, ordered_date: e.target.value || null })} placeholder="DD/MM/YYYY" className={inputCls} /></Field>
+        <Field label="الكمية"><input type="number" value={i.quantity_no} onChange={(e) => setI({ ...i, quantity_no: parseInt(e.target.value) || 0 })} className={inputCls} /></Field>
+        <Field label="SP"><input value={i.sp || ""} onChange={(e) => setI({ ...i, sp: e.target.value || null })} className={inputCls} /></Field>
+        <Field label="PR"><input value={i.pr || ""} onChange={(e) => setI({ ...i, pr: e.target.value || null })} className={inputCls} /></Field>
+        <Field label="الحالة"><input value={i.status || ""} onChange={(e) => setI({ ...i, status: e.target.value || null })} className={inputCls} /></Field>
+      </div>
+      <Field label="اسم المادة"><input value={i.name_of_materials || ""} onChange={(e) => setI({ ...i, name_of_materials: e.target.value || null })} className={inputCls} /></Field>
+      <Field label="الوصف"><textarea rows={2} value={i.description || ""} onChange={(e) => setI({ ...i, description: e.target.value || null })} className={inputCls + " resize-none"} /></Field>
+      <Field label="ملاحظة"><textarea rows={2} value={i.note || ""} onChange={(e) => setI({ ...i, note: e.target.value || null })} className={inputCls + " resize-none"} /></Field>
+    </>
+  );
+}
+
+function IndentModal({ indent, onClose, onSave, onRefresh }: { indent: Indent; onClose: () => void; onSave: (i: Indent) => void; onRefresh: () => void }) {
+  const [i, setI] = useState<Indent>(indent);
+  const [uploading, setUploading] = useState(false);
+
+  async function uploadOne(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    setUploading(true);
+    try {
+      const keys: string[] = [];
+      for (const f of files) keys.push(await uploadFile(`indents/${i.id}`, f));
+      const next = [...i.images, ...keys];
+      await supabase.from("indents").update({ images: next }).eq("id", i.id);
+      setI({ ...i, images: next });
+      onRefresh();
+      toast.success("تم رفع الصور");
+    } catch (err: any) { toast.error(err.message); }
+    finally { setUploading(false); e.target.value = ""; }
+  }
+  async function removeImage(key: string) {
+    const next = i.images.filter((k) => k !== key);
+    await supabase.from("indents").update({ images: next }).eq("id", i.id);
+    await supabase.storage.from("parts-images").remove([key]);
+    setI({ ...i, images: next });
+    onRefresh();
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+      <div className="bg-card rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+        <div className="border-b border-border px-6 py-4 flex items-center justify-between sticky top-0 bg-card">
+          <h2 className="text-2xl font-bold">تحرير الإندنت</h2>
+          <button onClick={onClose} className="p-2 hover:bg-muted rounded-lg"><X className="w-6 h-6" /></button>
+        </div>
+        <div className="p-6 space-y-4">
+          <IndentFormFields i={i} setI={setI} />
+
+          <div>
+            <label className="block text-sm font-semibold mb-2">الصور ({i.images.length})</label>
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 mb-3">
+              {i.images.map((k) => (
+                <div key={k} className="relative group aspect-square bg-muted rounded-lg overflow-hidden border border-border">
+                  <img src={imageUrl(k)} className="w-full h-full object-cover" alt="" />
+                  <button onClick={() => removeImage(k)} className="absolute top-1 right-1 p-1 bg-destructive text-white rounded-full opacity-0 group-hover:opacity-100"><X className="w-3 h-3" /></button>
+                </div>
+              ))}
+            </div>
+            <label className="flex items-center justify-center gap-2 px-4 py-3 border-2 border-dashed border-border rounded-xl cursor-pointer hover:bg-muted">
+              <ImageIcon className="w-5 h-5" />
+              <span className="text-sm font-semibold">{uploading ? "جاري الرفع..." : "إضافة صور"}</span>
+              <input type="file" accept="image/*" multiple onChange={uploadOne} className="hidden" disabled={uploading} />
+            </label>
+          </div>
+
+          <div className="flex gap-3 pt-4">
+            <button onClick={onClose} className="flex-1 px-6 py-3 bg-muted text-foreground rounded-xl hover:bg-muted/80 font-semibold">إلغاء</button>
+            <button onClick={() => onSave(i)} className="flex-1 px-6 py-3 bg-primary text-primary-foreground rounded-xl hover:opacity-90 font-semibold">حفظ التغييرات</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function NewIndentModal({ onClose, onCreate }: { onClose: () => void; onCreate: (d: typeof EMPTY) => void }) {
+  const [i, setI] = useState<typeof EMPTY>({ ...EMPTY });
+  return (
+    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+      <div className="bg-card rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+        <div className="border-b border-border px-6 py-4 flex items-center justify-between sticky top-0 bg-card">
+          <h2 className="text-2xl font-bold">إندنت جديد</h2>
+          <button onClick={onClose} className="p-2 hover:bg-muted rounded-lg"><X className="w-6 h-6" /></button>
+        </div>
+        <div className="p-6 space-y-4">
+          <IndentFormFields i={i} setI={setI} />
+          <p className="text-xs text-muted-foreground">يمكن رفع الصور بعد إنشاء الإندنت من خلال التحرير.</p>
+          <div className="flex gap-3 pt-4">
+            <button onClick={onClose} className="flex-1 px-6 py-3 bg-muted text-foreground rounded-xl hover:bg-muted/80 font-semibold">إلغاء</button>
+            <button onClick={() => onCreate(i)} className="flex-1 px-6 py-3 bg-indigo-600 text-white rounded-xl hover:opacity-90 font-semibold">إنشاء</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
