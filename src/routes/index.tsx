@@ -220,6 +220,7 @@ function MaterialsPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
+      {progress && <ProgressOverlay {...progress} />}
       <AppHeader title="إدارة المواد" subtitle="نظام شامل لإدارة المواد والمخزون">
         <div className="relative">
           <button
