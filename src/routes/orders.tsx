@@ -27,6 +27,7 @@ function OrdersPage() {
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<{ label: string; current: number; total: number } | null>(null);
 
   async function refresh() {
     const [o, m] = await Promise.all([listOrders(), listMaterials()]);
