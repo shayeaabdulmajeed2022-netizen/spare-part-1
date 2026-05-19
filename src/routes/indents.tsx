@@ -184,6 +184,7 @@ function IndentsPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
+      {progress && <ProgressOverlay {...progress} />}
       <AppHeader title="إدارة الإندنتات" subtitle="طلبات الإندنت وحالاتها" accent="indigo">
         <button
           onClick={() => setCreating(true)}
