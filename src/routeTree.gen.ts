@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as OrdersRouteImport } from './routes/orders'
 import { Route as MaterialsWithOrdersRouteImport } from './routes/materials-with-orders'
+import { Route as IndentsRouteImport } from './routes/indents'
 import { Route as IndexRouteImport } from './routes/index'
 
 const OrdersRoute = OrdersRouteImport.update({
@@ -23,6 +24,11 @@ const MaterialsWithOrdersRoute = MaterialsWithOrdersRouteImport.update({
   path: '/materials-with-orders',
   getParentRoute: () => rootRouteImport,
 } as any)
+const IndentsRoute = IndentsRouteImport.update({
+  id: '/indents',
+  path: '/indents',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
@@ -31,30 +37,34 @@ const IndexRoute = IndexRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/indents': typeof IndentsRoute
   '/materials-with-orders': typeof MaterialsWithOrdersRoute
   '/orders': typeof OrdersRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/indents': typeof IndentsRoute
   '/materials-with-orders': typeof MaterialsWithOrdersRoute
   '/orders': typeof OrdersRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/indents': typeof IndentsRoute
   '/materials-with-orders': typeof MaterialsWithOrdersRoute
   '/orders': typeof OrdersRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/materials-with-orders' | '/orders'
+  fullPaths: '/' | '/indents' | '/materials-with-orders' | '/orders'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/materials-with-orders' | '/orders'
-  id: '__root__' | '/' | '/materials-with-orders' | '/orders'
+  to: '/' | '/indents' | '/materials-with-orders' | '/orders'
+  id: '__root__' | '/' | '/indents' | '/materials-with-orders' | '/orders'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  IndentsRoute: typeof IndentsRoute
   MaterialsWithOrdersRoute: typeof MaterialsWithOrdersRoute
   OrdersRoute: typeof OrdersRoute
 }
@@ -75,6 +85,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MaterialsWithOrdersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/indents': {
+      id: '/indents'
+      path: '/indents'
+      fullPath: '/indents'
+      preLoaderRoute: typeof IndentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -87,6 +104,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  IndentsRoute: IndentsRoute,
   MaterialsWithOrdersRoute: MaterialsWithOrdersRoute,
   OrdersRoute: OrdersRoute,
 }
