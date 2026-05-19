@@ -42,6 +42,7 @@ function MaterialsPage() {
   const [showMenu, setShowMenu] = useState(false);
   const [showBatch, setShowBatch] = useState(false);
   const [batchImages, setBatchImages] = useState<File[]>([]);
+  const [progress, setProgress] = useState<{ label: string; current: number; total: number } | null>(null);
 
   async function refresh() {
     try {
