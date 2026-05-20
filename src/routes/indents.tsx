@@ -251,6 +251,23 @@ function IndentsPage() {
           <Stat label="الكميات" value={indents.reduce((s, i) => s + (i.quantity_no || 0), 0)} color="text-green-600" />
         </div>
 
+        <div className="flex justify-end mt-6 mb-2">
+          <div className="inline-flex bg-card border border-border rounded-xl p-1 shadow-sm">
+            <button
+              onClick={() => setView("grid")}
+              className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold transition ${view === "grid" ? "bg-indigo-600 text-white shadow" : "text-muted-foreground hover:text-foreground"}`}
+            >
+              <LayoutGrid className="w-4 h-4" /> شبكة
+            </button>
+            <button
+              onClick={() => setView("list")}
+              className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold transition ${view === "list" ? "bg-indigo-600 text-white shadow" : "text-muted-foreground hover:text-foreground"}`}
+            >
+              <List className="w-4 h-4" /> قائمة
+            </button>
+          </div>
+        </div>
+
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 mt-6">
           {filtered.map((i) => (
             <article key={i.id} className="bg-card rounded-xl shadow-sm border border-border overflow-hidden hover:shadow-lg transition">
