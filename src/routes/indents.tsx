@@ -54,6 +54,7 @@ function IndentsPage() {
   const [creating, setCreating] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [progress, setProgress] = useState<{ label: string; current: number; total: number } | null>(null);
+  const [view, setView] = useState<"grid" | "list">("grid");
 
   async function refresh() {
     try {
