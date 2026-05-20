@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
-import { Search, FileText, Trash2, Upload, Edit, X, Image as ImageIcon, Menu, ChevronDown, Plus } from "lucide-react";
+import { Search, FileText, Trash2, Upload, Edit, X, Image as ImageIcon, Menu, ChevronDown, Plus, LayoutGrid, List } from "lucide-react";
 import { AppHeader } from "@/components/parts/AppHeader";
 import { ProgressOverlay } from "@/components/parts/ProgressOverlay";
 import { supabase } from "@/integrations/supabase/client";
