@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
-import { Search, FileText, Trash2, Upload, Edit, X, Image as ImageIcon, Menu, ChevronDown, Plus } from "lucide-react";
+import { Search, FileText, Trash2, Upload, Edit, X, Image as ImageIcon, Menu, ChevronDown, Plus, LayoutGrid, List } from "lucide-react";
 import { AppHeader } from "@/components/parts/AppHeader";
 import { ProgressOverlay } from "@/components/parts/ProgressOverlay";
 import { supabase } from "@/integrations/supabase/client";
@@ -54,6 +54,7 @@ function IndentsPage() {
   const [creating, setCreating] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [progress, setProgress] = useState<{ label: string; current: number; total: number } | null>(null);
+  const [view, setView] = useState<"grid" | "list">("grid");
 
   async function refresh() {
     try {
@@ -250,56 +251,125 @@ function IndentsPage() {
           <Stat label="الكميات" value={indents.reduce((s, i) => s + (i.quantity_no || 0), 0)} color="text-green-600" />
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 mt-6">
-          {filtered.map((i) => (
-            <article key={i.id} className="bg-card rounded-xl shadow-sm border border-border overflow-hidden hover:shadow-lg transition">
-              {i.images.length > 0 ? (
-                <div className="relative h-48 bg-gradient-to-br from-muted to-muted/40 overflow-hidden border-b border-border">
-                  <div className="flex gap-0.5 h-full overflow-x-auto snap-x snap-mandatory">
-                    {i.images.map((k, idx) => (
-                      <div key={idx} className="flex-shrink-0 w-full h-full snap-center flex items-center justify-center p-2">
-                        <img src={imageUrl(k)} alt="" className="max-w-full max-h-full object-contain rounded-lg" loading="lazy" />
-                      </div>
-                    ))}
-                  </div>
-                  <div className="absolute top-2 right-2 px-2 py-1 bg-black/50 text-white text-xs rounded-full">{i.images.length} صورة</div>
-                </div>
-              ) : (
-                <div className="h-32 bg-gradient-to-br from-indigo-50 to-indigo-100 dark:from-indigo-950/40 dark:to-indigo-900/20 flex items-center justify-center border-b border-border">
-                  <FileText className="w-10 h-10 text-indigo-400 opacity-60" />
-                </div>
-              )}
-              <div className="p-4 sm:p-5">
-                <div className="flex items-start justify-between mb-3">
-                  <div className="flex-1 min-w-0">
-                    <h3 className="text-base font-bold text-indigo-700 dark:text-indigo-300">INDENT: {i.indent_no}</h3>
-                    {i.name_of_materials && <p className="text-sm font-semibold mt-1 line-clamp-2">{i.name_of_materials}</p>}
-                  </div>
-                  {i.status && (
-                    <span className="px-2 py-1 rounded-full text-xs font-semibold flex-shrink-0 mr-2 bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300">{i.status}</span>
-                  )}
-                </div>
-                <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs sm:text-sm mb-3">
-                  {i.code && <p><span className="font-semibold text-muted-foreground">CODE:</span> {i.code}</p>}
-                  {i.ordered_date && <p><span className="font-semibold text-muted-foreground">التاريخ:</span> {formatDate(i.ordered_date)}</p>}
-                  {i.quantity_no > 0 && <p><span className="font-semibold text-muted-foreground">الكمية:</span> {i.quantity_no}</p>}
-                  {i.sp && <p><span className="font-semibold text-muted-foreground">SP:</span> {i.sp}</p>}
-                  {i.pr && <p><span className="font-semibold text-muted-foreground">PR:</span> {i.pr}</p>}
-                </div>
-                {i.description && <p className="text-xs text-muted-foreground line-clamp-2 mb-3"><span className="font-semibold">الوصف:</span> {i.description}</p>}
-                {i.note && <p className="text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 rounded-lg p-2 mb-3 line-clamp-2"><span className="font-semibold">ملاحظة:</span> {i.note}</p>}
-                <div className="flex gap-2">
-                  <button onClick={() => setEditing(i)} className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-primary text-primary-foreground rounded-lg hover:opacity-90 font-semibold text-sm">
-                    <Edit className="w-4 h-4" /> تحرير
-                  </button>
-                  <button onClick={() => handleDelete(i.id)} className="px-3 py-2 bg-destructive/10 text-destructive rounded-lg hover:bg-destructive/20 font-semibold text-sm">
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            </article>
-          ))}
+        <div className="flex justify-end mt-6 mb-2">
+          <div className="inline-flex bg-card border border-border rounded-xl p-1 shadow-sm">
+            <button
+              onClick={() => setView("grid")}
+              className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold transition ${view === "grid" ? "bg-indigo-600 text-white shadow" : "text-muted-foreground hover:text-foreground"}`}
+            >
+              <LayoutGrid className="w-4 h-4" /> شبكة
+            </button>
+            <button
+              onClick={() => setView("list")}
+              className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold transition ${view === "list" ? "bg-indigo-600 text-white shadow" : "text-muted-foreground hover:text-foreground"}`}
+            >
+              <List className="w-4 h-4" /> قائمة
+            </button>
+          </div>
         </div>
+
+        {view === "grid" ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 mt-4">
+            {filtered.map((i) => (
+              <article key={i.id} className="bg-card rounded-xl shadow-sm border border-border overflow-hidden hover:shadow-lg transition">
+                {i.images.length > 0 ? (
+                  <div className="relative h-48 bg-gradient-to-br from-muted to-muted/40 overflow-hidden border-b border-border">
+                    <div className="flex gap-0.5 h-full overflow-x-auto snap-x snap-mandatory">
+                      {i.images.map((k, idx) => (
+                        <div key={idx} className="flex-shrink-0 w-full h-full snap-center flex items-center justify-center p-2">
+                          <img src={imageUrl(k)} alt="" className="max-w-full max-h-full object-contain rounded-lg" loading="lazy" />
+                        </div>
+                      ))}
+                    </div>
+                    <div className="absolute top-2 right-2 px-2 py-1 bg-black/50 text-white text-xs rounded-full">{i.images.length} صورة</div>
+                  </div>
+                ) : (
+                  <div className="h-32 bg-gradient-to-br from-indigo-50 to-indigo-100 dark:from-indigo-950/40 dark:to-indigo-900/20 flex items-center justify-center border-b border-border">
+                    <FileText className="w-10 h-10 text-indigo-400 opacity-60" />
+                  </div>
+                )}
+                <div className="p-4 sm:p-5">
+                  <div className="flex items-start justify-between mb-3">
+                    <div className="flex-1 min-w-0">
+                      <h3 className="text-base font-bold text-indigo-700 dark:text-indigo-300">INDENT: {i.indent_no}</h3>
+                      {i.name_of_materials && <p className="text-sm font-semibold mt-1 line-clamp-2">{i.name_of_materials}</p>}
+                    </div>
+                    {i.status && (
+                      <span className="px-2 py-1 rounded-full text-xs font-semibold flex-shrink-0 mr-2 bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300">{i.status}</span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs sm:text-sm mb-3">
+                    {i.code && <p><span className="font-semibold text-muted-foreground">CODE:</span> {i.code}</p>}
+                    {i.ordered_date && <p><span className="font-semibold text-muted-foreground">التاريخ:</span> {formatDate(i.ordered_date)}</p>}
+                    {i.quantity_no > 0 && <p><span className="font-semibold text-muted-foreground">الكمية:</span> {i.quantity_no}</p>}
+                    {i.sp && <p><span className="font-semibold text-muted-foreground">SP:</span> {i.sp}</p>}
+                    {i.pr && <p><span className="font-semibold text-muted-foreground">PR:</span> {i.pr}</p>}
+                  </div>
+                  {i.description && <p className="text-xs text-muted-foreground line-clamp-2 mb-3"><span className="font-semibold">الوصف:</span> {i.description}</p>}
+                  {i.note && <p className="text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 rounded-lg p-2 mb-3 line-clamp-2"><span className="font-semibold">ملاحظة:</span> {i.note}</p>}
+                  <div className="flex gap-2">
+                    <button onClick={() => setEditing(i)} className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-primary text-primary-foreground rounded-lg hover:opacity-90 font-semibold text-sm">
+                      <Edit className="w-4 h-4" /> تحرير
+                    </button>
+                    <button onClick={() => handleDelete(i.id)} className="px-3 py-2 bg-destructive/10 text-destructive rounded-lg hover:bg-destructive/20 font-semibold text-sm">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="bg-card rounded-xl shadow-sm border border-border overflow-hidden mt-4">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm text-right">
+                <thead className="bg-muted/60 text-xs uppercase">
+                  <tr>
+                    <th className="px-3 py-3">صورة</th>
+                    <th className="px-3 py-3">INDENT</th>
+                    <th className="px-3 py-3">CODE</th>
+                    <th className="px-3 py-3">الاسم</th>
+                    <th className="px-3 py-3">التاريخ</th>
+                    <th className="px-3 py-3">الكمية</th>
+                    <th className="px-3 py-3">SP</th>
+                    <th className="px-3 py-3">PR</th>
+                    <th className="px-3 py-3">الحالة</th>
+                    <th className="px-3 py-3">إجراءات</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((i) => (
+                    <tr key={i.id} className="border-t border-border hover:bg-muted/40 transition">
+                      <td className="px-3 py-2">
+                        {i.images.length > 0 ? (
+                          <img src={imageUrl(i.images[0])} alt="" className="w-12 h-12 object-cover rounded-lg border border-border" loading="lazy" />
+                        ) : (
+                          <div className="w-12 h-12 rounded-lg bg-muted flex items-center justify-center"><FileText className="w-5 h-5 text-muted-foreground opacity-50" /></div>
+                        )}
+                      </td>
+                      <td className="px-3 py-2 font-bold text-indigo-700 dark:text-indigo-300 whitespace-nowrap">{i.indent_no}</td>
+                      <td className="px-3 py-2 whitespace-nowrap">{i.code || "-"}</td>
+                      <td className="px-3 py-2 max-w-[220px] truncate">{i.name_of_materials || "-"}</td>
+                      <td className="px-3 py-2 whitespace-nowrap">{formatDate(i.ordered_date)}</td>
+                      <td className="px-3 py-2">{i.quantity_no || "-"}</td>
+                      <td className="px-3 py-2">{i.sp || "-"}</td>
+                      <td className="px-3 py-2">{i.pr || "-"}</td>
+                      <td className="px-3 py-2">
+                        {i.status ? <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 whitespace-nowrap">{i.status}</span> : "-"}
+                      </td>
+                      <td className="px-3 py-2">
+                        <div className="flex gap-1">
+                          <button onClick={() => setEditing(i)} className="p-2 bg-primary/10 text-primary rounded-lg hover:bg-primary/20"><Edit className="w-4 h-4" /></button>
+                          <button onClick={() => handleDelete(i.id)} className="p-2 bg-destructive/10 text-destructive rounded-lg hover:bg-destructive/20"><Trash2 className="w-4 h-4" /></button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
 
         {filtered.length === 0 && (
           <div className="text-center py-16">
