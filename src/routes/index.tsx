@@ -319,23 +319,41 @@ function MaterialsPage() {
                   </div>
                   {matIndents.length > 0 && (
                     <div className="mb-3">
-                      <div className="flex items-center gap-2 mb-2"><div className="w-1.5 h-4 bg-indigo-500 rounded-full" /><p className="text-xs font-bold">الطلبات المعلقة ({matIndents.length})</p></div>
-                      <div className="space-y-2 max-h-64 overflow-y-auto">
-                        {matIndents.slice(0, 3).map((i, idx) => (
-                          <div key={idx} className="bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 rounded-xl overflow-hidden">
-                            <div className="flex items-center justify-between px-3 py-2 bg-indigo-100/70 dark:bg-indigo-900/40 border-b border-indigo-200 dark:border-indigo-800">
-                              <span className="text-xs font-bold text-indigo-800 dark:text-indigo-200">INDENT: {i.indent_no}</span>
-                              {i.status && <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-card">{i.status}</span>}
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center gap-2">
+                          <div className="w-1.5 h-4 bg-gradient-to-b from-indigo-500 to-indigo-700 rounded-full" />
+                          <p className="text-xs font-bold text-indigo-700 dark:text-indigo-300">الإندنتات المرتبطة</p>
+                        </div>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white">{matIndents.length}</span>
+                      </div>
+                      <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+                        {matIndents.slice(0, 4).map((i, idx) => (
+                          <div key={idx} className="bg-gradient-to-br from-indigo-50 to-white dark:from-indigo-950/40 dark:to-card border border-indigo-200 dark:border-indigo-800 rounded-xl overflow-hidden shadow-sm hover:shadow-md transition">
+                            <div className="flex items-center justify-between px-3 py-2 bg-indigo-100/80 dark:bg-indigo-900/50 border-b border-indigo-200 dark:border-indigo-800">
+                              <span className="text-xs font-bold text-indigo-800 dark:text-indigo-200 truncate">INDENT: {i.indent_no}</span>
+                              {i.status && <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-card border border-indigo-200 dark:border-indigo-700 flex-shrink-0">{i.status}</span>}
                             </div>
-                            <div className="px-3 py-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
-                              {i.ordered_date && <span><b>التاريخ:</b> {formatDate(i.ordered_date)}</span>}
-                              {i.quantity_no > 0 && <span><b>الكمية:</b> {i.quantity_no}</span>}
-                              {i.sp && <span><b>SP:</b> {i.sp}</span>}
-                              {i.pr && <span><b>PR:</b> {i.pr}</span>}
+                            <div className="px-3 py-2 space-y-1.5">
+                              {i.name_of_materials && (
+                                <p className="text-[11px] font-semibold line-clamp-1">{i.name_of_materials}</p>
+                              )}
+                              <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+                                {i.code && <span><b className="text-foreground/80">CODE:</b> {i.code}</span>}
+                                {i.ordered_date && <span><b className="text-foreground/80">التاريخ:</b> {formatDate(i.ordered_date)}</span>}
+                                {i.quantity_no > 0 && <span><b className="text-foreground/80">الكمية:</b> {i.quantity_no}</span>}
+                                {i.sp && <span><b className="text-foreground/80">SP:</b> {i.sp}</span>}
+                                {i.pr && <span><b className="text-foreground/80">PR:</b> {i.pr}</span>}
+                              </div>
+                              {i.description && (
+                                <p className="text-[11px] text-muted-foreground line-clamp-2 pt-1 border-t border-indigo-100 dark:border-indigo-900"><b className="text-foreground/80">الوصف:</b> {i.description}</p>
+                              )}
+                              {i.note && (
+                                <p className="text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 rounded-md px-2 py-1 line-clamp-2"><b>ملاحظة:</b> {i.note}</p>
+                              )}
                             </div>
                           </div>
                         ))}
-                        {matIndents.length > 3 && <p className="text-xs text-center text-muted-foreground">+{matIndents.length - 3} طلبات أخرى</p>}
+                        {matIndents.length > 4 && <p className="text-xs text-center text-indigo-600 dark:text-indigo-400 font-semibold">+{matIndents.length - 4} إندنتات أخرى</p>}
                       </div>
                     </div>
                   )}
