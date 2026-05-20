@@ -334,11 +334,7 @@ function MaterialsPage() {
                               {i.status && <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-card border border-indigo-200 dark:border-indigo-700 flex-shrink-0">{i.status}</span>}
                             </div>
                             <div className="px-3 py-2 space-y-1.5">
-                              {i.name_of_materials && (
-                                <p className="text-[11px] font-semibold line-clamp-1">{i.name_of_materials}</p>
-                              )}
                               <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-                                {i.code && <span><b className="text-foreground/80">CODE:</b> {i.code}</span>}
                                 {i.ordered_date && <span><b className="text-foreground/80">التاريخ:</b> {formatDate(i.ordered_date)}</span>}
                                 {i.quantity_no > 0 && <span><b className="text-foreground/80">الكمية:</b> {i.quantity_no}</span>}
                                 {i.sp && <span><b className="text-foreground/80">SP:</b> {i.sp}</span>}
