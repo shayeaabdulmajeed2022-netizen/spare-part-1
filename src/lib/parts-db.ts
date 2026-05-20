@@ -68,20 +68,35 @@ function normalizeImages(raw: unknown): string[] {
   return [];
 }
 
+async function fetchAll(table: string): Promise<any[]> {
+  const pageSize = 1000;
+  let from = 0;
+  const all: any[] = [];
+  while (true) {
+    const { data, error } = await supabase
+      .from(table)
+      .select("*")
+      .order("id", { ascending: false })
+      .range(from, from + pageSize - 1);
+    if (error) throw error;
+    const rows = data ?? [];
+    all.push(...rows);
+    if (rows.length < pageSize) break;
+    from += pageSize;
+  }
+  return all;
+}
+
 export async function listMaterials(): Promise<Material[]> {
-  const { data, error } = await supabase.from("materials").select("*").order("id", { ascending: false });
-  if (error) throw error;
-  return (data ?? []).map((m: any) => ({ ...m, images: normalizeImages(m.images) }));
+  const rows = await fetchAll("materials");
+  return rows.map((m: any) => ({ ...m, images: normalizeImages(m.images) }));
 }
 
 export async function listOrders(): Promise<Order[]> {
-  const { data, error } = await supabase.from("orders").select("*").order("id", { ascending: false });
-  if (error) throw error;
-  return data ?? [];
+  return await fetchAll("orders");
 }
 
 export async function listIndents(): Promise<Indent[]> {
-  const { data, error } = await supabase.from("indents").select("*").order("id", { ascending: false });
-  if (error) throw error;
-  return (data ?? []).map((i: any) => ({ ...i, images: normalizeImages(i.images) }));
+  const rows = await fetchAll("indents");
+  return rows.map((i: any) => ({ ...i, images: normalizeImages(i.images) }));
 }
