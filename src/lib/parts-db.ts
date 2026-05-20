@@ -73,7 +73,7 @@ async function fetchAll(table: string): Promise<any[]> {
   let from = 0;
   const all: any[] = [];
   while (true) {
-    const { data, error } = await supabase
+    const { data, error } = await (supabase as any)
       .from(table)
       .select("*")
       .order("id", { ascending: false })
