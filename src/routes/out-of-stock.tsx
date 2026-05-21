@@ -1,0 +1,150 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import { Search, AlertTriangle, Package, Clock, CheckCircle2 } from "lucide-react";
+import { AppHeader } from "@/components/parts/AppHeader";
+import { type Indent, type Material, imageUrl, listIndents, listMaterials } from "@/lib/parts-db";
+import { toast } from "sonner";
+
+export const Route = createFileRoute("/out-of-stock")({
+  head: () => ({
+    meta: [
+      { title: "أصناف منتهية — قطع الغيار" },
+      { name: "description", content: "قائمة المواد التي انتهت كميتها مع حالة الإندنت المرتبط بكل صنف." },
+    ],
+  }),
+  component: OutOfStockPage,
+});
+
+const OPEN_STATUSES = ["pending", "open", "in progress", "processing", "ordered", "قيد التنفيذ", "مفتوح", "جديد", "بانتظار"];
+
+function isOpenStatus(s?: string | null) {
+  if (!s) return true; // no status = treat as open/unknown
+  const v = s.toLowerCase().trim();
+  return OPEN_STATUSES.some((o) => v.includes(o.toLowerCase()));
+}
+
+function OutOfStockPage() {
+  const [materials, setMaterials] = useState<Material[]>([]);
+  const [indents, setIndents] = useState<Indent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [q, setQ] = useState("");
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const [m, i] = await Promise.all([listMaterials(), listIndents()]);
+        setMaterials(m);
+        setIndents(i);
+      } catch (e: any) {
+        toast.error("فشل التحميل: " + e.message);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  const getIndents = (mn: string) =>
+    indents.filter((i) => i.code === mn || (i.name_of_materials?.toLowerCase().includes(mn.toLowerCase()) ?? false));
+
+  const zero = useMemo(() => materials.filter((m) => (m.quantity ?? 0) === 0), [materials]);
+  const filtered = zero.filter((m) => {
+    const s = q.toLowerCase();
+    return !s || m.name.toLowerCase().includes(s) || m.material_number.toLowerCase().includes(s);
+  });
+
+  const withOpen = useMemo(
+    () => zero.filter((m) => getIndents(m.material_number).some((i) => isOpenStatus(i.status))).length,
+    [zero, indents],
+  );
+
+  if (loading) {
+    return <div className="min-h-screen flex items-center justify-center bg-background">
+      <div className="animate-spin rounded-full h-12 w-12 border-4 border-primary border-t-transparent" />
+    </div>;
+  }
+
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      <AppHeader title="أصناف منتهية" subtitle="المواد التي انتهت كميتها مع حالة الطلبات المرتبطة" accent="orange" />
+
+      <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div className="relative mb-4">
+          <Search className="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+          <input
+            type="text"
+            placeholder="ابحث عن صنف..."
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            className="w-full pr-12 pl-4 py-3 sm:py-4 bg-card border border-input rounded-xl focus:outline-none focus:ring-2 focus:ring-ring shadow-sm text-right"
+          />
+        </div>
+
+        <div className="grid grid-cols-3 gap-3 sm:gap-6 mb-6">
+          <Stat label="المنتهية" value={zero.length} color="text-red-600" />
+          <Stat label="لها طلب مفتوح" value={withOpen} color="text-amber-600" />
+          <Stat label="بدون طلب" value={zero.length - withOpen} color="text-muted-foreground" />
+        </div>
+
+        {filtered.length === 0 ? (
+          <div className="bg-card border border-border rounded-xl p-12 text-center">
+            <CheckCircle2 className="w-12 h-12 mx-auto text-green-500 mb-2" />
+            <p className="text-muted-foreground">لا توجد أصناف منتهية</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+            {filtered.map((m) => {
+              const mi = getIndents(m.material_number);
+              const openOnes = mi.filter((i) => isOpenStatus(i.status));
+              const hasOpen = openOnes.length > 0;
+              return (
+                <article key={m.id} className="bg-card rounded-xl shadow-sm border border-border overflow-hidden hover:shadow-lg transition">
+                  <div className="relative h-40 bg-gradient-to-br from-red-50 to-orange-50 dark:from-red-950/30 dark:to-orange-950/20 flex items-center justify-center border-b border-border">
+                    {m.images.length > 0 ? (
+                      <img src={imageUrl(m.images[0])} alt={m.name} className="max-w-full max-h-full object-contain p-2" loading="lazy" />
+                    ) : (
+                      <Package className="w-12 h-12 text-muted-foreground opacity-40" />
+                    )}
+                    <span className="absolute top-2 right-2 px-2 py-1 rounded-full text-[10px] font-bold bg-red-600 text-white shadow">منتهية</span>
+                  </div>
+                  <div className="p-4 sm:p-5">
+                    <h3 className="text-base font-bold line-clamp-2">{m.name}</h3>
+                    <p className="text-xs text-muted-foreground mt-1">رقم: {m.material_number}</p>
+
+                    <div className={`mt-3 rounded-xl p-3 border ${hasOpen ? "bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800" : "bg-muted/40 border-border"}`}>
+                      <div className="flex items-center gap-2 mb-1">
+                        {hasOpen ? <Clock className="w-4 h-4 text-amber-600" /> : <AlertTriangle className="w-4 h-4 text-muted-foreground" />}
+                        <p className={`text-xs font-bold ${hasOpen ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground"}`}>
+                          {hasOpen ? `يوجد طلب قيد التنفيذ (${openOnes.length})` : mi.length > 0 ? "الطلبات مغلقة" : "لا يوجد إندنت مرتبط"}
+                        </p>
+                      </div>
+                      {mi.length > 0 && (
+                        <div className="space-y-1 mt-2">
+                          {mi.slice(0, 3).map((i, idx) => (
+                            <div key={idx} className="text-[11px] flex justify-between gap-2 bg-card/60 rounded px-2 py-1">
+                              <span className="font-semibold text-foreground/80">INDENT {i.indent_no}</span>
+                              {i.status && <span className="text-muted-foreground truncate">{i.status}</span>}
+                            </div>
+                          ))}
+                          {mi.length > 3 && <p className="text-[10px] text-muted-foreground text-center">+{mi.length - 3} أخرى</p>}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function Stat({ label, value, color = "text-foreground" }: { label: string; value: number; color?: string }) {
+  return (
+    <div className="bg-card border border-border rounded-xl p-3 sm:p-4 text-center shadow-sm">
+      <p className={`text-2xl sm:text-3xl font-bold ${color}`}>{value}</p>
+      <p className="text-xs sm:text-sm text-muted-foreground mt-1">{label}</p>
+    </div>
+  );
+}

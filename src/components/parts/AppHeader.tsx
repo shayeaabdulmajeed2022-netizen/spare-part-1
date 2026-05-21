@@ -1,17 +1,28 @@
 import { Link } from "@tanstack/react-router";
-import { Package, FileText, Moon, Sun, ChevronDown, Menu } from "lucide-react";
+import { Package, FileText, Moon, Sun, ChevronDown, Menu, AlertTriangle, History } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 const NAV = [
   { to: "/", label: "المواد", icon: Package },
   { to: "/indents", label: "الإندنتات", icon: FileText },
+  { to: "/out-of-stock", label: "أصناف منتهية", icon: AlertTriangle },
+  { to: "/movements", label: "أرشيف الحركة", icon: History },
 ] as const;
 
-export function AppHeader({ title, subtitle, accent = "primary", children }: {
+export type HeaderAction = {
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  onClick?: () => void;
+  danger?: boolean;
+  highlight?: boolean;
+  fileInput?: { accept: string; onChange: (e: React.ChangeEvent<HTMLInputElement>) => void; disabled?: boolean };
+};
+
+export function AppHeader({ title, subtitle, accent = "primary", actions = [] }: {
   title: string;
   subtitle?: string;
   accent?: "primary" | "purple" | "orange" | "indigo";
-  children?: React.ReactNode;
+  actions?: HeaderAction[];
 }) {
   const [dark, setDark] = useState(false);
   const [open, setOpen] = useState(false);
@@ -61,7 +72,7 @@ export function AppHeader({ title, subtitle, accent = "primary", children }: {
             <div className="relative" ref={ref}>
               <button
                 onClick={() => setOpen((v) => !v)}
-                className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-muted/60 border border-border hover:bg-muted text-sm font-semibold text-foreground"
+                className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-primary text-primary-foreground hover:opacity-90 text-sm font-semibold shadow-lg"
                 aria-label="القائمة"
               >
                 <Menu className="w-4 h-4" />
@@ -69,21 +80,67 @@ export function AppHeader({ title, subtitle, accent = "primary", children }: {
                 <ChevronDown className={`w-4 h-4 transition-transform ${open ? "rotate-180" : ""}`} />
               </button>
               {open && (
-                <div className="absolute left-0 mt-2 w-56 bg-card border border-border rounded-xl shadow-lg overflow-hidden z-40">
-                  {NAV.map((n) => (
-                    <Link
-                      key={n.to}
-                      to={n.to}
-                      onClick={() => setOpen(false)}
-                      className="flex items-center gap-2 px-4 py-3 text-sm font-semibold text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                      activeProps={{ className: "flex items-center gap-2 px-4 py-3 text-sm font-semibold bg-muted text-foreground" }}
-                      activeOptions={{ exact: n.to === "/" }}
-                    >
-                      <n.icon className="w-4 h-4" />
-                      {n.label}
-                    </Link>
-                  ))}
-                </div>
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+                  <div className="absolute left-0 mt-2 w-72 bg-card border border-border rounded-xl shadow-2xl overflow-hidden z-50">
+                    <div className="px-4 py-2 text-[11px] font-bold text-muted-foreground bg-muted/50 uppercase tracking-wide">
+                      التنقل
+                    </div>
+                    {NAV.map((n) => (
+                      <Link
+                        key={n.to}
+                        to={n.to}
+                        onClick={() => setOpen(false)}
+                        className="flex items-center gap-3 px-4 py-3 text-sm font-semibold text-muted-foreground hover:text-foreground hover:bg-muted transition-colors border-b border-border last:border-0"
+                        activeProps={{ className: "flex items-center gap-3 px-4 py-3 text-sm font-semibold bg-primary/10 text-primary border-b border-border" }}
+                        activeOptions={{ exact: n.to === "/" }}
+                      >
+                        <n.icon className="w-4 h-4" />
+                        {n.label}
+                      </Link>
+                    ))}
+
+                    {actions.length > 0 && (
+                      <>
+                        <div className="px-4 py-2 text-[11px] font-bold text-muted-foreground bg-muted/50 uppercase tracking-wide border-t border-border">
+                          إجراءات الصفحة
+                        </div>
+                        {actions.map((a, idx) => {
+                          const colorClass = a.danger
+                            ? "text-destructive"
+                            : a.highlight
+                              ? "text-indigo-600 dark:text-indigo-400"
+                              : "text-foreground";
+                          if (a.fileInput) {
+                            return (
+                              <label key={idx} className="flex items-center gap-3 px-4 py-3 hover:bg-muted cursor-pointer border-b border-border last:border-0">
+                                <a.icon className={`w-4 h-4 ${colorClass}`} />
+                                <span className={`font-semibold text-sm ${colorClass}`}>{a.label}</span>
+                                <input
+                                  type="file"
+                                  accept={a.fileInput.accept}
+                                  disabled={a.fileInput.disabled}
+                                  onChange={(e) => { a.fileInput!.onChange(e); setOpen(false); }}
+                                  className="hidden"
+                                />
+                              </label>
+                            );
+                          }
+                          return (
+                            <button
+                              key={idx}
+                              onClick={() => { a.onClick?.(); setOpen(false); }}
+                              className="flex items-center gap-3 px-4 py-3 hover:bg-muted w-full text-right border-b border-border last:border-0"
+                            >
+                              <a.icon className={`w-4 h-4 ${colorClass}`} />
+                              <span className={`font-semibold text-sm ${colorClass}`}>{a.label}</span>
+                            </button>
+                          );
+                        })}
+                      </>
+                    )}
+                  </div>
+                </>
               )}
             </div>
 
@@ -94,8 +151,6 @@ export function AppHeader({ title, subtitle, accent = "primary", children }: {
             >
               {dark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
             </button>
-
-            {children}
           </div>
         </div>
       </div>
