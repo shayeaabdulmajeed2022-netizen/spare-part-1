@@ -9,21 +9,9 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as OrdersRouteImport } from './routes/orders'
-import { Route as MaterialsWithOrdersRouteImport } from './routes/materials-with-orders'
 import { Route as IndentsRouteImport } from './routes/indents'
 import { Route as IndexRouteImport } from './routes/index'
 
-const OrdersRoute = OrdersRouteImport.update({
-  id: '/orders',
-  path: '/orders',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MaterialsWithOrdersRoute = MaterialsWithOrdersRouteImport.update({
-  id: '/materials-with-orders',
-  path: '/materials-with-orders',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const IndentsRoute = IndentsRouteImport.update({
   id: '/indents',
   path: '/indents',
@@ -38,53 +26,31 @@ const IndexRoute = IndexRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/indents': typeof IndentsRoute
-  '/materials-with-orders': typeof MaterialsWithOrdersRoute
-  '/orders': typeof OrdersRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/indents': typeof IndentsRoute
-  '/materials-with-orders': typeof MaterialsWithOrdersRoute
-  '/orders': typeof OrdersRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/indents': typeof IndentsRoute
-  '/materials-with-orders': typeof MaterialsWithOrdersRoute
-  '/orders': typeof OrdersRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/indents' | '/materials-with-orders' | '/orders'
+  fullPaths: '/' | '/indents'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/indents' | '/materials-with-orders' | '/orders'
-  id: '__root__' | '/' | '/indents' | '/materials-with-orders' | '/orders'
+  to: '/' | '/indents'
+  id: '__root__' | '/' | '/indents'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   IndentsRoute: typeof IndentsRoute
-  MaterialsWithOrdersRoute: typeof MaterialsWithOrdersRoute
-  OrdersRoute: typeof OrdersRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/orders': {
-      id: '/orders'
-      path: '/orders'
-      fullPath: '/orders'
-      preLoaderRoute: typeof OrdersRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/materials-with-orders': {
-      id: '/materials-with-orders'
-      path: '/materials-with-orders'
-      fullPath: '/materials-with-orders'
-      preLoaderRoute: typeof MaterialsWithOrdersRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/indents': {
       id: '/indents'
       path: '/indents'
@@ -105,8 +71,6 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   IndentsRoute: IndentsRoute,
-  MaterialsWithOrdersRoute: MaterialsWithOrdersRoute,
-  OrdersRoute: OrdersRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
