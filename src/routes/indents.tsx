@@ -186,41 +186,17 @@ function IndentsPage() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       {progress && <ProgressOverlay {...progress} />}
-      <AppHeader title="إدارة الإندنتات" subtitle="طلبات الإندنت وحالاتها" accent="indigo">
-        <button
-          onClick={() => setCreating(true)}
-          className="flex items-center gap-2 px-3 sm:px-4 py-2.5 bg-indigo-600 text-white rounded-xl hover:opacity-90 shadow-lg"
-        >
-          <Plus className="w-5 h-5" />
-          <span className="font-semibold text-sm hidden sm:inline">جديد</span>
-        </button>
-        <div className="relative">
-          <button
-            onClick={() => setShowMenu((s) => !s)}
-            className="flex items-center gap-2 px-3 sm:px-4 py-2.5 bg-primary text-primary-foreground rounded-xl hover:opacity-90 shadow-lg"
-          >
-            <Menu className="w-5 h-5" />
-            <span className="font-semibold text-sm hidden sm:inline">القائمة</span>
-            <ChevronDown className={`w-4 h-4 transition-transform ${showMenu ? "rotate-180" : ""}`} />
-          </button>
-          {showMenu && (
-            <>
-              <div className="fixed inset-0 z-40" onClick={() => setShowMenu(false)} />
-              <div className="absolute left-0 mt-2 w-64 bg-card border border-border rounded-xl shadow-2xl overflow-hidden z-50">
-                <label className="flex items-center gap-3 px-4 py-3 hover:bg-muted cursor-pointer border-b border-border">
-                  <Upload className="w-5 h-5 text-green-500" />
-                  <span className="font-semibold text-sm">استيراد Excel</span>
-                  <input type="file" accept=".xlsx,.xls" disabled={busy} onChange={(e) => { handleExcelImport(e); setShowMenu(false); }} className="hidden" />
-                </label>
-                <button onClick={() => { handleDeleteAll(); setShowMenu(false); }} className="flex items-center gap-3 px-4 py-3 hover:bg-muted w-full text-right">
-                  <Trash2 className="w-5 h-5 text-destructive" />
-                  <span className="font-semibold text-sm text-destructive">حذف الكل</span>
-                </button>
-              </div>
-            </>
-          )}
-        </div>
-      </AppHeader>
+      <AppHeader
+        title="إدارة الإندنتات"
+        subtitle="طلبات الإندنت وحالاتها"
+        accent="indigo"
+        actions={[
+          { label: "إضافة إندنت جديد", icon: Plus, onClick: () => setCreating(true), highlight: true },
+          { label: "استيراد Excel", icon: Upload, fileInput: { accept: ".xlsx,.xls", disabled: busy, onChange: handleExcelImport } },
+          { label: "حذف الكل", icon: Trash2, onClick: handleDeleteAll, danger: true },
+        ]}
+      />
+
 
       <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
         <div className="relative mb-4">
