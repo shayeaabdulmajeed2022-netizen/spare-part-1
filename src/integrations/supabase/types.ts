@@ -134,6 +134,45 @@ export type Database = {
         }
         Relationships: []
       }
+      stock_movements: {
+        Row: {
+          change: number
+          created_at: string
+          id: number
+          material_id: number | null
+          material_name: string | null
+          material_number: string
+          quantity_after: number
+          quantity_before: number
+          reason: string | null
+          reference: string | null
+        }
+        Insert: {
+          change: number
+          created_at?: string
+          id?: number
+          material_id?: number | null
+          material_name?: string | null
+          material_number: string
+          quantity_after?: number
+          quantity_before?: number
+          reason?: string | null
+          reference?: string | null
+        }
+        Update: {
+          change?: number
+          created_at?: string
+          id?: number
+          material_id?: number | null
+          material_name?: string | null
+          material_number?: string
+          quantity_after?: number
+          quantity_before?: number
+          reason?: string | null
+          reference?: string | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
