@@ -41,6 +41,19 @@ export interface Indent {
   updated_at: string;
 }
 
+export interface StockMovement {
+  id: number;
+  material_id: number | null;
+  material_number: string;
+  material_name: string | null;
+  change: number;
+  quantity_before: number;
+  quantity_after: number;
+  reason: string | null;
+  reference: string | null;
+  created_at: string;
+}
+
 const BUCKET = "parts-images";
 
 export function imageUrl(key: string): string {
@@ -68,7 +81,7 @@ function normalizeImages(raw: unknown): string[] {
   return [];
 }
 
-async function fetchAll(table: string): Promise<any[]> {
+async function fetchAll(table: string, orderCol = "id"): Promise<any[]> {
   const pageSize = 1000;
   let from = 0;
   const all: any[] = [];
@@ -76,7 +89,7 @@ async function fetchAll(table: string): Promise<any[]> {
     const { data, error } = await (supabase as any)
       .from(table)
       .select("*")
-      .order("id", { ascending: false })
+      .order(orderCol, { ascending: false })
       .range(from, from + pageSize - 1);
     if (error) throw error;
     const rows = data ?? [];
@@ -99,4 +112,8 @@ export async function listOrders(): Promise<Order[]> {
 export async function listIndents(): Promise<Indent[]> {
   const rows = await fetchAll("indents");
   return rows.map((i: any) => ({ ...i, images: normalizeImages(i.images) }));
+}
+
+export async function listStockMovements(): Promise<StockMovement[]> {
+  return await fetchAll("stock_movements", "created_at");
 }
