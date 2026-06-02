@@ -28,6 +28,7 @@ function OutOfStockPage() {
   const [indents, setIndents] = useState<Indent[]>([]);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
+  const [filter, setFilter] = useState<"all" | "open" | "none">("all");
 
   useEffect(() => {
     (async () => {
@@ -49,7 +50,11 @@ function OutOfStockPage() {
   const zero = useMemo(() => materials.filter((m) => (m.quantity ?? 0) === 0), [materials]);
   const filtered = zero.filter((m) => {
     const s = q.toLowerCase();
-    return !s || m.name.toLowerCase().includes(s) || m.material_number.toLowerCase().includes(s);
+    const matchSearch = !s || m.name.toLowerCase().includes(s) || m.material_number.toLowerCase().includes(s);
+    if (!matchSearch) return false;
+    if (filter === "all") return true;
+    const hasOpen = getIndents(m.material_number).some((i) => isOpenStatus(i.status));
+    return filter === "open" ? hasOpen : !hasOpen;
   });
 
   const withOpen = useMemo(
@@ -80,9 +85,9 @@ function OutOfStockPage() {
         </div>
 
         <div className="grid grid-cols-3 gap-3 sm:gap-6 mb-6">
-          <Stat label="المنتهية" value={zero.length} color="text-red-600" />
-          <Stat label="لها طلب مفتوح" value={withOpen} color="text-amber-600" />
-          <Stat label="بدون طلب" value={zero.length - withOpen} color="text-muted-foreground" />
+          <Stat label="المنتهية" value={zero.length} color="text-red-600" active={filter === "all"} onClick={() => setFilter("all")} />
+          <Stat label="لها طلب مفتوح" value={withOpen} color="text-amber-600" active={filter === "open"} onClick={() => setFilter("open")} />
+          <Stat label="بدون طلب" value={zero.length - withOpen} color="text-muted-foreground" active={filter === "none"} onClick={() => setFilter("none")} />
         </div>
 
         {filtered.length === 0 ? (
@@ -140,11 +145,15 @@ function OutOfStockPage() {
   );
 }
 
-function Stat({ label, value, color = "text-foreground" }: { label: string; value: number; color?: string }) {
+function Stat({ label, value, color = "text-foreground", active, onClick }: { label: string; value: number; color?: string; active?: boolean; onClick?: () => void }) {
   return (
-    <div className="bg-card border border-border rounded-xl p-3 sm:p-4 text-center shadow-sm">
+    <button
+      type="button"
+      onClick={onClick}
+      className={`bg-card border rounded-xl p-3 sm:p-4 text-center shadow-sm transition hover:shadow-md hover:-translate-y-0.5 ${active ? "border-primary ring-2 ring-primary/30" : "border-border"}`}
+    >
       <p className={`text-2xl sm:text-3xl font-bold ${color}`}>{value}</p>
       <p className="text-xs sm:text-sm text-muted-foreground mt-1">{label}</p>
-    </div>
+    </button>
   );
 }
