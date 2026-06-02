@@ -28,6 +28,7 @@ function OutOfStockPage() {
   const [indents, setIndents] = useState<Indent[]>([]);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
+  const [filter, setFilter] = useState<"all" | "open" | "none">("all");
 
   useEffect(() => {
     (async () => {
