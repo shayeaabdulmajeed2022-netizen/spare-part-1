@@ -85,9 +85,9 @@ function OutOfStockPage() {
         </div>
 
         <div className="grid grid-cols-3 gap-3 sm:gap-6 mb-6">
-          <Stat label="المنتهية" value={zero.length} color="text-red-600" />
-          <Stat label="لها طلب مفتوح" value={withOpen} color="text-amber-600" />
-          <Stat label="بدون طلب" value={zero.length - withOpen} color="text-muted-foreground" />
+          <Stat label="المنتهية" value={zero.length} color="text-red-600" active={filter === "all"} onClick={() => setFilter("all")} />
+          <Stat label="لها طلب مفتوح" value={withOpen} color="text-amber-600" active={filter === "open"} onClick={() => setFilter("open")} />
+          <Stat label="بدون طلب" value={zero.length - withOpen} color="text-muted-foreground" active={filter === "none"} onClick={() => setFilter("none")} />
         </div>
 
         {filtered.length === 0 ? (
