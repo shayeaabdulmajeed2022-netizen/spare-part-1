@@ -50,7 +50,11 @@ function OutOfStockPage() {
   const zero = useMemo(() => materials.filter((m) => (m.quantity ?? 0) === 0), [materials]);
   const filtered = zero.filter((m) => {
     const s = q.toLowerCase();
-    return !s || m.name.toLowerCase().includes(s) || m.material_number.toLowerCase().includes(s);
+    const matchSearch = !s || m.name.toLowerCase().includes(s) || m.material_number.toLowerCase().includes(s);
+    if (!matchSearch) return false;
+    if (filter === "all") return true;
+    const hasOpen = getIndents(m.material_number).some((i) => isOpenStatus(i.status));
+    return filter === "open" ? hasOpen : !hasOpen;
   });
 
   const withOpen = useMemo(
