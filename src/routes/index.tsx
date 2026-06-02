@@ -292,8 +292,9 @@ function MaterialsPage() {
         title="إدارة المواد"
         subtitle="نظام شامل لإدارة المواد والمخزون"
         actions={[
+          { label: "تحديث من المصدر", icon: RefreshCw, onClick: handleSyncFromRemote, highlight: true },
           { label: "استيراد Excel", icon: Upload, fileInput: { accept: ".xlsx,.xls", disabled: busy, onChange: handleExcelImport } },
-          { label: "رفع صور دفعة", icon: ImageIcon, onClick: () => setShowBatch(true), highlight: true },
+          { label: "رفع صور دفعة", icon: ImageIcon, onClick: () => setShowBatch(true) },
           { label: "حذف الكل", icon: Trash2, onClick: handleDeleteAll, danger: true },
         ]}
       />
