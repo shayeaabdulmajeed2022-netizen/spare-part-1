@@ -145,11 +145,15 @@ function OutOfStockPage() {
   );
 }
 
-function Stat({ label, value, color = "text-foreground" }: { label: string; value: number; color?: string }) {
+function Stat({ label, value, color = "text-foreground", active, onClick }: { label: string; value: number; color?: string; active?: boolean; onClick?: () => void }) {
   return (
-    <div className="bg-card border border-border rounded-xl p-3 sm:p-4 text-center shadow-sm">
+    <button
+      type="button"
+      onClick={onClick}
+      className={`bg-card border rounded-xl p-3 sm:p-4 text-center shadow-sm transition hover:shadow-md hover:-translate-y-0.5 ${active ? "border-primary ring-2 ring-primary/30" : "border-border"}`}
+    >
       <p className={`text-2xl sm:text-3xl font-bold ${color}`}>{value}</p>
       <p className="text-xs sm:text-sm text-muted-foreground mt-1">{label}</p>
-    </div>
+    </button>
   );
 }
