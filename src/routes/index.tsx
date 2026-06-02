@@ -179,6 +179,73 @@ function MaterialsPage() {
     if (error) toast.error(error.message); else { toast.success("تم الحذف"); refresh(); }
   }
 
+  async function handleSyncFromRemote() {
+    if (!confirm("سيتم جلب أحدث البيانات من المصدر الخارجي وتحديث الكميات وإضافة الأصناف الجديدة. متابعة؟")) return;
+    setBusy(true);
+    setProgress({ label: "جاري التحديث من المصدر...", current: 0, total: 1 });
+    try {
+      const res = await fetch("https://r7vexnfgrew4m.mocha.app/api/materials");
+      if (!res.ok) throw new Error("فشل الاتصال بالمصدر");
+      const json = await res.json();
+      const remote: any[] = json.materials ?? [];
+      if (!remote.length) throw new Error("لا توجد بيانات من المصدر");
+
+      const localMap = new Map(materials.map((m) => [m.material_number, m]));
+      const updates: { id: number; quantity: number }[] = [];
+      const inserts: any[] = [];
+
+      for (const r of remote) {
+        const mn = String(r.material_number);
+        const local = localMap.get(mn);
+        if (local) {
+          if (local.quantity !== r.quantity) updates.push({ id: local.id, quantity: r.quantity });
+        } else {
+          const imgUrl = r.image_key ? `https://r7vexnfgrew4m.mocha.app/api/files/${r.image_key}` : null;
+          inserts.push({
+            name: r.name ?? "",
+            material_number: mn,
+            location: r.location ?? null,
+            quantity: r.quantity ?? 0,
+            manufacturer_number: r.manufacturer_number ?? null,
+            description: r.description ?? null,
+            images: imgUrl ? [imgUrl] : [],
+          });
+        }
+      }
+
+      const total = updates.length + inserts.length;
+      if (!total) { toast.success("لا يوجد تغييرات — كل شيء محدث"); return; }
+      setProgress({ label: "جاري التحديث من المصدر...", current: 0, total });
+      let done = 0, fail = 0;
+
+      const BATCH = 25;
+      for (let i = 0; i < updates.length; i += BATCH) {
+        const batch = updates.slice(i, i + BATCH);
+        await Promise.all(batch.map(async (u) => {
+          const { error } = await supabase.from("materials").update({ quantity: u.quantity }).eq("id", u.id);
+          if (error) fail++;
+        }));
+        done += batch.length;
+        setProgress({ label: "تحديث الكميات...", current: done, total });
+      }
+      for (let i = 0; i < inserts.length; i += BATCH) {
+        const batch = inserts.slice(i, i + BATCH);
+        const { error } = await supabase.from("materials").insert(batch);
+        if (error) fail += batch.length;
+        done += batch.length;
+        setProgress({ label: "إضافة الأصناف الجديدة...", current: done, total });
+      }
+
+      toast.success(`تم! محدّث: ${updates.length} | جديد: ${inserts.length}${fail ? ` | فشل: ${fail}` : ""}`);
+      refresh();
+    } catch (err: any) {
+      toast.error("خطأ في التحديث: " + err.message);
+    } finally {
+      setBusy(false);
+      setProgress(null);
+    }
+  }
+
   async function saveEdit(m: Material) {
     const { error } = await supabase.from("materials").update({
       name: m.name, material_number: m.material_number,
