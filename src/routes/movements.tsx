@@ -16,7 +16,10 @@ export const Route = createFileRoute("/movements")({
 });
 
 function fmt(d: string) {
-  return new Date(d).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" });
+  const date = new Date(d);
+  if (isNaN(date.getTime())) return "-";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 function MovementsPage() {
@@ -140,7 +143,7 @@ function MovementsPage() {
                 <tbody>
                   {filtered.map((m) => (
                     <tr key={m.id} className="border-t border-border hover:bg-muted/40">
-                      <td className="px-3 py-2.5 text-xs text-muted-foreground whitespace-nowrap">{fmt(m.created_at)}</td>
+                      <td className="px-3 py-2.5 text-xs text-muted-foreground whitespace-nowrap" dir="ltr">{fmt(m.created_at)}</td>
                       <td className="px-3 py-2.5 font-mono text-xs">{m.material_number}</td>
                       <td className="px-3 py-2.5 text-xs line-clamp-1 max-w-[200px]">{m.material_name ?? "-"}</td>
                       <td className="px-3 py-2.5 text-center text-muted-foreground">{m.quantity_before}</td>
