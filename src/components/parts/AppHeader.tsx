@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Package, FileText, Moon, Sun, ChevronDown, Menu, AlertTriangle, History } from "lucide-react";
+import { Package, FileText, Moon, Sun, ChevronDown, Menu, AlertTriangle, History, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 const NAV = [
@@ -7,6 +7,7 @@ const NAV = [
   { to: "/indents", label: "الإندنتات", icon: FileText },
   { to: "/out-of-stock", label: "أصناف منتهية", icon: AlertTriangle },
   { to: "/movements", label: "أرشيف الحركة", icon: History },
+  { to: "/auto-images", label: "اقتراح صور للأصناف", icon: Sparkles },
 ] as const;
 
 export type HeaderAction = {
