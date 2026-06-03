@@ -1,4 +1,4 @@
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { Sparkles, Check, X, RefreshCw, Loader2, ImageOff, ChevronLeft, ChevronRight } from "lucide-react";
@@ -33,7 +33,7 @@ type Card = {
 const PAGE_SIZE = 12;
 
 function AutoImagesPage() {
-  const router = useRouter();
+  
   const listFn = useServerFn(listMaterialsWithoutImages);
   const genFn = useServerFn(generateMaterialImageSuggestion);
   const approveFn = useServerFn(approveMaterialImage);
