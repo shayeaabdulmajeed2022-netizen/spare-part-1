@@ -158,16 +158,23 @@ export const generateMaterialImageSuggestion = createServerFn({ method: "POST" }
   });
 
 export const approveMaterialImage = createServerFn({ method: "POST" })
-  .inputValidator((d: { materialId: number; b64: string }) => ({
+  .inputValidator((d: { materialId: number; b64: string; contentType?: string; source?: string }) => ({
     materialId: Number(d.materialId),
     b64: String(d.b64),
+    contentType: String(d.contentType || "image/png"),
+    source: String(d.source || "ai"),
   }))
   .handler(async ({ data }) => {
     const bytes = Uint8Array.from(atob(data.b64), (c) => c.charCodeAt(0));
-    const key = `materials/${data.materialId}/${Date.now()}-ai.png`;
+    const extMap: Record<string, string> = {
+      "image/png": "png", "image/jpeg": "jpg", "image/jpg": "jpg",
+      "image/webp": "webp", "image/gif": "gif",
+    };
+    const ext = extMap[data.contentType] || "png";
+    const key = `materials/${data.materialId}/${Date.now()}-${data.source}.${ext}`;
     const { error: upErr } = await supabaseAdmin.storage
       .from(BUCKET)
-      .upload(key, bytes, { contentType: "image/png", upsert: false });
+      .upload(key, bytes, { contentType: data.contentType, upsert: false });
     if (upErr) throw new Error(upErr.message);
 
     const { data: row, error: selErr } = await supabaseAdmin
