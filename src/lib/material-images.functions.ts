@@ -43,12 +43,66 @@ function buildPrompt(m: {
   return parts.join(" ");
 }
 
-export const generateMaterialImageSuggestion = createServerFn({ method: "POST" })
-  .inputValidator((d: { materialId: number }) => ({ materialId: Number(d.materialId) }))
-  .handler(async ({ data }) => {
-    const apiKey = process.env.LOVABLE_API_KEY;
-    if (!apiKey) throw new Error("LOVABLE_API_KEY not configured");
+async function searchProductImageOnWeb(m: {
+  name: string;
+  manufacturer_number?: string | null;
+}): Promise<{ url: string; bytes: Uint8Array; contentType: string } | null> {
+  const fcKey = process.env.FIRECRAWL_API_KEY;
+  if (!fcKey) return null;
+  const query = [m.manufacturer_number, m.name, "product image"].filter(Boolean).join(" ");
+  try {
+    const resp = await fetch("https://api.firecrawl.dev/v2/search", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${fcKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        query,
+        limit: 5,
+        scrapeOptions: { formats: ["markdown"], onlyMainContent: true },
+      }),
+    });
+    if (!resp.ok) return null;
+    const json: any = await resp.json();
+    const results: any[] = json?.data?.web ?? json?.data ?? [];
+    const imgRegex = /!\[[^\]]*\]\((https?:\/\/[^)\s]+\.(?:png|jpg|jpeg|webp|gif)(?:\?[^)\s]*)?)\)/i;
+    const candidates: string[] = [];
+    for (const r of results) {
+      const og = r?.metadata?.ogImage || r?.metadata?.["og:image"];
+      if (og && typeof og === "string") candidates.push(og);
+      const md: string = r?.markdown ?? "";
+      const match = md.match(imgRegex);
+      if (match?.[1]) candidates.push(match[1]);
+    }
+    for (const url of candidates) {
+      try {
+        const img = await fetch(url);
+        if (!img.ok) continue;
+        const ct = img.headers.get("content-type") || "image/jpeg";
+        if (!ct.startsWith("image/")) continue;
+        const buf = new Uint8Array(await img.arrayBuffer());
+        if (buf.byteLength < 2000) continue; // skip tiny icons/sprites
+        return { url, bytes: buf, contentType: ct };
+      } catch {
+        continue;
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
 
+function bytesToBase64(bytes: Uint8Array): string {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+export const generateMaterialImageSuggestion = createServerFn({ method: "POST" })
+  .inputValidator((d: { materialId: number; preferWeb?: boolean }) => ({
+    materialId: Number(d.materialId),
+    preferWeb: d.preferWeb !== false,
+  }))
+  .handler(async ({ data }) => {
     const { data: row, error } = await supabaseAdmin
       .from("materials")
       .select("id, name, manufacturer_number, description")
@@ -56,8 +110,26 @@ export const generateMaterialImageSuggestion = createServerFn({ method: "POST" }
       .single();
     if (error || !row) throw new Error(error?.message || "Material not found");
 
-    const prompt = buildPrompt(row as any);
+    // 1) Try web search via Firecrawl first
+    if (data.preferWeb) {
+      const web = await searchProductImageOnWeb(row as any);
+      if (web) {
+        const b64 = bytesToBase64(web.bytes);
+        const mime = web.contentType.split(";")[0].trim() || "image/jpeg";
+        return {
+          b64,
+          dataUrl: `data:${mime};base64,${b64}`,
+          source: "web" as const,
+          sourceUrl: web.url,
+          contentType: mime,
+        };
+      }
+    }
 
+    // 2) Fallback to AI generation
+    const apiKey = process.env.LOVABLE_API_KEY;
+    if (!apiKey) throw new Error("LOVABLE_API_KEY not configured");
+    const prompt = buildPrompt(row as any);
     const resp = await fetch("https://ai.gateway.lovable.dev/v1/images/generations", {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
@@ -76,7 +148,13 @@ export const generateMaterialImageSuggestion = createServerFn({ method: "POST" }
     const json = (await resp.json()) as { data?: { b64_json?: string }[] };
     const b64 = json?.data?.[0]?.b64_json;
     if (!b64) throw new Error("لم يتم استلام صورة من النموذج");
-    return { b64, dataUrl: `data:image/png;base64,${b64}` };
+    return {
+      b64,
+      dataUrl: `data:image/png;base64,${b64}`,
+      source: "ai" as const,
+      sourceUrl: null,
+      contentType: "image/png",
+    };
   });
 
 export const approveMaterialImage = createServerFn({ method: "POST" })
