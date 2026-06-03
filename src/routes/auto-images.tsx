@@ -27,6 +27,9 @@ type Card = {
   status: "idle" | "loading" | "ready" | "approved" | "skipped" | "error";
   dataUrl?: string;
   b64?: string;
+  source?: "web" | "ai";
+  sourceUrl?: string | null;
+  contentType?: string;
   error?: string;
 };
 
@@ -67,7 +70,19 @@ function AutoImagesPage() {
     try {
       const res = await genFn({ data: { materialId: cards[idx].item.id } });
       setCards((cs) =>
-        cs.map((c, i) => (i === idx ? { ...c, status: "ready", dataUrl: res.dataUrl, b64: res.b64 } : c)),
+        cs.map((c, i) =>
+          i === idx
+            ? {
+                ...c,
+                status: "ready",
+                dataUrl: res.dataUrl,
+                b64: res.b64,
+                source: res.source,
+                sourceUrl: res.sourceUrl ?? null,
+                contentType: res.contentType,
+              }
+            : c,
+        ),
       );
     } catch (e: any) {
       setCards((cs) =>
@@ -90,7 +105,9 @@ function AutoImagesPage() {
     if (!c.b64) return;
     setCards((cs) => cs.map((x, i) => (i === idx ? { ...x, status: "loading" } : x)));
     try {
-      await approveFn({ data: { materialId: c.item.id, b64: c.b64 } });
+      await approveFn({
+        data: { materialId: c.item.id, b64: c.b64, contentType: c.contentType, source: c.source },
+      });
       setCards((cs) => cs.map((x, i) => (i === idx ? { ...x, status: "approved" } : x)));
     } catch (e: any) {
       setCards((cs) => cs.map((x, i) => (i === idx ? { ...x, status: "error", error: e?.message || String(e) } : x)));
@@ -179,6 +196,18 @@ function AutoImagesPage() {
                     </div>
                   ) : (
                     <ImageOff className="w-10 h-10 text-muted-foreground" />
+                  )}
+                  {c.status === "ready" && c.source && (
+                    <span
+                      className={`absolute top-2 right-2 text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        c.source === "web"
+                          ? "bg-emerald-600 text-white"
+                          : "bg-purple-600 text-white"
+                      }`}
+                      title={c.sourceUrl || undefined}
+                    >
+                      {c.source === "web" ? "🌐 من الويب" : "✨ AI"}
+                    </span>
                   )}
                 </div>
                 <div className="p-3 flex-1 flex flex-col gap-2">
