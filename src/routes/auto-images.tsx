@@ -197,6 +197,18 @@ function AutoImagesPage() {
                   ) : (
                     <ImageOff className="w-10 h-10 text-muted-foreground" />
                   )}
+                  {c.status === "ready" && c.source && (
+                    <span
+                      className={`absolute top-2 right-2 text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        c.source === "web"
+                          ? "bg-emerald-600 text-white"
+                          : "bg-purple-600 text-white"
+                      }`}
+                      title={c.sourceUrl || undefined}
+                    >
+                      {c.source === "web" ? "🌐 من الويب" : "✨ AI"}
+                    </span>
+                  )}
                 </div>
                 <div className="p-3 flex-1 flex flex-col gap-2">
                   <div className="font-bold text-sm line-clamp-2">{c.item.name}</div>
