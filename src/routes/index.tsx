@@ -1,11 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
-import { Search, Package, Trash2, Upload, Edit, X, Image as ImageIcon, Menu, ChevronDown, FileSpreadsheet, RefreshCw } from "lucide-react";
+import { Search, Package, Trash2, Upload, Edit, X, Image as ImageIcon, Menu, ChevronDown, FileSpreadsheet, RefreshCw, Download } from "lucide-react";
 import { AppHeader } from "@/components/parts/AppHeader";
 import { ProgressOverlay } from "@/components/parts/ProgressOverlay";
 import { supabase } from "@/integrations/supabase/client";
 import { type Indent, type Material, imageUrl, listIndents, listMaterials, uploadFile } from "@/lib/parts-db";
+import { exportToExcel } from "@/lib/export-excel";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/")({
