@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Search, ArrowUp, ArrowDown, History, Calendar, X } from "lucide-react";
+import { Search, ArrowUp, ArrowDown, History, Calendar, X, Download } from "lucide-react";
 import { AppHeader } from "@/components/parts/AppHeader";
 import { type StockMovement, listStockMovements } from "@/lib/parts-db";
+import { exportToExcel } from "@/lib/export-excel";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/movements")({
