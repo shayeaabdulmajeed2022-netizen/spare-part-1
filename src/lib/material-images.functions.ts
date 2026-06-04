@@ -35,10 +35,12 @@ function buildPrompt(m: {
   description?: string | null;
 }) {
   const parts = [
-    `High-quality product catalog photo of an industrial spare part: "${m.name}".`,
-    m.manufacturer_number ? `Manufacturer part number: ${m.manufacturer_number}.` : "",
-    m.description ? `Description: ${m.description}.` : "",
-    "Professional product photography, centered, sharp focus, soft studio lighting, clean pure white background, no text, no watermark, no logos, no people.",
+    `High-quality product catalog photo of an industrial spare part.`,
+    `Item type (for visual reference only, DO NOT render this text in the image): ${m.name}.`,
+    m.manufacturer_number ? `Manufacturer part number (DO NOT render in image): ${m.manufacturer_number}.` : "",
+    m.description ? `Visual description (DO NOT render any text in image): ${m.description}.` : "",
+    "Professional product photography, centered, sharp focus, soft studio lighting, clean pure white background.",
+    "STRICT: The image MUST contain absolutely NO text, NO letters, NO words, NO numbers, NO Arabic characters, NO English characters, NO labels, NO captions, NO watermarks, NO logos, NO stickers, NO writing of any kind on the product or background. Pure visual product only, no people.",
   ].filter(Boolean);
   return parts.join(" ");
 }
