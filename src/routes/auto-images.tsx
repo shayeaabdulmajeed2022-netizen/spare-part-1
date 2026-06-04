@@ -35,11 +35,14 @@ type Card = {
 
 const PAGE_SIZE = 12;
 
+type Mode = "auto" | "web" | "ai";
+
 function AutoImagesPage() {
-  
   const listFn = useServerFn(listMaterialsWithoutImages);
   const genFn = useServerFn(generateMaterialImageSuggestion);
   const approveFn = useServerFn(approveMaterialImage);
+
+  const [mode, setMode] = useState<Mode>("auto");
 
   const [cards, setCards] = useState<Card[]>([]);
   const [total, setTotal] = useState(0);
