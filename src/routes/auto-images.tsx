@@ -241,12 +241,29 @@ function AutoImagesPage() {
                   )}
                   <div className="mt-auto flex flex-wrap gap-1.5 pt-2">
                     {c.status === "idle" || c.status === "skipped" ? (
-                      <button
-                        onClick={() => suggest(idx)}
-                        className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-primary text-primary-foreground hover:opacity-90 text-xs font-semibold"
-                      >
-                        <Sparkles className="w-3.5 h-3.5" /> اقتراح صورة
-                      </button>
+                      <>
+                        <button
+                          onClick={() => suggest(idx)}
+                          className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-primary text-primary-foreground hover:opacity-90 text-xs font-semibold"
+                          title={`اقتراح (${mode === "web" ? "ويب" : mode === "ai" ? "AI" : "تلقائي"})`}
+                        >
+                          <Sparkles className="w-3.5 h-3.5" /> اقتراح
+                        </button>
+                        <button
+                          onClick={() => suggest(idx, "web")}
+                          className="flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-700 dark:text-emerald-400 text-xs font-semibold"
+                          title="من الويب"
+                        >
+                          <Globe className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => suggest(idx, "ai")}
+                          className="flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-purple-600/10 hover:bg-purple-600/20 text-purple-700 dark:text-purple-400 text-xs font-semibold"
+                          title="من AI"
+                        >
+                          <Wand2 className="w-3.5 h-3.5" />
+                        </button>
+                      </>
                     ) : c.status === "ready" ? (
                       <>
                         <button
