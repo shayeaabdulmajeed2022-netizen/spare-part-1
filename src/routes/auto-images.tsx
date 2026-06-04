@@ -68,10 +68,11 @@ function AutoImagesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function suggest(idx: number) {
+  async function suggest(idx: number, overrideMode?: Mode) {
+    const useMode = overrideMode ?? mode;
     setCards((cs) => cs.map((c, i) => (i === idx ? { ...c, status: "loading", error: undefined } : c)));
     try {
-      const res = await genFn({ data: { materialId: cards[idx].item.id } });
+      const res = await genFn({ data: { materialId: cards[idx].item.id, mode: useMode } });
       setCards((cs) =>
         cs.map((c, i) =>
           i === idx
