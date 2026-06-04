@@ -150,6 +150,21 @@ function AutoImagesPage() {
             )}
           </div>
           <div className="flex items-center gap-2">
+            <div className="flex items-center rounded-lg border border-border overflow-hidden text-xs font-semibold">
+              {([
+                { k: "auto", label: "تلقائي" },
+                { k: "web", label: "🌐 الويب فقط" },
+                { k: "ai", label: "✨ AI فقط" },
+              ] as { k: Mode; label: string }[]).map((opt) => (
+                <button
+                  key={opt.k}
+                  onClick={() => setMode(opt.k)}
+                  className={`px-3 py-2 ${mode === opt.k ? "bg-primary text-primary-foreground" : "bg-muted hover:bg-muted/70"}`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
             <button
               disabled={loading || offset === 0}
               onClick={() => loadPage(Math.max(0, offset - PAGE_SIZE))}
@@ -166,6 +181,7 @@ function AutoImagesPage() {
             </button>
           </div>
         </div>
+
 
         {loading && cards.length === 0 ? (
           <div className="flex items-center justify-center py-20 text-muted-foreground">
