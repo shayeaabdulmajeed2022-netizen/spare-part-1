@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Search, AlertTriangle, Package, Clock, CheckCircle2 } from "lucide-react";
+import { Search, AlertTriangle, Package, Clock, CheckCircle2, Download } from "lucide-react";
 import { AppHeader } from "@/components/parts/AppHeader";
 import { type Indent, type Material, imageUrl, listIndents, listMaterials } from "@/lib/parts-db";
+import { exportToExcel } from "@/lib/export-excel";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/out-of-stock")({
@@ -70,7 +71,42 @@ function OutOfStockPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <AppHeader title="أصناف منتهية" subtitle="المواد التي انتهت كميتها مع حالة الطلبات المرتبطة" accent="orange" />
+      <AppHeader
+        title="أصناف منتهية"
+        subtitle="المواد التي انتهت كميتها مع حالة الطلبات المرتبطة"
+        accent="orange"
+        actions={[
+          {
+            label:
+              filter === "open"
+                ? "تنزيل (لها طلب مفتوح)"
+                : filter === "none"
+                ? "تنزيل (بدون طلب)"
+                : "تنزيل (كل المنتهية)",
+            icon: Download,
+            highlight: true,
+            onClick: () => {
+              const rows = filtered.map((m) => {
+                const mi = getIndents(m.material_number);
+                const openOnes = mi.filter((i) => isOpenStatus(i.status));
+                return {
+                  "رقم المادة": m.material_number,
+                  "الاسم": m.name,
+                  "الكمية": m.quantity ?? 0,
+                  "الموقع": m.location ?? "",
+                  "رقم الصانع": m.manufacturer_number ?? "",
+                  "حالة الطلب": openOnes.length > 0 ? "طلب مفتوح" : mi.length > 0 ? "الطلبات مغلقة" : "بدون طلب",
+                  "عدد الطلبات المفتوحة": openOnes.length,
+                  "أرقام الإندنت": mi.map((i) => i.indent_no).join(", "),
+                };
+              });
+              const name = filter === "open" ? "منتهية-طلب-مفتوح" : filter === "none" ? "منتهية-بدون-طلب" : "منتهية";
+              if (!exportToExcel(rows, name)) toast.error("لا توجد بيانات");
+              else toast.success(`تم تصدير ${rows.length} صنف`);
+            },
+          },
+        ]}
+      />
 
       <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
         <div className="relative mb-4">
