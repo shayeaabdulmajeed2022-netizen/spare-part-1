@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Search, AlertTriangle, Package, Clock, CheckCircle2 } from "lucide-react";
+import { Search, AlertTriangle, Package, Clock, CheckCircle2, Download } from "lucide-react";
 import { AppHeader } from "@/components/parts/AppHeader";
 import { type Indent, type Material, imageUrl, listIndents, listMaterials } from "@/lib/parts-db";
+import { exportToExcel } from "@/lib/export-excel";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/out-of-stock")({
