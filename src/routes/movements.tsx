@@ -71,7 +71,33 @@ function MovementsPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <AppHeader title="أرشيف حركة الأصناف" subtitle="سجل تفصيلي بكل حركات الكميات" accent="purple" />
+      <AppHeader
+        title="أرشيف حركة الأصناف"
+        subtitle="سجل تفصيلي بكل حركات الكميات"
+        accent="purple"
+        actions={[
+          {
+            label: "تنزيل Excel",
+            icon: Download,
+            highlight: true,
+            onClick: () => {
+              const rows = filtered.map((m) => ({
+                "التاريخ": fmt(m.created_at),
+                "رقم المادة": m.material_number,
+                "الاسم": m.material_name ?? "",
+                "قبل": m.quantity_before,
+                "التغيير": m.change,
+                "بعد": m.quantity_after,
+                "النوع": m.change > 0 ? "زيادة" : "نقص",
+                "السبب": m.reason ?? "",
+                "مرجع": m.reference ?? "",
+              }));
+              if (!exportToExcel(rows, "حركة-الأصناف")) toast.error("لا توجد حركات للتصدير");
+              else toast.success(`تم تصدير ${rows.length} حركة`);
+            },
+          },
+        ]}
+      />
 
       <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {focused && (
