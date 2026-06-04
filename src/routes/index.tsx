@@ -294,6 +294,19 @@ function MaterialsPage() {
         subtitle="نظام شامل لإدارة المواد والمخزون"
         actions={[
           { label: "تحديث من المصدر", icon: RefreshCw, onClick: handleSyncFromRemote, highlight: true },
+          { label: "تنزيل Excel", icon: Download, onClick: () => {
+            const rows = filtered.map((m) => ({
+              "رقم المادة": m.material_number,
+              "الاسم": m.name,
+              "الكمية": m.quantity ?? 0,
+              "الموقع": m.location ?? "",
+              "رقم الصانع": m.manufacturer_number ?? "",
+              "الوصف": m.description ?? "",
+              "عدد الصور": m.images?.length ?? 0,
+            }));
+            if (!exportToExcel(rows, "المواد")) toast.error("لا توجد بيانات للتصدير");
+            else toast.success(`تم تصدير ${rows.length} صنف`);
+          }},
           { label: "استيراد Excel", icon: Upload, fileInput: { accept: ".xlsx,.xls", disabled: busy, onChange: handleExcelImport } },
           { label: "رفع صور دفعة", icon: ImageIcon, onClick: () => setShowBatch(true) },
           { label: "حذف الكل", icon: Trash2, onClick: handleDeleteAll, danger: true },
