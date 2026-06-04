@@ -98,9 +98,9 @@ function bytesToBase64(bytes: Uint8Array): string {
 }
 
 export const generateMaterialImageSuggestion = createServerFn({ method: "POST" })
-  .inputValidator((d: { materialId: number; preferWeb?: boolean }) => ({
+  .inputValidator((d: { materialId: number; mode?: "auto" | "web" | "ai" }) => ({
     materialId: Number(d.materialId),
-    preferWeb: d.preferWeb !== false,
+    mode: (d.mode ?? "auto") as "auto" | "web" | "ai",
   }))
   .handler(async ({ data }) => {
     const { data: row, error } = await supabaseAdmin
@@ -110,8 +110,8 @@ export const generateMaterialImageSuggestion = createServerFn({ method: "POST" }
       .single();
     if (error || !row) throw new Error(error?.message || "Material not found");
 
-    // 1) Try web search via Firecrawl first
-    if (data.preferWeb) {
+    // 1) Try web search via Firecrawl first (auto or web mode)
+    if (data.mode === "auto" || data.mode === "web") {
       const web = await searchProductImageOnWeb(row as any);
       if (web) {
         const b64 = bytesToBase64(web.bytes);
@@ -124,9 +124,10 @@ export const generateMaterialImageSuggestion = createServerFn({ method: "POST" }
           contentType: mime,
         };
       }
+      if (data.mode === "web") throw new Error("لم يتم العثور على صورة من الويب");
     }
 
-    // 2) Fallback to AI generation
+    // 2) AI generation (auto fallback or ai mode)
     const apiKey = process.env.LOVABLE_API_KEY;
     if (!apiKey) throw new Error("LOVABLE_API_KEY not configured");
     const prompt = buildPrompt(row as any);

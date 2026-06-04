@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { Sparkles, Check, X, RefreshCw, Loader2, ImageOff, ChevronLeft, ChevronRight } from "lucide-react";
+import { Sparkles, Check, X, RefreshCw, Loader2, ImageOff, ChevronLeft, ChevronRight, Globe, Wand2 } from "lucide-react";
 import { AppHeader } from "@/components/parts/AppHeader";
 import {
   listMaterialsWithoutImages,
@@ -35,11 +35,14 @@ type Card = {
 
 const PAGE_SIZE = 12;
 
+type Mode = "auto" | "web" | "ai";
+
 function AutoImagesPage() {
-  
   const listFn = useServerFn(listMaterialsWithoutImages);
   const genFn = useServerFn(generateMaterialImageSuggestion);
   const approveFn = useServerFn(approveMaterialImage);
+
+  const [mode, setMode] = useState<Mode>("auto");
 
   const [cards, setCards] = useState<Card[]>([]);
   const [total, setTotal] = useState(0);
@@ -65,10 +68,11 @@ function AutoImagesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function suggest(idx: number) {
+  async function suggest(idx: number, overrideMode?: Mode) {
+    const useMode = overrideMode ?? mode;
     setCards((cs) => cs.map((c, i) => (i === idx ? { ...c, status: "loading", error: undefined } : c)));
     try {
-      const res = await genFn({ data: { materialId: cards[idx].item.id } });
+      const res = await genFn({ data: { materialId: cards[idx].item.id, mode: useMode } });
       setCards((cs) =>
         cs.map((c, i) =>
           i === idx
@@ -146,6 +150,21 @@ function AutoImagesPage() {
             )}
           </div>
           <div className="flex items-center gap-2">
+            <div className="flex items-center rounded-lg border border-border overflow-hidden text-xs font-semibold">
+              {([
+                { k: "auto", label: "تلقائي" },
+                { k: "web", label: "🌐 الويب فقط" },
+                { k: "ai", label: "✨ AI فقط" },
+              ] as { k: Mode; label: string }[]).map((opt) => (
+                <button
+                  key={opt.k}
+                  onClick={() => setMode(opt.k)}
+                  className={`px-3 py-2 ${mode === opt.k ? "bg-primary text-primary-foreground" : "bg-muted hover:bg-muted/70"}`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
             <button
               disabled={loading || offset === 0}
               onClick={() => loadPage(Math.max(0, offset - PAGE_SIZE))}
@@ -162,6 +181,7 @@ function AutoImagesPage() {
             </button>
           </div>
         </div>
+
 
         {loading && cards.length === 0 ? (
           <div className="flex items-center justify-center py-20 text-muted-foreground">
@@ -221,12 +241,29 @@ function AutoImagesPage() {
                   )}
                   <div className="mt-auto flex flex-wrap gap-1.5 pt-2">
                     {c.status === "idle" || c.status === "skipped" ? (
-                      <button
-                        onClick={() => suggest(idx)}
-                        className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-primary text-primary-foreground hover:opacity-90 text-xs font-semibold"
-                      >
-                        <Sparkles className="w-3.5 h-3.5" /> اقتراح صورة
-                      </button>
+                      <>
+                        <button
+                          onClick={() => suggest(idx)}
+                          className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-primary text-primary-foreground hover:opacity-90 text-xs font-semibold"
+                          title={`اقتراح (${mode === "web" ? "ويب" : mode === "ai" ? "AI" : "تلقائي"})`}
+                        >
+                          <Sparkles className="w-3.5 h-3.5" /> اقتراح
+                        </button>
+                        <button
+                          onClick={() => suggest(idx, "web")}
+                          className="flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-700 dark:text-emerald-400 text-xs font-semibold"
+                          title="من الويب"
+                        >
+                          <Globe className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => suggest(idx, "ai")}
+                          className="flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-purple-600/10 hover:bg-purple-600/20 text-purple-700 dark:text-purple-400 text-xs font-semibold"
+                          title="من AI"
+                        >
+                          <Wand2 className="w-3.5 h-3.5" />
+                        </button>
+                      </>
                     ) : c.status === "ready" ? (
                       <>
                         <button
