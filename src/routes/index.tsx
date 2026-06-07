@@ -40,9 +40,30 @@ function MaterialsPage() {
   const [filterIndentNo, setFilterIndentNo] = useState("");
   const [filterSP, setFilterSP] = useState("");
   const [editing, setEditing] = useState<Material | null>(null);
+  const [editingOldQty, setEditingOldQty] = useState<number>(0);
   const [showBatch, setShowBatch] = useState(false);
   const [batchImages, setBatchImages] = useState<File[]>([]);
   const [progress, setProgress] = useState<{ label: string; current: number; total: number } | null>(null);
+  const [arrivals, setArrivals] = useState<{ indent: Indent; material_number: string; material_name: string; oldQty: number; newQty: number }[]>([]);
+
+  function collectArrivals(changes: { material_number: string; material_name: string; oldQty: number; newQty: number }[], indentList: Indent[]) {
+    const result: typeof arrivals = [];
+    const closedRe = /(close|done|received|تم|مغلق|وصل|منته)/i;
+    for (const ch of changes) {
+      if (ch.newQty <= ch.oldQty) continue;
+      const mns = ch.material_number.toLowerCase();
+      const related = indentList.filter((i) => {
+        if (i.status && closedRe.test(i.status)) return false;
+        return (i.code && i.code.toLowerCase() === mns) ||
+          (i.name_of_materials?.toLowerCase().includes(mns) ?? false);
+      });
+      for (const ind of related) {
+        result.push({ indent: ind, material_number: ch.material_number, material_name: ch.material_name, oldQty: ch.oldQty, newQty: ch.newQty });
+      }
+    }
+    return result;
+  }
+
 
 
   async function refresh() {
