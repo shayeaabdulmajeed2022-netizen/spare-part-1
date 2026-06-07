@@ -245,7 +245,7 @@ function IndentsPage() {
 
         <div className="grid grid-cols-3 gap-3 sm:gap-6 mt-4 sm:mt-6">
           <Stat label="إجمالي" value={indents.length} />
-          <Stat label="بصور" value={indents.filter((i) => i.images.length > 0).length} color="text-indigo-600" />
+          <Stat label="بصور" value={indents.filter((i) => imagesFor(i).length > 0).length} color="text-indigo-600" />
           <Stat label="الكميات" value={indents.reduce((s, i) => s + (i.quantity_no || 0), 0)} color="text-green-600" />
         </div>
 
