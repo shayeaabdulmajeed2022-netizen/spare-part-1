@@ -5,7 +5,7 @@ import { Search, FileText, Trash2, Upload, Edit, X, Image as ImageIcon, Menu, Ch
 import { AppHeader } from "@/components/parts/AppHeader";
 import { ProgressOverlay } from "@/components/parts/ProgressOverlay";
 import { supabase } from "@/integrations/supabase/client";
-import { type Indent, imageUrl, listIndents, uploadFile } from "@/lib/parts-db";
+import { type Indent, imageUrl, listIndents, listMaterials, uploadFile } from "@/lib/parts-db";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/indents")({
@@ -45,6 +45,7 @@ function formatDate(dateStr: string | null) {
 
 function IndentsPage() {
   const [indents, setIndents] = useState<Indent[]>([]);
+  const [materialImages, setMaterialImages] = useState<Record<string, string[]>>({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -58,7 +59,15 @@ function IndentsPage() {
 
   async function refresh() {
     try {
-      setIndents(await listIndents());
+      const [ind, mats] = await Promise.all([listIndents(), listMaterials()]);
+      setIndents(ind);
+      const map: Record<string, string[]> = {};
+      for (const m of mats) {
+        if (m.images && m.images.length > 0 && m.material_number) {
+          map[String(m.material_number).trim()] = m.images;
+        }
+      }
+      setMaterialImages(map);
     } catch (e: any) {
       toast.error("فشل التحميل: " + e.message);
     } finally {
@@ -66,6 +75,19 @@ function IndentsPage() {
     }
   }
   useEffect(() => { refresh(); }, []);
+
+  // Merge: indent.images + matched material images (by code = material_number)
+  function imagesFor(i: Indent): string[] {
+    const own = i.images || [];
+    const code = (i.code || "").trim();
+    const matched = code ? (materialImages[code] || []) : [];
+    const set = new Set<string>();
+    const out: string[] = [];
+    for (const k of [...own, ...matched]) {
+      if (!set.has(k)) { set.add(k); out.push(k); }
+    }
+    return out;
+  }
 
   const uniqueStatuses = useMemo(
     () => Array.from(new Set(indents.map((i) => i.status).filter(Boolean) as string[])).sort(),
@@ -223,7 +245,7 @@ function IndentsPage() {
 
         <div className="grid grid-cols-3 gap-3 sm:gap-6 mt-4 sm:mt-6">
           <Stat label="إجمالي" value={indents.length} />
-          <Stat label="بصور" value={indents.filter((i) => i.images.length > 0).length} color="text-indigo-600" />
+          <Stat label="بصور" value={indents.filter((i) => imagesFor(i).length > 0).length} color="text-indigo-600" />
           <Stat label="الكميات" value={indents.reduce((s, i) => s + (i.quantity_no || 0), 0)} color="text-green-600" />
         </div>
 
@@ -246,18 +268,20 @@ function IndentsPage() {
 
         {view === "grid" ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 mt-4">
-            {filtered.map((i) => (
+            {filtered.map((i) => {
+              const imgs = imagesFor(i);
+              return (
               <article key={i.id} className="bg-card rounded-xl shadow-sm border border-border overflow-hidden hover:shadow-lg transition">
-                {i.images.length > 0 ? (
+                {imgs.length > 0 ? (
                   <div className="relative h-48 bg-gradient-to-br from-muted to-muted/40 overflow-hidden border-b border-border">
                     <div className="flex gap-0.5 h-full overflow-x-auto snap-x snap-mandatory">
-                      {i.images.map((k, idx) => (
+                      {imgs.map((k, idx) => (
                         <div key={idx} className="flex-shrink-0 w-full h-full snap-center flex items-center justify-center p-2">
                           <img src={imageUrl(k)} alt="" className="max-w-full max-h-full object-contain rounded-lg" loading="lazy" />
                         </div>
                       ))}
                     </div>
-                    <div className="absolute top-2 right-2 px-2 py-1 bg-black/50 text-white text-xs rounded-full">{i.images.length} صورة</div>
+                    <div className="absolute top-2 right-2 px-2 py-1 bg-black/50 text-white text-xs rounded-full">{imgs.length} صورة</div>
                   </div>
                 ) : (
                   <div className="h-32 bg-gradient-to-br from-indigo-50 to-indigo-100 dark:from-indigo-950/40 dark:to-indigo-900/20 flex items-center justify-center border-b border-border">
@@ -293,7 +317,8 @@ function IndentsPage() {
                   </div>
                 </div>
               </article>
-            ))}
+              );
+            })}
           </div>
         ) : (
           <div className="bg-card rounded-xl shadow-sm border border-border overflow-hidden mt-4">
@@ -317,11 +342,14 @@ function IndentsPage() {
                   {filtered.map((i) => (
                     <tr key={i.id} className="border-t border-border hover:bg-muted/40 transition">
                       <td className="px-3 py-2">
-                        {i.images.length > 0 ? (
-                          <img src={imageUrl(i.images[0])} alt="" className="w-12 h-12 object-cover rounded-lg border border-border" loading="lazy" />
-                        ) : (
-                          <div className="w-12 h-12 rounded-lg bg-muted flex items-center justify-center"><FileText className="w-5 h-5 text-muted-foreground opacity-50" /></div>
-                        )}
+                        {(() => {
+                          const imgs = imagesFor(i);
+                          return imgs.length > 0 ? (
+                            <img src={imageUrl(imgs[0])} alt="" className="w-12 h-12 object-cover rounded-lg border border-border" loading="lazy" />
+                          ) : (
+                            <div className="w-12 h-12 rounded-lg bg-muted flex items-center justify-center"><FileText className="w-5 h-5 text-muted-foreground opacity-50" /></div>
+                          );
+                        })()}
                       </td>
                       <td className="px-3 py-2 font-bold text-indigo-700 dark:text-indigo-300 whitespace-nowrap">{i.indent_no}</td>
                       <td className="px-3 py-2 whitespace-nowrap">{i.code || "-"}</td>
