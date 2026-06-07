@@ -628,3 +628,61 @@ function BatchImageModal({ materials, batchImages, setBatchImages, busy, onClose
     </div>
   );
 }
+
+function ArrivalsModal({ items, onClose, onDelete, onKeep }: {
+  items: { indent: Indent; material_number: string; material_name: string; oldQty: number; newQty: number }[];
+  onClose: () => void;
+  onDelete: (indentId: number) => void;
+  onKeep: (indentId: number) => void;
+}) {
+  return (
+    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+      <div className="bg-card rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
+        <div className="border-b border-border px-6 py-4 flex items-center justify-between sticky top-0 bg-card">
+          <div>
+            <h2 className="text-xl sm:text-2xl font-bold">قطع وصلت — مراجعة الإندنتات</h2>
+            <p className="text-xs sm:text-sm text-muted-foreground mt-1">زادت الكمية لقطع لها إندنتات مفتوحة. هل تريد حذف الإندنت أو إبقاءه؟</p>
+          </div>
+          <button onClick={onClose} className="p-2 hover:bg-muted rounded-lg"><X className="w-6 h-6" /></button>
+        </div>
+        <div className="p-4 sm:p-6 space-y-3">
+          {items.map((a) => (
+            <div key={a.indent.id} className="border border-border rounded-xl p-4 bg-gradient-to-br from-amber-50 to-card dark:from-amber-950/30">
+              <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
+                <div className="flex-1 min-w-0">
+                  <p className="font-bold text-sm sm:text-base">{a.material_name}</p>
+                  <p className="text-xs text-muted-foreground">رقم المادة: {a.material_number}</p>
+                  <p className="text-xs mt-1">
+                    <span className="text-muted-foreground">الكمية: </span>
+                    <span className="font-semibold text-red-600">{a.oldQty}</span>
+                    <span className="mx-1">→</span>
+                    <span className="font-semibold text-green-600">{a.newQty}</span>
+                    <span className="mr-2 text-green-700 dark:text-green-400 font-bold">(+{a.newQty - a.oldQty})</span>
+                  </p>
+                </div>
+                <span className="px-3 py-1 rounded-full text-xs font-bold bg-indigo-600 text-white flex-shrink-0">INDENT {a.indent.indent_no}</span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] text-muted-foreground mb-3">
+                {a.indent.quantity_no > 0 && <span><b className="text-foreground">الكمية:</b> {a.indent.quantity_no}</span>}
+                {a.indent.sp && <span><b className="text-foreground">SP:</b> {a.indent.sp}</span>}
+                {a.indent.pr && <span><b className="text-foreground">PR:</b> {a.indent.pr}</span>}
+                {a.indent.status && <span><b className="text-foreground">الحالة:</b> {a.indent.status}</span>}
+              </div>
+              <div className="flex gap-2">
+                <button onClick={() => onDelete(a.indent.id)} className="flex-1 px-4 py-2 bg-destructive text-white rounded-lg hover:opacity-90 text-sm font-semibold">
+                  حذف الإندنت (وصلت)
+                </button>
+                <button onClick={() => onKeep(a.indent.id)} className="flex-1 px-4 py-2 bg-muted text-foreground rounded-lg hover:bg-muted/80 text-sm font-semibold">
+                  إبقاء الإندنت
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="border-t border-border px-6 py-4 sticky bottom-0 bg-card">
+          <button onClick={onClose} className="w-full px-6 py-2.5 bg-primary text-primary-foreground rounded-xl hover:opacity-90 font-semibold">إغلاق</button>
+        </div>
+      </div>
+    </div>
+  );
+}
