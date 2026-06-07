@@ -454,7 +454,7 @@ function MaterialsPage() {
                       </div>
                     </div>
                   )}
-                  <button onClick={() => setEditing(m)} className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-primary text-primary-foreground rounded-lg hover:opacity-90 font-semibold text-sm">
+                  <button onClick={() => { setEditingOldQty(m.quantity); setEditing(m); }} className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-primary text-primary-foreground rounded-lg hover:opacity-90 font-semibold text-sm">
                     <Edit className="w-4 h-4" /> تحرير
                   </button>
                 </div>
