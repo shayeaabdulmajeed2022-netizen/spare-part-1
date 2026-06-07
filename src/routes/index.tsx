@@ -40,9 +40,30 @@ function MaterialsPage() {
   const [filterIndentNo, setFilterIndentNo] = useState("");
   const [filterSP, setFilterSP] = useState("");
   const [editing, setEditing] = useState<Material | null>(null);
+  const [editingOldQty, setEditingOldQty] = useState<number>(0);
   const [showBatch, setShowBatch] = useState(false);
   const [batchImages, setBatchImages] = useState<File[]>([]);
   const [progress, setProgress] = useState<{ label: string; current: number; total: number } | null>(null);
+  const [arrivals, setArrivals] = useState<{ indent: Indent; material_number: string; material_name: string; oldQty: number; newQty: number }[]>([]);
+
+  function collectArrivals(changes: { material_number: string; material_name: string; oldQty: number; newQty: number }[], indentList: Indent[]) {
+    const result: typeof arrivals = [];
+    const closedRe = /(close|done|received|تم|مغلق|وصل|منته)/i;
+    for (const ch of changes) {
+      if (ch.newQty <= ch.oldQty) continue;
+      const mns = ch.material_number.toLowerCase();
+      const related = indentList.filter((i) => {
+        if (i.status && closedRe.test(i.status)) return false;
+        return (i.code && i.code.toLowerCase() === mns) ||
+          (i.name_of_materials?.toLowerCase().includes(mns) ?? false);
+      });
+      for (const ind of related) {
+        result.push({ indent: ind, material_number: ch.material_number, material_name: ch.material_name, oldQty: ch.oldQty, newQty: ch.newQty });
+      }
+    }
+    return result;
+  }
+
 
 
   async function refresh() {
@@ -237,8 +258,17 @@ function MaterialsPage() {
         setProgress({ label: "إضافة الأصناف الجديدة...", current: done, total });
       }
 
+      const arr = collectArrivals(
+        updates.map((u) => {
+          const local = materials.find((m) => m.id === u.id)!;
+          return { material_number: local.material_number, material_name: local.name, oldQty: local.quantity, newQty: u.quantity };
+        }),
+        indents,
+      );
       toast.success(`تم! محدّث: ${updates.length} | جديد: ${inserts.length}${fail ? ` | فشل: ${fail}` : ""}`);
-      refresh();
+      await refresh();
+      if (arr.length) setArrivals(arr);
+
     } catch (err: any) {
       toast.error("خطأ في التحديث: " + err.message);
     } finally {
@@ -253,8 +283,19 @@ function MaterialsPage() {
       manufacturer_number: m.manufacturer_number, description: m.description,
       location: m.location, quantity: m.quantity,
     }).eq("id", m.id);
-    if (error) toast.error(error.message);
-    else { toast.success("تم التحديث"); setEditing(null); refresh(); }
+    if (error) { toast.error(error.message); return; }
+    toast.success("تم التحديث");
+    const oldQty = editingOldQty;
+    setEditing(null);
+    await refresh();
+    if (m.quantity > oldQty) {
+      const arr = collectArrivals(
+        [{ material_number: m.material_number, material_name: m.name, oldQty, newQty: m.quantity }],
+        indents,
+      );
+      if (arr.length) setArrivals(arr);
+    }
+
   }
 
   async function handleBatchImageUpload() {
@@ -413,7 +454,7 @@ function MaterialsPage() {
                       </div>
                     </div>
                   )}
-                  <button onClick={() => setEditing(m)} className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-primary text-primary-foreground rounded-lg hover:opacity-90 font-semibold text-sm">
+                  <button onClick={() => { setEditingOldQty(m.quantity); setEditing(m); }} className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-primary text-primary-foreground rounded-lg hover:opacity-90 font-semibold text-sm">
                     <Edit className="w-4 h-4" /> تحرير
                   </button>
                 </div>
@@ -440,6 +481,22 @@ function MaterialsPage() {
           busy={busy}
           onClose={() => { setShowBatch(false); setBatchImages([]); }}
           onUpload={handleBatchImageUpload}
+        />
+      )}
+      {arrivals.length > 0 && (
+        <ArrivalsModal
+          items={arrivals}
+          onClose={() => setArrivals([])}
+          onDelete={async (indentId) => {
+            const { error } = await supabase.from("indents").delete().eq("id", indentId);
+            if (error) { toast.error(error.message); return; }
+            toast.success("تم حذف الإندنت");
+            setArrivals((prev) => prev.filter((a) => a.indent.id !== indentId));
+            refresh();
+          }}
+          onKeep={(indentId) => {
+            setArrivals((prev) => prev.filter((a) => a.indent.id !== indentId));
+          }}
         />
       )}
     </div>
@@ -566,6 +623,64 @@ function BatchImageModal({ materials, batchImages, setBatchImages, busy, onClose
               {busy ? "جاري الرفع..." : "رفع الصور"}
             </button>
           </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ArrivalsModal({ items, onClose, onDelete, onKeep }: {
+  items: { indent: Indent; material_number: string; material_name: string; oldQty: number; newQty: number }[];
+  onClose: () => void;
+  onDelete: (indentId: number) => void;
+  onKeep: (indentId: number) => void;
+}) {
+  return (
+    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+      <div className="bg-card rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
+        <div className="border-b border-border px-6 py-4 flex items-center justify-between sticky top-0 bg-card">
+          <div>
+            <h2 className="text-xl sm:text-2xl font-bold">قطع وصلت — مراجعة الإندنتات</h2>
+            <p className="text-xs sm:text-sm text-muted-foreground mt-1">زادت الكمية لقطع لها إندنتات مفتوحة. هل تريد حذف الإندنت أو إبقاءه؟</p>
+          </div>
+          <button onClick={onClose} className="p-2 hover:bg-muted rounded-lg"><X className="w-6 h-6" /></button>
+        </div>
+        <div className="p-4 sm:p-6 space-y-3">
+          {items.map((a) => (
+            <div key={a.indent.id} className="border border-border rounded-xl p-4 bg-gradient-to-br from-amber-50 to-card dark:from-amber-950/30">
+              <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
+                <div className="flex-1 min-w-0">
+                  <p className="font-bold text-sm sm:text-base">{a.material_name}</p>
+                  <p className="text-xs text-muted-foreground">رقم المادة: {a.material_number}</p>
+                  <p className="text-xs mt-1">
+                    <span className="text-muted-foreground">الكمية: </span>
+                    <span className="font-semibold text-red-600">{a.oldQty}</span>
+                    <span className="mx-1">→</span>
+                    <span className="font-semibold text-green-600">{a.newQty}</span>
+                    <span className="mr-2 text-green-700 dark:text-green-400 font-bold">(+{a.newQty - a.oldQty})</span>
+                  </p>
+                </div>
+                <span className="px-3 py-1 rounded-full text-xs font-bold bg-indigo-600 text-white flex-shrink-0">INDENT {a.indent.indent_no}</span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] text-muted-foreground mb-3">
+                {a.indent.quantity_no > 0 && <span><b className="text-foreground">الكمية:</b> {a.indent.quantity_no}</span>}
+                {a.indent.sp && <span><b className="text-foreground">SP:</b> {a.indent.sp}</span>}
+                {a.indent.pr && <span><b className="text-foreground">PR:</b> {a.indent.pr}</span>}
+                {a.indent.status && <span><b className="text-foreground">الحالة:</b> {a.indent.status}</span>}
+              </div>
+              <div className="flex gap-2">
+                <button onClick={() => onDelete(a.indent.id)} className="flex-1 px-4 py-2 bg-destructive text-white rounded-lg hover:opacity-90 text-sm font-semibold">
+                  حذف الإندنت (وصلت)
+                </button>
+                <button onClick={() => onKeep(a.indent.id)} className="flex-1 px-4 py-2 bg-muted text-foreground rounded-lg hover:bg-muted/80 text-sm font-semibold">
+                  إبقاء الإندنت
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="border-t border-border px-6 py-4 sticky bottom-0 bg-card">
+          <button onClick={onClose} className="w-full px-6 py-2.5 bg-primary text-primary-foreground rounded-xl hover:opacity-90 font-semibold">إغلاق</button>
         </div>
       </div>
     </div>
