@@ -283,8 +283,19 @@ function MaterialsPage() {
       manufacturer_number: m.manufacturer_number, description: m.description,
       location: m.location, quantity: m.quantity,
     }).eq("id", m.id);
-    if (error) toast.error(error.message);
-    else { toast.success("تم التحديث"); setEditing(null); refresh(); }
+    if (error) { toast.error(error.message); return; }
+    toast.success("تم التحديث");
+    const oldQty = editingOldQty;
+    setEditing(null);
+    await refresh();
+    if (m.quantity > oldQty) {
+      const arr = collectArrivals(
+        [{ material_number: m.material_number, material_name: m.name, oldQty, newQty: m.quantity }],
+        indents,
+      );
+      if (arr.length) setArrivals(arr);
+    }
+
   }
 
   async function handleBatchImageUpload() {
