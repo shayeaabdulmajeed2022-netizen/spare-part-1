@@ -342,11 +342,14 @@ function IndentsPage() {
                   {filtered.map((i) => (
                     <tr key={i.id} className="border-t border-border hover:bg-muted/40 transition">
                       <td className="px-3 py-2">
-                        {i.images.length > 0 ? (
-                          <img src={imageUrl(i.images[0])} alt="" className="w-12 h-12 object-cover rounded-lg border border-border" loading="lazy" />
-                        ) : (
-                          <div className="w-12 h-12 rounded-lg bg-muted flex items-center justify-center"><FileText className="w-5 h-5 text-muted-foreground opacity-50" /></div>
-                        )}
+                        {(() => {
+                          const imgs = imagesFor(i);
+                          return imgs.length > 0 ? (
+                            <img src={imageUrl(imgs[0])} alt="" className="w-12 h-12 object-cover rounded-lg border border-border" loading="lazy" />
+                          ) : (
+                            <div className="w-12 h-12 rounded-lg bg-muted flex items-center justify-center"><FileText className="w-5 h-5 text-muted-foreground opacity-50" /></div>
+                          );
+                        })()}
                       </td>
                       <td className="px-3 py-2 font-bold text-indigo-700 dark:text-indigo-300 whitespace-nowrap">{i.indent_no}</td>
                       <td className="px-3 py-2 whitespace-nowrap">{i.code || "-"}</td>
