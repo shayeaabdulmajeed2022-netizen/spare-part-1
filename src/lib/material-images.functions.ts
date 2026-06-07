@@ -132,7 +132,7 @@ export const generateMaterialImageSuggestion = createServerFn({ method: "POST" }
   .handler(async ({ data }) => {
     const { data: row, error } = await supabaseAdmin
       .from("materials")
-      .select("id, name, manufacturer_number, description")
+      .select("id, name, material_number, manufacturer_number, description, location")
       .eq("id", data.materialId)
       .single();
     if (error || !row) throw new Error(error?.message || "Material not found");
