@@ -317,7 +317,8 @@ function IndentsPage() {
                   </div>
                 </div>
               </article>
-            ))}
+              );
+            })}
           </div>
         ) : (
           <div className="bg-card rounded-xl shadow-sm border border-border overflow-hidden mt-4">
