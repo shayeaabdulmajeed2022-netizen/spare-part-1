@@ -258,8 +258,17 @@ function MaterialsPage() {
         setProgress({ label: "إضافة الأصناف الجديدة...", current: done, total });
       }
 
+      const arr = collectArrivals(
+        updates.map((u) => {
+          const local = materials.find((m) => m.id === u.id)!;
+          return { material_number: local.material_number, material_name: local.name, oldQty: local.quantity, newQty: u.quantity };
+        }),
+        indents,
+      );
       toast.success(`تم! محدّث: ${updates.length} | جديد: ${inserts.length}${fail ? ` | فشل: ${fail}` : ""}`);
-      refresh();
+      await refresh();
+      if (arr.length) setArrivals(arr);
+
     } catch (err: any) {
       toast.error("خطأ في التحديث: " + err.message);
     } finally {
