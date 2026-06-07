@@ -45,6 +45,7 @@ function formatDate(dateStr: string | null) {
 
 function IndentsPage() {
   const [indents, setIndents] = useState<Indent[]>([]);
+  const [materialImages, setMaterialImages] = useState<Record<string, string[]>>({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -58,7 +59,15 @@ function IndentsPage() {
 
   async function refresh() {
     try {
-      setIndents(await listIndents());
+      const [ind, mats] = await Promise.all([listIndents(), listMaterials()]);
+      setIndents(ind);
+      const map: Record<string, string[]> = {};
+      for (const m of mats) {
+        if (m.images && m.images.length > 0 && m.material_number) {
+          map[String(m.material_number).trim()] = m.images;
+        }
+      }
+      setMaterialImages(map);
     } catch (e: any) {
       toast.error("فشل التحميل: " + e.message);
     } finally {
@@ -66,6 +75,19 @@ function IndentsPage() {
     }
   }
   useEffect(() => { refresh(); }, []);
+
+  // Merge: indent.images + matched material images (by code = material_number)
+  function imagesFor(i: Indent): string[] {
+    const own = i.images || [];
+    const code = (i.code || "").trim();
+    const matched = code ? (materialImages[code] || []) : [];
+    const set = new Set<string>();
+    const out: string[] = [];
+    for (const k of [...own, ...matched]) {
+      if (!set.has(k)) { set.add(k); out.push(k); }
+    }
+    return out;
+  }
 
   const uniqueStatuses = useMemo(
     () => Array.from(new Set(indents.map((i) => i.status).filter(Boolean) as string[])).sort(),
