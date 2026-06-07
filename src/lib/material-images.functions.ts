@@ -33,64 +33,87 @@ export const listMaterialsWithoutImages = createServerFn({ method: "GET" })
 
 function buildPrompt(m: {
   name: string;
+  material_number?: string | null;
   manufacturer_number?: string | null;
   description?: string | null;
+  location?: string | null;
 }) {
+  const specs: string[] = [];
+  if (m.name) specs.push(`Item type (visual reference only, DO NOT render): ${m.name}`);
+  if (m.manufacturer_number) specs.push(`Manufacturer part number (DO NOT render): ${m.manufacturer_number}`);
+  if (m.material_number) specs.push(`Material code (DO NOT render): ${m.material_number}`);
+  if (m.description) specs.push(`Full technical description (use for visual accuracy, DO NOT render any text): ${m.description}`);
+  if (m.location) specs.push(`Storage location context (DO NOT render): ${m.location}`);
+
   const parts = [
-    `High-quality product catalog photo of an industrial spare part.`,
-    `Item type (for visual reference only, DO NOT render this text in the image): ${m.name}.`,
-    m.manufacturer_number ? `Manufacturer part number (DO NOT render in image): ${m.manufacturer_number}.` : "",
-    m.description ? `Visual description (DO NOT render any text in image): ${m.description}.` : "",
-    "Professional product photography, centered, sharp focus, soft studio lighting, clean pure white background.",
-    "STRICT: The image MUST contain absolutely NO text, NO letters, NO words, NO numbers, NO Arabic characters, NO English characters, NO labels, NO captions, NO watermarks, NO logos, NO stickers, NO writing of any kind on the product or background. Pure visual product only, no people.",
-  ].filter(Boolean);
-  return parts.join(" ");
+    `Hyper-realistic, ultra-detailed product catalog photograph of an industrial / electrical spare part.`,
+    `Use ALL the following specifications to render the EXACT part with maximum visual precision — correct shape, proportions, materials, color, connectors, terminals, mounting, and any distinguishing features implied by the description and part number:`,
+    ...specs,
+    `Professional product photography: centered composition, sharp focus on every detail, soft studio lighting, subtle shadow, clean pure white seamless background, high resolution, photorealistic textures (metal, plastic, ceramic as appropriate).`,
+    `STRICT: The image MUST contain absolutely NO text, NO letters, NO words, NO numbers, NO Arabic characters, NO English characters, NO labels, NO captions, NO watermarks, NO logos, NO stickers, NO writing of any kind on the product or background. Pure visual product only, no people, no hands, no tools, no packaging.`,
+  ];
+  return parts.join("\n");
 }
 
 async function searchProductImageOnWeb(m: {
   name: string;
+  material_number?: string | null;
   manufacturer_number?: string | null;
+  description?: string | null;
 }): Promise<{ url: string; bytes: Uint8Array; contentType: string } | null> {
   const fcKey = process.env.FIRECRAWL_API_KEY;
   if (!fcKey) return null;
-  const query = [m.manufacturer_number, m.name, "product image"].filter(Boolean).join(" ");
-  try {
-    const resp = await fetch("https://api.firecrawl.dev/v2/search", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${fcKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        query,
-        limit: 5,
-        scrapeOptions: { formats: ["markdown"], onlyMainContent: true },
-      }),
-    });
-    if (!resp.ok) return null;
-    const json: any = await resp.json();
-    const results: any[] = json?.data?.web ?? json?.data ?? [];
-    const imgRegex = /!\[[^\]]*\]\((https?:\/\/[^)\s]+\.(?:png|jpg|jpeg|webp|gif)(?:\?[^)\s]*)?)\)/i;
-    const candidates: string[] = [];
-    for (const r of results) {
-      const og = r?.metadata?.ogImage || r?.metadata?.["og:image"];
-      if (og && typeof og === "string") candidates.push(og);
-      const md: string = r?.markdown ?? "";
-      const match = md.match(imgRegex);
-      if (match?.[1]) candidates.push(match[1]);
-    }
-    for (const url of candidates) {
-      try {
-        const img = await fetch(url);
-        if (!img.ok) continue;
-        const ct = img.headers.get("content-type") || "image/jpeg";
-        if (!ct.startsWith("image/")) continue;
-        const buf = new Uint8Array(await img.arrayBuffer());
-        if (buf.byteLength < 2000) continue; // skip tiny icons/sprites
-        return { url, bytes: buf, contentType: ct };
-      } catch {
-        continue;
+  // Build multiple query variants to maximize accuracy; try most-specific first.
+  const descShort = (m.description || "").replace(/\s+/g, " ").trim().slice(0, 120);
+  const queries = [
+    [m.manufacturer_number, m.name, "product image"].filter(Boolean).join(" "),
+    [m.manufacturer_number, descShort].filter(Boolean).join(" "),
+    [m.name, descShort, "datasheet product photo"].filter(Boolean).join(" "),
+    [m.material_number, m.name].filter(Boolean).join(" "),
+  ].filter((q) => q && q.length > 2);
+
+  const seen = new Set<string>();
+  for (const query of queries) {
+    if (seen.has(query)) continue;
+    seen.add(query);
+    try {
+      const resp = await fetch("https://api.firecrawl.dev/v2/search", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${fcKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          query,
+          limit: 5,
+          scrapeOptions: { formats: ["markdown"], onlyMainContent: true },
+        }),
+      });
+      if (!resp.ok) continue;
+      const json: any = await resp.json();
+      const results: any[] = json?.data?.web ?? json?.data ?? [];
+      const imgRegex = /!\[[^\]]*\]\((https?:\/\/[^)\s]+\.(?:png|jpg|jpeg|webp|gif)(?:\?[^)\s]*)?)\)/i;
+      const candidates: string[] = [];
+      for (const r of results) {
+        const og = r?.metadata?.ogImage || r?.metadata?.["og:image"];
+        if (og && typeof og === "string") candidates.push(og);
+        const md: string = r?.markdown ?? "";
+        const match = md.match(imgRegex);
+        if (match?.[1]) candidates.push(match[1]);
       }
+      for (const url of candidates) {
+        try {
+          const img = await fetch(url);
+          if (!img.ok) continue;
+          const ct = img.headers.get("content-type") || "image/jpeg";
+          if (!ct.startsWith("image/")) continue;
+          const buf = new Uint8Array(await img.arrayBuffer());
+          if (buf.byteLength < 4000) continue; // skip tiny icons/sprites
+          return { url, bytes: buf, contentType: ct };
+        } catch {
+          continue;
+        }
+      }
+    } catch {
+      continue;
     }
-  } catch {
-    return null;
   }
   return null;
 }
