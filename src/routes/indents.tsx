@@ -268,18 +268,20 @@ function IndentsPage() {
 
         {view === "grid" ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 mt-4">
-            {filtered.map((i) => (
+            {filtered.map((i) => {
+              const imgs = imagesFor(i);
+              return (
               <article key={i.id} className="bg-card rounded-xl shadow-sm border border-border overflow-hidden hover:shadow-lg transition">
-                {i.images.length > 0 ? (
+                {imgs.length > 0 ? (
                   <div className="relative h-48 bg-gradient-to-br from-muted to-muted/40 overflow-hidden border-b border-border">
                     <div className="flex gap-0.5 h-full overflow-x-auto snap-x snap-mandatory">
-                      {i.images.map((k, idx) => (
+                      {imgs.map((k, idx) => (
                         <div key={idx} className="flex-shrink-0 w-full h-full snap-center flex items-center justify-center p-2">
                           <img src={imageUrl(k)} alt="" className="max-w-full max-h-full object-contain rounded-lg" loading="lazy" />
                         </div>
                       ))}
                     </div>
-                    <div className="absolute top-2 right-2 px-2 py-1 bg-black/50 text-white text-xs rounded-full">{i.images.length} صورة</div>
+                    <div className="absolute top-2 right-2 px-2 py-1 bg-black/50 text-white text-xs rounded-full">{imgs.length} صورة</div>
                   </div>
                 ) : (
                   <div className="h-32 bg-gradient-to-br from-indigo-50 to-indigo-100 dark:from-indigo-950/40 dark:to-indigo-900/20 flex items-center justify-center border-b border-border">
