@@ -483,6 +483,22 @@ function MaterialsPage() {
           onUpload={handleBatchImageUpload}
         />
       )}
+      {arrivals.length > 0 && (
+        <ArrivalsModal
+          items={arrivals}
+          onClose={() => setArrivals([])}
+          onDelete={async (indentId) => {
+            const { error } = await supabase.from("indents").delete().eq("id", indentId);
+            if (error) { toast.error(error.message); return; }
+            toast.success("تم حذف الإندنت");
+            setArrivals((prev) => prev.filter((a) => a.indent.id !== indentId));
+            refresh();
+          }}
+          onKeep={(indentId) => {
+            setArrivals((prev) => prev.filter((a) => a.indent.id !== indentId));
+          }}
+        />
+      )}
     </div>
   );
 }
