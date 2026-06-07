@@ -12,7 +12,7 @@ export const listMaterialsWithoutImages = createServerFn({ method: "GET" })
     // Fetch a page of materials where images is empty.
     const { data: rows, error, count } = await supabaseAdmin
       .from("materials")
-      .select("id, name, material_number, manufacturer_number, description, images", { count: "exact" })
+      .select("id, name, material_number, manufacturer_number, description, location, quantity, images", { count: "exact" })
       .or("images.eq.[],images.is.null")
       .order("id", { ascending: true })
       .range(data.offset, data.offset + data.limit - 1);
@@ -24,6 +24,8 @@ export const listMaterialsWithoutImages = createServerFn({ method: "GET" })
         material_number: r.material_number as string,
         manufacturer_number: (r.manufacturer_number ?? null) as string | null,
         description: (r.description ?? null) as string | null,
+        location: (r.location ?? null) as string | null,
+        quantity: (r.quantity ?? 0) as number,
       })),
       total: count ?? 0,
     };
