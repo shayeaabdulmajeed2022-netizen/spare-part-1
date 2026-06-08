@@ -134,6 +134,98 @@ export type Database = {
         }
         Relationships: []
       }
+      stagnant_access_logs: {
+        Row: {
+          created_at: string
+          id: number
+          note: string | null
+          success: boolean
+        }
+        Insert: {
+          created_at?: string
+          id?: number
+          note?: string | null
+          success: boolean
+        }
+        Update: {
+          created_at?: string
+          id?: number
+          note?: string | null
+          success?: boolean
+        }
+        Relationships: []
+      }
+      stagnant_imports: {
+        Row: {
+          created_at: string
+          filename: string
+          id: number
+          rows_count: number
+          rows_inserted: number
+          rows_skipped: number
+        }
+        Insert: {
+          created_at?: string
+          filename: string
+          id?: number
+          rows_count?: number
+          rows_inserted?: number
+          rows_skipped?: number
+        }
+        Update: {
+          created_at?: string
+          filename?: string
+          id?: number
+          rows_count?: number
+          rows_inserted?: number
+          rows_skipped?: number
+        }
+        Relationships: []
+      }
+      stagnant_movements: {
+        Row: {
+          amount: number
+          created_at: string
+          id: number
+          import_id: number | null
+          material_name: string | null
+          material_number: string
+          posting_date: string
+          quantity: number
+          row_hash: string
+        }
+        Insert: {
+          amount?: number
+          created_at?: string
+          id?: number
+          import_id?: number | null
+          material_name?: string | null
+          material_number: string
+          posting_date: string
+          quantity?: number
+          row_hash: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          id?: number
+          import_id?: number | null
+          material_name?: string | null
+          material_number?: string
+          posting_date?: string
+          quantity?: number
+          row_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stagnant_movements_import_id_fkey"
+            columns: ["import_id"]
+            isOneToOne: false
+            referencedRelation: "stagnant_imports"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       stock_movements: {
         Row: {
           change: number
