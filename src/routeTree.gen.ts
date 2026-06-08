@@ -9,12 +9,18 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as StagnantRouteImport } from './routes/stagnant'
 import { Route as OutOfStockRouteImport } from './routes/out-of-stock'
 import { Route as MovementsRouteImport } from './routes/movements'
 import { Route as IndentsRouteImport } from './routes/indents'
 import { Route as AutoImagesRouteImport } from './routes/auto-images'
 import { Route as IndexRouteImport } from './routes/index'
 
+const StagnantRoute = StagnantRouteImport.update({
+  id: '/stagnant',
+  path: '/stagnant',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OutOfStockRoute = OutOfStockRouteImport.update({
   id: '/out-of-stock',
   path: '/out-of-stock',
@@ -47,6 +53,7 @@ export interface FileRoutesByFullPath {
   '/indents': typeof IndentsRoute
   '/movements': typeof MovementsRoute
   '/out-of-stock': typeof OutOfStockRoute
+  '/stagnant': typeof StagnantRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -54,6 +61,7 @@ export interface FileRoutesByTo {
   '/indents': typeof IndentsRoute
   '/movements': typeof MovementsRoute
   '/out-of-stock': typeof OutOfStockRoute
+  '/stagnant': typeof StagnantRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -62,12 +70,25 @@ export interface FileRoutesById {
   '/indents': typeof IndentsRoute
   '/movements': typeof MovementsRoute
   '/out-of-stock': typeof OutOfStockRoute
+  '/stagnant': typeof StagnantRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auto-images' | '/indents' | '/movements' | '/out-of-stock'
+  fullPaths:
+    | '/'
+    | '/auto-images'
+    | '/indents'
+    | '/movements'
+    | '/out-of-stock'
+    | '/stagnant'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auto-images' | '/indents' | '/movements' | '/out-of-stock'
+  to:
+    | '/'
+    | '/auto-images'
+    | '/indents'
+    | '/movements'
+    | '/out-of-stock'
+    | '/stagnant'
   id:
     | '__root__'
     | '/'
@@ -75,6 +96,7 @@ export interface FileRouteTypes {
     | '/indents'
     | '/movements'
     | '/out-of-stock'
+    | '/stagnant'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -83,10 +105,18 @@ export interface RootRouteChildren {
   IndentsRoute: typeof IndentsRoute
   MovementsRoute: typeof MovementsRoute
   OutOfStockRoute: typeof OutOfStockRoute
+  StagnantRoute: typeof StagnantRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/stagnant': {
+      id: '/stagnant'
+      path: '/stagnant'
+      fullPath: '/stagnant'
+      preLoaderRoute: typeof StagnantRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/out-of-stock': {
       id: '/out-of-stock'
       path: '/out-of-stock'
@@ -131,7 +161,18 @@ const rootRouteChildren: RootRouteChildren = {
   IndentsRoute: IndentsRoute,
   MovementsRoute: MovementsRoute,
   OutOfStockRoute: OutOfStockRoute,
+  StagnantRoute: StagnantRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}
