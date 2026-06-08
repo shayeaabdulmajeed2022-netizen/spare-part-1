@@ -141,9 +141,9 @@ function MovementsPage() {
         </div>
 
         <div className="grid grid-cols-3 gap-3 sm:gap-6 mb-6">
-          <Stat label="إجمالي الحركات" value={filtered.length} />
-          <Stat label="مجموع الزيادة" value={`+${totals.inc}`} color="text-green-600" />
-          <Stat label="مجموع النقص" value={`-${totals.dec}`} color="text-red-600" />
+          <Stat label="إجمالي الحركات" value={filtered.length} active={type === "all"} onClick={() => setType("all")} />
+          <Stat label="مجموع الزيادة" value={`+${totals.inc}`} color="text-green-600" active={type === "in"} onClick={() => setType(type === "in" ? "all" : "in")} />
+          <Stat label="مجموع النقص" value={`-${totals.dec}`} color="text-red-600" active={type === "out"} onClick={() => setType(type === "out" ? "all" : "out")} />
         </div>
 
         {filtered.length === 0 ? (
@@ -205,11 +205,17 @@ function MovementsPage() {
   );
 }
 
-function Stat({ label, value, color = "text-foreground" }: { label: string; value: number | string; color?: string }) {
+function Stat({ label, value, color = "text-foreground", active, onClick }: { label: string; value: number | string; color?: string; active?: boolean; onClick?: () => void }) {
+  const interactive = !!onClick;
   return (
-    <div className="bg-card border border-border rounded-xl p-3 sm:p-4 text-center shadow-sm">
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={!interactive}
+      className={`bg-card border rounded-xl p-3 sm:p-4 text-center shadow-sm transition-all ${interactive ? "cursor-pointer hover:shadow-md hover:-translate-y-0.5 active:translate-y-0" : ""} ${active ? "border-primary ring-2 ring-primary/30" : "border-border"}`}
+    >
       <p className={`text-2xl sm:text-3xl font-bold ${color}`}>{value}</p>
       <p className="text-xs sm:text-sm text-muted-foreground mt-1">{label}</p>
-    </div>
+    </button>
   );
 }
