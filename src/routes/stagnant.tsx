@@ -416,13 +416,42 @@ function StagnantContent() {
       <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {/* Stats */}
         <div className="grid grid-cols-2 lg:grid-cols-6 gap-3 sm:gap-4 mb-6">
-          <StatCard icon={Package} label="إجمالي الأصناف الراكدة" value={fmtNum(stats.total)} color="text-primary" />
-          <StatCard icon={TrendingDown} label="إجمالي الكميات" value={fmtNum(stats.totalQty)} color="text-blue-600" />
-          <StatCard icon={DollarSign} label="إجمالي القيمة" value={fmtNum(stats.totalValue)} color="text-green-600" />
+          <StatCard icon={Package} label="إجمالي الأصناف الراكدة" value={fmtNum(stats.total)} color="text-primary"
+            onClick={() => { setBucketFilter("all"); setYearFilter("all"); setQ(""); }}
+            active={bucketFilter === "all" && yearFilter === "all" && !q} />
+          <StatCard icon={TrendingDown} label="إجمالي الكميات" value={fmtNum(stats.totalQty)} color="text-blue-600"
+            onClick={() => { setBucketFilter("all"); setYearFilter("all"); }} />
+          <StatCard icon={DollarSign} label="إجمالي القيمة" value={fmtNum(stats.totalValue)} color="text-green-600"
+            onClick={() => { setBucketFilter("all"); setYearFilter("all"); }} />
           <StatCard icon={Calendar} label="ركود > 3 أشهر" value={fmtNum(stats.c3)} color="text-amber-600" onClick={() => setBucketFilter(bucketFilter === "3m" ? "all" : "3m")} active={bucketFilter === "3m"} />
           <StatCard icon={Calendar} label="ركود > 6 أشهر" value={fmtNum(stats.c6)} color="text-orange-600" onClick={() => setBucketFilter(bucketFilter === "6m" ? "all" : "6m")} active={bucketFilter === "6m"} />
           <StatCard icon={AlertTriangle} label="ركود > سنة" value={fmtNum(stats.cy)} color="text-red-600" onClick={() => setBucketFilter(bucketFilter === "year" ? "all" : "year")} active={bucketFilter === "year"} />
         </div>
+
+        {/* Active filters bar */}
+        {(bucketFilter !== "all" || yearFilter !== "all" || q) && (
+          <div className="flex flex-wrap items-center gap-2 mb-4 text-xs">
+            <span className="text-muted-foreground">تصفية نشطة:</span>
+            {bucketFilter !== "all" && (
+              <button onClick={() => setBucketFilter("all")} className={`px-2.5 py-1 rounded-full font-bold ${bucketClass(bucketFilter as any)} hover:opacity-80`}>
+                {bucketLabel(bucketFilter as any)} ✕
+              </button>
+            )}
+            {yearFilter !== "all" && (
+              <button onClick={() => setYearFilter("all")} className="px-2.5 py-1 rounded-full font-bold bg-primary/10 text-primary hover:bg-primary/20">
+                سنة {yearFilter} ✕
+              </button>
+            )}
+            {q && (
+              <button onClick={() => setQ("")} className="px-2.5 py-1 rounded-full font-bold bg-muted text-foreground hover:bg-muted/70">
+                بحث: {q} ✕
+              </button>
+            )}
+            <button onClick={() => { setBucketFilter("all"); setYearFilter("all"); setQ(""); }} className="px-2.5 py-1 rounded-full font-bold bg-destructive/10 text-destructive hover:bg-destructive/20">
+              مسح الكل
+            </button>
+          </div>
+        )}
 
         {/* Filters */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
@@ -431,7 +460,7 @@ function StagnantContent() {
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث برقم أو اسم الصنف..."
               className="w-full pr-12 pl-4 py-3 bg-card border border-input rounded-xl focus:outline-none focus:ring-2 focus:ring-ring text-right" />
           </div>
-          <select value={yearFilter} onChange={(e) => setYearFilter(e.target.value)} className="px-4 py-3 bg-card border border-input rounded-xl text-right">
+          <select value={yearFilter} onChange={(e) => setYearFilter(e.target.value)} className="px-4 py-3 bg-card border border-input rounded-xl text-right cursor-pointer">
             <option value="all">كل السنوات</option>
             {years.map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
@@ -459,12 +488,17 @@ function StagnantContent() {
             const yVal = list.reduce((s, r) => s + r.totalValue, 0);
             return (
               <section key={year} className="mb-8">
-                <div className="flex items-center justify-between mb-3">
-                  <h2 className="text-lg sm:text-xl font-bold flex items-center gap-2">
+                <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setYearFilter(yearFilter === String(year) ? "all" : String(year))}
+                    className={`text-lg sm:text-xl font-bold flex items-center gap-2 px-3 py-1.5 rounded-lg transition-colors cursor-pointer hover:bg-muted ${yearFilter === String(year) ? "bg-primary/10 text-primary ring-1 ring-primary/40" : ""}`}
+                    title="اضغط لتصفية هذه السنة"
+                  >
                     <Calendar className="w-5 h-5 text-orange-600" />
                     سنة {year}
                     <span className="text-sm font-normal text-muted-foreground">— {list.length} صنف</span>
-                  </h2>
+                  </button>
                   <div className="text-xs sm:text-sm text-muted-foreground flex gap-3">
                     <span>الكمية: <b className="text-foreground">{fmtNum(yQty)}</b></span>
                     <span>القيمة: <b className="text-foreground">{fmtNum(yVal)}</b></span>
@@ -487,8 +521,12 @@ function StagnantContent() {
                       </thead>
                       <tbody>
                         {list.map((r, idx) => (
-                          <tr key={`${r.material_number}-${r.year}-${idx}`} className="border-t border-border hover:bg-muted/40">
-                            <td className="px-3 py-2.5 font-mono text-xs">{r.material_number}</td>
+                          <tr key={`${r.material_number}-${r.year}-${idx}`} className="border-t border-border hover:bg-muted/40 cursor-pointer" onClick={() => setQ(r.material_number)} title="اضغط لتصفية هذا الصنف">
+                            <td className="px-3 py-2.5 font-mono text-xs">
+                              <button type="button" onClick={(e) => { e.stopPropagation(); setQ(r.material_number); }} className="hover:underline text-primary">
+                                {r.material_number}
+                              </button>
+                            </td>
                             <td className="px-3 py-2.5 text-xs line-clamp-1 max-w-[260px]">{r.material_name || "-"}</td>
                             <td className="px-3 py-2.5 text-center font-semibold">{fmtNum(r.currentQty)}</td>
                             <td className="px-3 py-2.5 text-xs text-muted-foreground whitespace-nowrap" dir="ltr">{fmtDate(r.lastIn)}</td>
@@ -496,9 +534,14 @@ function StagnantContent() {
                             <td className="px-3 py-2.5 text-center text-xs">{fmtNum(r.unitPrice)}</td>
                             <td className="px-3 py-2.5 text-center font-semibold text-xs">{fmtNum(r.totalValue)}</td>
                             <td className="px-3 py-2.5 text-center">
-                              <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-bold ${bucketClass(r.bucket)}`}>
+                              <button
+                                type="button"
+                                onClick={(e) => { e.stopPropagation(); setBucketFilter(bucketFilter === r.bucket ? "all" : (r.bucket as any)); }}
+                                className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-bold cursor-pointer hover:opacity-80 transition-opacity ${bucketClass(r.bucket)} ${bucketFilter === r.bucket ? "ring-2 ring-primary/40" : ""}`}
+                                title="اضغط لتصفية حسب فترة الركود"
+                              >
                                 {bucketLabel(r.bucket)}
-                              </span>
+                              </button>
                             </td>
                           </tr>
                         ))}
