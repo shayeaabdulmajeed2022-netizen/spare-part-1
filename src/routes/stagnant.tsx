@@ -279,7 +279,7 @@ function StagnantContent() {
       const name = list.find((m) => m.material_name)?.material_name ?? "";
 
       for (const [year, yMoves] of byYear) {
-        let qty = 0, totalInQty = 0, totalInAmt = 0;
+        let qty = 0, totalInQty = 0, totalInAmt = 0, issuedQty = 0;
         let lastIn: string | null = null, lastOut: string | null = null;
         for (const m of yMoves) {
           qty += Number(m.quantity);
@@ -288,6 +288,7 @@ function StagnantContent() {
             totalInAmt += Number(m.amount);
             if (!lastIn || m.posting_date > lastIn) lastIn = m.posting_date;
           } else if (m.quantity < 0) {
+            issuedQty += Math.abs(Number(m.quantity));
             if (!lastOut || m.posting_date > lastOut) lastOut = m.posting_date;
           }
         }
@@ -309,6 +310,7 @@ function StagnantContent() {
           material_number: mat,
           material_name: name,
           currentQty: qty,
+          issuedQty,
           lastIn, lastOut,
           unitPrice,
           totalValue,
