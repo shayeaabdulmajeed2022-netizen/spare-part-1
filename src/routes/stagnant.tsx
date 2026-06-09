@@ -33,6 +33,7 @@ type StagnantRow = {
   material_number: string;
   material_name: string;
   currentQty: number;
+  issuedQty: number;
   lastIn: string | null;
   lastOut: string | null;
   unitPrice: number;
@@ -278,7 +279,7 @@ function StagnantContent() {
       const name = list.find((m) => m.material_name)?.material_name ?? "";
 
       for (const [year, yMoves] of byYear) {
-        let qty = 0, totalInQty = 0, totalInAmt = 0;
+        let qty = 0, totalInQty = 0, totalInAmt = 0, issuedQty = 0;
         let lastIn: string | null = null, lastOut: string | null = null;
         for (const m of yMoves) {
           qty += Number(m.quantity);
@@ -287,6 +288,7 @@ function StagnantContent() {
             totalInAmt += Number(m.amount);
             if (!lastIn || m.posting_date > lastIn) lastIn = m.posting_date;
           } else if (m.quantity < 0) {
+            issuedQty += Math.abs(Number(m.quantity));
             if (!lastOut || m.posting_date > lastOut) lastOut = m.posting_date;
           }
         }
@@ -308,6 +310,7 @@ function StagnantContent() {
           material_number: mat,
           material_name: name,
           currentQty: qty,
+          issuedQty,
           lastIn, lastOut,
           unitPrice,
           totalValue,
@@ -400,6 +403,7 @@ function StagnantContent() {
                 "كود الصنف": r.material_number,
                 "اسم الصنف": r.material_name,
                 "الكمية الحالية": r.currentQty,
+                "الكمية المسحوبة بنفس السنة": r.issuedQty,
                 "آخر توريد": fmtDate(r.lastIn),
                 "آخر صرف": fmtDate(r.lastOut),
                 "سعر الوحدة": r.unitPrice.toFixed(2),
@@ -486,6 +490,7 @@ function StagnantContent() {
           byYearGroups.map(([year, list]) => {
             const yQty = list.reduce((s, r) => s + r.currentQty, 0);
             const yVal = list.reduce((s, r) => s + r.totalValue, 0);
+            const yIssued = list.reduce((s, r) => s + r.issuedQty, 0);
             return (
               <section key={year} className="mb-8">
                 <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
@@ -499,8 +504,16 @@ function StagnantContent() {
                     سنة {year}
                     <span className="text-sm font-normal text-muted-foreground">— {list.length} صنف</span>
                   </button>
-                  <div className="text-xs sm:text-sm text-muted-foreground flex gap-3">
+                  <div className="text-xs sm:text-sm text-muted-foreground flex gap-3 flex-wrap">
                     <span>الكمية: <b className="text-foreground">{fmtNum(yQty)}</b></span>
+                    <button
+                      type="button"
+                      onClick={() => setYearFilter(yearFilter === String(year) ? "all" : String(year))}
+                      className="hover:underline cursor-pointer"
+                      title="اضغط لتصفية هذه السنة"
+                    >
+                      المسحوب بنفس السنة: <b className="text-blue-600 dark:text-blue-400">{fmtNum(yIssued)}</b>
+                    </button>
                     <span>القيمة: <b className="text-foreground">{fmtNum(yVal)}</b></span>
                   </div>
                 </div>
@@ -512,6 +525,7 @@ function StagnantContent() {
                           <th className="px-3 py-3">كود الصنف</th>
                           <th className="px-3 py-3">اسم الصنف</th>
                           <th className="px-3 py-3">الكمية</th>
+                          <th className="px-3 py-3">المسحوب بنفس السنة</th>
                           <th className="px-3 py-3">آخر توريد</th>
                           <th className="px-3 py-3">آخر صرف</th>
                           <th className="px-3 py-3">سعر الوحدة</th>
@@ -529,6 +543,20 @@ function StagnantContent() {
                             </td>
                             <td className="px-3 py-2.5 text-xs line-clamp-1 max-w-[260px]">{r.material_name || "-"}</td>
                             <td className="px-3 py-2.5 text-center font-semibold">{fmtNum(r.currentQty)}</td>
+                            <td className="px-3 py-2.5 text-center">
+                              {r.issuedQty > 0 ? (
+                                <button
+                                  type="button"
+                                  onClick={(e) => { e.stopPropagation(); setYearFilter(yearFilter === String(r.year) ? "all" : String(r.year)); setQ(r.material_number); }}
+                                  className="inline-block px-2 py-0.5 rounded-md text-xs font-bold bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 hover:opacity-80 cursor-pointer"
+                                  title="اضغط لعرض حركات هذا الصنف في نفس السنة"
+                                >
+                                  {fmtNum(r.issuedQty)}
+                                </button>
+                              ) : (
+                                <span className="text-muted-foreground text-xs">0</span>
+                              )}
+                            </td>
                             <td className="px-3 py-2.5 text-xs text-muted-foreground whitespace-nowrap" dir="ltr">{fmtDate(r.lastIn)}</td>
                             <td className="px-3 py-2.5 text-xs text-muted-foreground whitespace-nowrap" dir="ltr">{fmtDate(r.lastOut)}</td>
                             <td className="px-3 py-2.5 text-center text-xs">{fmtNum(r.unitPrice)}</td>
