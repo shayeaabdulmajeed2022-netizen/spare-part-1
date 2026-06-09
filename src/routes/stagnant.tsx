@@ -543,6 +543,20 @@ function StagnantContent() {
                             </td>
                             <td className="px-3 py-2.5 text-xs line-clamp-1 max-w-[260px]">{r.material_name || "-"}</td>
                             <td className="px-3 py-2.5 text-center font-semibold">{fmtNum(r.currentQty)}</td>
+                            <td className="px-3 py-2.5 text-center">
+                              {r.issuedQty > 0 ? (
+                                <button
+                                  type="button"
+                                  onClick={(e) => { e.stopPropagation(); setYearFilter(yearFilter === String(r.year) ? "all" : String(r.year)); setQ(r.material_number); }}
+                                  className="inline-block px-2 py-0.5 rounded-md text-xs font-bold bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 hover:opacity-80 cursor-pointer"
+                                  title="اضغط لعرض حركات هذا الصنف في نفس السنة"
+                                >
+                                  {fmtNum(r.issuedQty)}
+                                </button>
+                              ) : (
+                                <span className="text-muted-foreground text-xs">0</span>
+                              )}
+                            </td>
                             <td className="px-3 py-2.5 text-xs text-muted-foreground whitespace-nowrap" dir="ltr">{fmtDate(r.lastIn)}</td>
                             <td className="px-3 py-2.5 text-xs text-muted-foreground whitespace-nowrap" dir="ltr">{fmtDate(r.lastOut)}</td>
                             <td className="px-3 py-2.5 text-center text-xs">{fmtNum(r.unitPrice)}</td>
