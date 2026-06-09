@@ -525,6 +525,7 @@ function StagnantContent() {
                           <th className="px-3 py-3">كود الصنف</th>
                           <th className="px-3 py-3">اسم الصنف</th>
                           <th className="px-3 py-3">الكمية</th>
+                          <th className="px-3 py-3">المسحوب بنفس السنة</th>
                           <th className="px-3 py-3">آخر توريد</th>
                           <th className="px-3 py-3">آخر صرف</th>
                           <th className="px-3 py-3">سعر الوحدة</th>
