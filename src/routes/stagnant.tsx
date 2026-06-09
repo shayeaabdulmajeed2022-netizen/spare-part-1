@@ -490,6 +490,7 @@ function StagnantContent() {
           byYearGroups.map(([year, list]) => {
             const yQty = list.reduce((s, r) => s + r.currentQty, 0);
             const yVal = list.reduce((s, r) => s + r.totalValue, 0);
+            const yIssued = list.reduce((s, r) => s + r.issuedQty, 0);
             return (
               <section key={year} className="mb-8">
                 <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
@@ -503,8 +504,16 @@ function StagnantContent() {
                     سنة {year}
                     <span className="text-sm font-normal text-muted-foreground">— {list.length} صنف</span>
                   </button>
-                  <div className="text-xs sm:text-sm text-muted-foreground flex gap-3">
+                  <div className="text-xs sm:text-sm text-muted-foreground flex gap-3 flex-wrap">
                     <span>الكمية: <b className="text-foreground">{fmtNum(yQty)}</b></span>
+                    <button
+                      type="button"
+                      onClick={() => setYearFilter(yearFilter === String(year) ? "all" : String(year))}
+                      className="hover:underline cursor-pointer"
+                      title="اضغط لتصفية هذه السنة"
+                    >
+                      المسحوب بنفس السنة: <b className="text-blue-600 dark:text-blue-400">{fmtNum(yIssued)}</b>
+                    </button>
                     <span>القيمة: <b className="text-foreground">{fmtNum(yVal)}</b></span>
                   </div>
                 </div>
