@@ -441,7 +441,12 @@ function StagnantContent() {
           <div className="bg-card border border-border rounded-xl p-12 text-center">
             <Upload className="w-12 h-12 mx-auto text-muted-foreground opacity-40 mb-3" />
             <p className="text-muted-foreground mb-2">لا توجد بيانات حركات بعد</p>
-            <p className="text-sm text-muted-foreground">استخدم زر "استيراد Excel" لرفع ملف الحركات</p>
+            <p className="text-sm text-muted-foreground mb-5">قم برفع ملف Excel يحتوي على حركات المخزون لبدء التحليل</p>
+            <label className={`inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-primary text-primary-foreground font-bold shadow-lg cursor-pointer hover:opacity-90 ${importing ? "opacity-60 pointer-events-none" : ""}`}>
+              <Upload className="w-5 h-5" />
+              {importing ? "جاري الاستيراد..." : "استيراد Excel"}
+              <input type="file" accept=".xlsx,.xls,.csv" onChange={handleImport} disabled={importing} className="hidden" />
+            </label>
           </div>
         ) : byYearGroups.length === 0 ? (
           <div className="bg-card border border-border rounded-xl p-12 text-center">
