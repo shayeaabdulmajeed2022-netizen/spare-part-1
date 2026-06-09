@@ -403,6 +403,7 @@ function StagnantContent() {
                 "كود الصنف": r.material_number,
                 "اسم الصنف": r.material_name,
                 "الكمية الحالية": r.currentQty,
+                "الكمية المسحوبة بنفس السنة": r.issuedQty,
                 "آخر توريد": fmtDate(r.lastIn),
                 "آخر صرف": fmtDate(r.lastOut),
                 "سعر الوحدة": r.unitPrice.toFixed(2),
