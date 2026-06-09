@@ -33,6 +33,7 @@ type StagnantRow = {
   material_number: string;
   material_name: string;
   currentQty: number;
+  issuedQty: number;
   lastIn: string | null;
   lastOut: string | null;
   unitPrice: number;
