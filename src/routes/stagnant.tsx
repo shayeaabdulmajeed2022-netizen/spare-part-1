@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
-import { Lock, Upload, Download, RefreshCw, Search, AlertTriangle, Package, DollarSign, Calendar, TrendingDown, ShieldCheck } from "lucide-react";
+import { Lock, Upload, Download, RefreshCw, Search, AlertTriangle, Package, DollarSign, Calendar, TrendingDown, ShieldCheck, Trash2 } from "lucide-react";
 import { AppHeader } from "@/components/parts/AppHeader";
 import { supabase } from "@/integrations/supabase/client";
 import { exportToExcel } from "@/lib/export-excel";
@@ -32,7 +32,10 @@ type Movement = {
 type StagnantRow = {
   material_number: string;
   material_name: string;
-  currentQty: number;
+  suppliedQty: number;      // sum of positive quantities in year
+  withdrawnQty: number;     // sum of |negative| quantities in year
+  remainingQty: number;     // supplied - withdrawn
+  lastSupplyQty: number;    // qty of last supply movement
   lastIn: string | null;
   lastOut: string | null;
   unitPrice: number;
@@ -48,7 +51,6 @@ function parseExcelDate(v: any): string | null {
     return isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
   }
   const s = String(v).trim();
-  // Try DD.MM.YYYY or DD/MM/YYYY
   const m = s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})$/);
   if (m) {
     let [_, d, mo, y] = m;
@@ -137,18 +139,20 @@ function StagnantPage() {
   return <StagnantContent />;
 }
 
+const MONTH_NAMES = ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+
 function StagnantContent() {
   const [moves, setMoves] = useState<Movement[]>([]);
   const [loading, setLoading] = useState(true);
   const [importing, setImporting] = useState(false);
   const [q, setQ] = useState("");
   const [yearFilter, setYearFilter] = useState<string>("all");
+  const [monthFilter, setMonthFilter] = useState<string>("all");
   const [bucketFilter, setBucketFilter] = useState<"all" | "year" | "6m" | "3m">("all");
 
   async function refresh() {
     setLoading(true);
     try {
-      // Fetch all (paginate to avoid 1000 limit)
       const all: Movement[] = [];
       let from = 0;
       const size = 1000;
@@ -173,6 +177,21 @@ function StagnantContent() {
   }
   useEffect(() => { refresh(); }, []);
 
+  async function handleDeleteAll() {
+    if (!confirm("هل أنت متأكد من مسح جميع بيانات الحركات؟ لا يمكن التراجع.")) return;
+    if (!confirm("تأكيد نهائي: سيتم حذف كل الحركات وسجلات الاستيراد.")) return;
+    try {
+      const { error: e1 } = await supabase.from("stagnant_movements").delete().gt("id", 0);
+      if (e1) throw e1;
+      const { error: e2 } = await supabase.from("stagnant_imports").delete().gt("id", 0);
+      if (e2) throw e2;
+      toast.success("تم مسح جميع البيانات");
+      await refresh();
+    } catch (err: any) {
+      toast.error("فشل المسح: " + err.message);
+    }
+  }
+
   async function handleImport(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = "";
@@ -185,7 +204,6 @@ function StagnantContent() {
       const rows = XLSX.utils.sheet_to_json<Record<string, any>>(ws, { defval: "" });
       if (rows.length === 0) { toast.error("الملف فارغ"); return; }
 
-      // Create import record
       const { data: imp, error: impErr } = await supabase
         .from("stagnant_imports")
         .insert({ filename: file.name, rows_count: rows.length })
@@ -226,7 +244,6 @@ function StagnantContent() {
         });
       }
 
-      // Insert in chunks with onConflict on row_hash
       let inserted = 0;
       const chunk = 500;
       for (let i = 0; i < records.length; i += chunk) {
@@ -252,12 +269,20 @@ function StagnantContent() {
     }
   }
 
-  // ===== Compute stagnant per (material, year) =====
+  // Filter movements by month first (year handled in grouping/filter later)
+  const movesFilteredByMonth = useMemo(() => {
+    if (monthFilter === "all") return moves;
+    const mm = parseInt(monthFilter, 10);
+    return moves.filter((m) => {
+      const d = new Date(m.posting_date);
+      return d.getUTCMonth() + 1 === mm;
+    });
+  }, [moves, monthFilter]);
+
   const rowsAll = useMemo<StagnantRow[]>(() => {
-    if (moves.length === 0) return [];
-    // Group by material
+    if (movesFilteredByMonth.length === 0) return [];
     const byMat = new Map<string, Movement[]>();
-    for (const m of moves) {
+    for (const m of movesFilteredByMonth) {
       if (!byMat.has(m.material_number)) byMat.set(m.material_number, []);
       byMat.get(m.material_number)!.push(m);
     }
@@ -268,7 +293,6 @@ function StagnantContent() {
     const d365 = new Date(now.getTime() - 365 * 86400000);
 
     for (const [mat, list] of byMat) {
-      // Group by year (of posting_date)
       const byYear = new Map<number, Movement[]>();
       for (const m of list) {
         const y = new Date(m.posting_date).getUTCFullYear();
@@ -278,23 +302,28 @@ function StagnantContent() {
       const name = list.find((m) => m.material_name)?.material_name ?? "";
 
       for (const [year, yMoves] of byYear) {
-        let qty = 0, totalInQty = 0, totalInAmt = 0;
+        let suppliedQty = 0, withdrawnQty = 0, totalInAmt = 0;
         let lastIn: string | null = null, lastOut: string | null = null;
+        let lastSupplyQty = 0;
         for (const m of yMoves) {
-          qty += Number(m.quantity);
-          if (m.quantity > 0) {
-            totalInQty += Number(m.quantity);
+          const q = Number(m.quantity);
+          if (q > 0) {
+            suppliedQty += q;
             totalInAmt += Number(m.amount);
-            if (!lastIn || m.posting_date > lastIn) lastIn = m.posting_date;
-          } else if (m.quantity < 0) {
+            if (!lastIn || m.posting_date > lastIn) {
+              lastIn = m.posting_date;
+              lastSupplyQty = q;
+            }
+          } else if (q < 0) {
+            withdrawnQty += Math.abs(q);
             if (!lastOut || m.posting_date > lastOut) lastOut = m.posting_date;
           }
         }
-        if (totalInQty === 0) continue; // Must have been received this year
-        const unitPrice = totalInQty > 0 ? Math.abs(totalInAmt / totalInQty) : 0;
-        const totalValue = qty * unitPrice;
+        if (suppliedQty === 0) continue;
+        const remainingQty = suppliedQty - withdrawnQty;
+        const unitPrice = suppliedQty > 0 ? Math.abs(totalInAmt / suppliedQty) : 0;
+        const totalValue = remainingQty * unitPrice;
 
-        // Bucket based on lastOut (or lastIn if never issued)
         const ref = lastOut ? new Date(lastOut) : (lastIn ? new Date(lastIn) : null);
         let bucket: StagnantRow["bucket"] = "active";
         if (ref) {
@@ -307,7 +336,10 @@ function StagnantContent() {
         result.push({
           material_number: mat,
           material_name: name,
-          currentQty: qty,
+          suppliedQty,
+          withdrawnQty,
+          remainingQty,
+          lastSupplyQty,
           lastIn, lastOut,
           unitPrice,
           totalValue,
@@ -317,12 +349,12 @@ function StagnantContent() {
       }
     }
     return result;
-  }, [moves]);
+  }, [movesFilteredByMonth]);
 
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
     return rowsAll.filter((r) => {
-      if (r.bucket === "active") return false; // Only stagnant
+      if (r.bucket === "active") return false;
       if (yearFilter !== "all" && String(r.year) !== yearFilter) return false;
       if (bucketFilter !== "all" && r.bucket !== bucketFilter) return false;
       if (s && !r.material_number.toLowerCase().includes(s) && !r.material_name.toLowerCase().includes(s)) return false;
@@ -346,10 +378,12 @@ function StagnantContent() {
   }, [filtered]);
 
   const stats = useMemo(() => {
-    const s = { total: 0, totalQty: 0, totalValue: 0, c3: 0, c6: 0, cy: 0 };
+    const s = { total: 0, totalSupplied: 0, totalWithdrawn: 0, totalRemaining: 0, totalValue: 0, c3: 0, c6: 0, cy: 0 };
     for (const r of filtered) {
       s.total++;
-      s.totalQty += r.currentQty;
+      s.totalSupplied += r.suppliedQty;
+      s.totalWithdrawn += r.withdrawnQty;
+      s.totalRemaining += r.remainingQty;
       s.totalValue += r.totalValue;
       if (r.bucket === "3m") s.c3++;
       else if (r.bucket === "6m") s.c6++;
@@ -399,7 +433,10 @@ function StagnantContent() {
                 "السنة": r.year,
                 "كود الصنف": r.material_number,
                 "اسم الصنف": r.material_name,
-                "الكمية الحالية": r.currentQty,
+                "الكمية الموردة": r.suppliedQty,
+                "الكمية المسحوبة": r.withdrawnQty,
+                "الكمية المتبقية": r.remainingQty,
+                "كمية آخر توريد": r.lastSupplyQty,
                 "آخر توريد": fmtDate(r.lastIn),
                 "آخر صرف": fmtDate(r.lastOut),
                 "سعر الوحدة": r.unitPrice.toFixed(2),
@@ -410,22 +447,24 @@ function StagnantContent() {
               else toast.success(`تم تصدير ${out.length} صنف`);
             },
           },
+          { label: "مسح جميع البيانات", icon: Trash2, onClick: handleDeleteAll, danger: true },
         ]}
       />
 
       <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {/* Stats */}
-        <div className="grid grid-cols-2 lg:grid-cols-6 gap-3 sm:gap-4 mb-6">
-          <StatCard icon={Package} label="إجمالي الأصناف الراكدة" value={fmtNum(stats.total)} color="text-primary" />
-          <StatCard icon={TrendingDown} label="إجمالي الكميات" value={fmtNum(stats.totalQty)} color="text-blue-600" />
+        <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-3 sm:gap-4 mb-6">
+          <StatCard icon={Package} label="إجمالي الأصناف" value={fmtNum(stats.total)} color="text-primary" />
+          <StatCard icon={TrendingDown} label="إجمالي الموردة" value={fmtNum(stats.totalSupplied)} color="text-blue-600" />
+          <StatCard icon={TrendingDown} label="إجمالي المسحوبة" value={fmtNum(stats.totalWithdrawn)} color="text-purple-600" />
+          <StatCard icon={Package} label="إجمالي المتبقي" value={fmtNum(stats.totalRemaining)} color="text-cyan-600" />
           <StatCard icon={DollarSign} label="إجمالي القيمة" value={fmtNum(stats.totalValue)} color="text-green-600" />
           <StatCard icon={Calendar} label="ركود > 3 أشهر" value={fmtNum(stats.c3)} color="text-amber-600" onClick={() => setBucketFilter(bucketFilter === "3m" ? "all" : "3m")} active={bucketFilter === "3m"} />
-          <StatCard icon={Calendar} label="ركود > 6 أشهر" value={fmtNum(stats.c6)} color="text-orange-600" onClick={() => setBucketFilter(bucketFilter === "6m" ? "all" : "6m")} active={bucketFilter === "6m"} />
           <StatCard icon={AlertTriangle} label="ركود > سنة" value={fmtNum(stats.cy)} color="text-red-600" onClick={() => setBucketFilter(bucketFilter === "year" ? "all" : "year")} active={bucketFilter === "year"} />
         </div>
 
         {/* Filters */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 mb-4">
           <div className="relative md:col-span-2">
             <Search className="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث برقم أو اسم الصنف..."
@@ -434,6 +473,10 @@ function StagnantContent() {
           <select value={yearFilter} onChange={(e) => setYearFilter(e.target.value)} className="px-4 py-3 bg-card border border-input rounded-xl text-right">
             <option value="all">كل السنوات</option>
             {years.map((y) => <option key={y} value={y}>{y}</option>)}
+          </select>
+          <select value={monthFilter} onChange={(e) => setMonthFilter(e.target.value)} className="px-4 py-3 bg-card border border-input rounded-xl text-right">
+            <option value="all">كل الأشهر</option>
+            {MONTH_NAMES.map((n, i) => <option key={i} value={i + 1}>{n}</option>)}
           </select>
         </div>
 
@@ -451,23 +494,27 @@ function StagnantContent() {
         ) : byYearGroups.length === 0 ? (
           <div className="bg-card border border-border rounded-xl p-12 text-center">
             <AlertTriangle className="w-12 h-12 mx-auto text-muted-foreground opacity-40 mb-2" />
-            <p className="text-muted-foreground">لا توجد أصناف راكدة مطابقة للتصفية</p>
+            <p className="text-muted-foreground">لا توجد أصناف مطابقة للتصفية</p>
           </div>
         ) : (
           byYearGroups.map(([year, list]) => {
-            const yQty = list.reduce((s, r) => s + r.currentQty, 0);
+            const ySup = list.reduce((s, r) => s + r.suppliedQty, 0);
+            const yWith = list.reduce((s, r) => s + r.withdrawnQty, 0);
+            const yRem = list.reduce((s, r) => s + r.remainingQty, 0);
             const yVal = list.reduce((s, r) => s + r.totalValue, 0);
             return (
               <section key={year} className="mb-8">
-                <div className="flex items-center justify-between mb-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <h2 className="text-lg sm:text-xl font-bold flex items-center gap-2">
                     <Calendar className="w-5 h-5 text-orange-600" />
                     سنة {year}
                     <span className="text-sm font-normal text-muted-foreground">— {list.length} صنف</span>
                   </h2>
-                  <div className="text-xs sm:text-sm text-muted-foreground flex gap-3">
-                    <span>الكمية: <b className="text-foreground">{fmtNum(yQty)}</b></span>
-                    <span>القيمة: <b className="text-foreground">{fmtNum(yVal)}</b></span>
+                  <div className="text-xs sm:text-sm text-muted-foreground flex flex-wrap gap-3">
+                    <span>الموردة: <b className="text-blue-600">{fmtNum(ySup)}</b></span>
+                    <span>المسحوبة: <b className="text-purple-600">{fmtNum(yWith)}</b></span>
+                    <span>المتبقي: <b className="text-cyan-600">{fmtNum(yRem)}</b></span>
+                    <span>القيمة: <b className="text-green-600">{fmtNum(yVal)}</b></span>
                   </div>
                 </div>
                 <div className="bg-card border border-border rounded-xl overflow-hidden shadow-sm">
@@ -477,11 +524,14 @@ function StagnantContent() {
                         <tr className="text-xs font-bold text-muted-foreground">
                           <th className="px-3 py-3">كود الصنف</th>
                           <th className="px-3 py-3">اسم الصنف</th>
-                          <th className="px-3 py-3">الكمية</th>
+                          <th className="px-3 py-3">الكمية الموردة</th>
+                          <th className="px-3 py-3">الكمية المسحوبة</th>
+                          <th className="px-3 py-3">المتبقي</th>
+                          <th className="px-3 py-3">كمية آخر توريد</th>
                           <th className="px-3 py-3">آخر توريد</th>
                           <th className="px-3 py-3">آخر صرف</th>
                           <th className="px-3 py-3">سعر الوحدة</th>
-                          <th className="px-3 py-3">القيمة الإجمالية</th>
+                          <th className="px-3 py-3">القيمة</th>
                           <th className="px-3 py-3">فترة الركود</th>
                         </tr>
                       </thead>
@@ -489,12 +539,15 @@ function StagnantContent() {
                         {list.map((r, idx) => (
                           <tr key={`${r.material_number}-${r.year}-${idx}`} className="border-t border-border hover:bg-muted/40">
                             <td className="px-3 py-2.5 font-mono text-xs">{r.material_number}</td>
-                            <td className="px-3 py-2.5 text-xs line-clamp-1 max-w-[260px]">{r.material_name || "-"}</td>
-                            <td className="px-3 py-2.5 text-center font-semibold">{fmtNum(r.currentQty)}</td>
+                            <td className="px-3 py-2.5 text-xs line-clamp-1 max-w-[240px]">{r.material_name || "-"}</td>
+                            <td className="px-3 py-2.5 text-center font-semibold text-blue-600">{fmtNum(r.suppliedQty)}</td>
+                            <td className="px-3 py-2.5 text-center font-semibold text-purple-600">{fmtNum(r.withdrawnQty)}</td>
+                            <td className="px-3 py-2.5 text-center font-bold text-cyan-600">{fmtNum(r.remainingQty)}</td>
+                            <td className="px-3 py-2.5 text-center text-xs">{fmtNum(r.lastSupplyQty)}</td>
                             <td className="px-3 py-2.5 text-xs text-muted-foreground whitespace-nowrap" dir="ltr">{fmtDate(r.lastIn)}</td>
                             <td className="px-3 py-2.5 text-xs text-muted-foreground whitespace-nowrap" dir="ltr">{fmtDate(r.lastOut)}</td>
                             <td className="px-3 py-2.5 text-center text-xs">{fmtNum(r.unitPrice)}</td>
-                            <td className="px-3 py-2.5 text-center font-semibold text-xs">{fmtNum(r.totalValue)}</td>
+                            <td className="px-3 py-2.5 text-center font-semibold text-xs text-green-600">{fmtNum(r.totalValue)}</td>
                             <td className="px-3 py-2.5 text-center">
                               <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-bold ${bucketClass(r.bucket)}`}>
                                 {bucketLabel(r.bucket)}
