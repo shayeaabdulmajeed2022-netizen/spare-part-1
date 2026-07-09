@@ -45,6 +45,46 @@ function MaterialsPage() {
   const [batchImages, setBatchImages] = useState<File[]>([]);
   const [progress, setProgress] = useState<{ label: string; current: number; total: number } | null>(null);
   const [arrivals, setArrivals] = useState<{ indent: Indent; material_number: string; material_name: string; oldQty: number; newQty: number }[]>([]);
+  const [movementStats, setMovementStats] = useState<Map<string, { moving: boolean; avg3y: number; lastDate: string | null }>>(new Map());
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const pageSize = 1000;
+        let from = 0;
+        const all: { material_number: string; posting_date: string; quantity: number }[] = [];
+        while (true) {
+          const { data, error } = await supabase
+            .from("stagnant_movements")
+            .select("material_number, posting_date, quantity")
+            .range(from, from + pageSize - 1);
+          if (error) break;
+          const rows = (data ?? []) as any[];
+          all.push(...rows);
+          if (rows.length < pageSize) break;
+          from += pageSize;
+        }
+        const cutoff = new Date();
+        cutoff.setFullYear(cutoff.getFullYear() - 3);
+        const map = new Map<string, { moving: boolean; avg3y: number; lastDate: string | null }>();
+        const agg = new Map<string, { withdrawn3y: number; lastDate: string | null; anyIn3y: boolean }>();
+        for (const r of all) {
+          const d = new Date(r.posting_date);
+          const cur = agg.get(r.material_number) ?? { withdrawn3y: 0, lastDate: null, anyIn3y: false };
+          if (d >= cutoff) {
+            cur.anyIn3y = true;
+            if (r.quantity < 0) cur.withdrawn3y += Math.abs(r.quantity);
+          }
+          if (!cur.lastDate || r.posting_date > cur.lastDate) cur.lastDate = r.posting_date;
+          agg.set(r.material_number, cur);
+        }
+        for (const [k, v] of agg) {
+          map.set(k, { moving: v.anyIn3y, avg3y: v.withdrawn3y / 3, lastDate: v.lastDate });
+        }
+        setMovementStats(map);
+      } catch {}
+    })();
+  }, []);
 
   function collectArrivals(changes: { material_number: string; material_name: string; oldQty: number; newQty: number }[], indentList: Indent[]) {
     const result: typeof arrivals = [];
