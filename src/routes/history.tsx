@@ -144,7 +144,7 @@ function HistoryPage() {
         });
       }
       // Log import
-      try { await supabase.from("stagnant_imports").insert({ filename: file.name, rows_processed: parsed.length }); } catch {}
+      try { await supabase.from("stagnant_imports").insert({ filename: file.name, rows_processed: parsed.length } as any); } catch {}
       // Upsert in chunks
       const chunk = 500;
       for (let i = 0; i < parsed.length; i += chunk) {
