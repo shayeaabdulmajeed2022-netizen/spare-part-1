@@ -148,7 +148,7 @@ function HistoryPage() {
       // Upsert in chunks
       const chunk = 500;
       for (let i = 0; i < parsed.length; i += chunk) {
-        const { error } = await supabase.from("stagnant_movements").upsert(parsed.slice(i, i + chunk), { onConflict: "row_hash", ignoreDuplicates: true });
+        const { error } = await supabase.from("stagnant_movements").upsert(parsed.slice(i, i + chunk) as any, { onConflict: "row_hash", ignoreDuplicates: true });
         if (error) throw error;
       }
       toast.success(`تم استيراد ${parsed.length} حركة`);
