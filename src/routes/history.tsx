@@ -1,0 +1,368 @@
+import { createFileRoute, useSearch } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import * as XLSX from "xlsx";
+import { Upload, Download, Search, History as HistoryIcon, TrendingUp, TrendingDown, Calendar, Package, ArrowRight, Activity } from "lucide-react";
+import { AppHeader } from "@/components/parts/AppHeader";
+import { supabase } from "@/integrations/supabase/client";
+import { exportToExcel } from "@/lib/export-excel";
+import { toast } from "sonner";
+
+export const Route = createFileRoute("/history")({
+  head: () => ({
+    meta: [
+      { title: "HISTORY — أرشيف حركة الأصناف" },
+      { name: "description", content: "استيراد وعرض حركات الأصناف من ملف Excel مع فلترة بالسنة والشهر." },
+    ],
+  }),
+  validateSearch: (s: Record<string, unknown>) => ({
+    material: typeof s.material === "string" ? s.material : undefined,
+  }),
+  component: HistoryPage,
+});
+
+type Movement = {
+  id: number;
+  material_number: string;
+  material_name: string | null;
+  posting_date: string;
+  quantity: number;
+  amount: number;
+};
+
+function parseExcelDate(v: any): string | null {
+  if (v == null || v === "") return null;
+  if (typeof v === "number") {
+    const d = new Date(Date.UTC(1899, 11, 30) + v * 86400000);
+    return isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
+  }
+  const s = String(v).trim();
+  const m = s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})$/);
+  if (m) {
+    let [_, d, mo, y] = m;
+    if (y.length === 2) y = "20" + y;
+    return `${y.padStart(4, "0")}-${mo.padStart(2, "0")}-${d.padStart(2, "0")}`;
+  }
+  const d2 = new Date(s);
+  return isNaN(d2.getTime()) ? null : d2.toISOString().slice(0, 10);
+}
+
+function toNumber(v: any): number {
+  if (v == null || v === "") return 0;
+  if (typeof v === "number") return v;
+  const s = String(v).replace(/,/g, "").replace(/\s/g, "").replace(/[^\d.\-]/g, "");
+  const n = parseFloat(s);
+  return isNaN(n) ? 0 : n;
+}
+
+function findKey(row: Record<string, any>, candidates: string[]): string | undefined {
+  const keys = Object.keys(row);
+  for (const c of candidates) {
+    const k = keys.find((k) => k.toLowerCase().replace(/[\s._]/g, "") === c.toLowerCase().replace(/[\s._]/g, ""));
+    if (k) return k;
+  }
+  return undefined;
+}
+
+async function sha1(s: string): Promise<string> {
+  const buf = new TextEncoder().encode(s);
+  const hash = await crypto.subtle.digest("SHA-1", buf);
+  return Array.from(new Uint8Array(hash)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function HistoryPage() {
+  const search = useSearch({ from: "/history" });
+  const [movements, setMovements] = useState<Movement[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [importing, setImporting] = useState(false);
+  const [query, setQuery] = useState(search.material ?? "");
+  const [yearFilter, setYearFilter] = useState<string>("all");
+  const [monthFilter, setMonthFilter] = useState<string>("all");
+  const [selected, setSelected] = useState<string | null>(search.material ?? null);
+
+  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    if (search.material) {
+      setQuery(search.material);
+      setSelected(search.material);
+    }
+  }, [search.material]);
+
+  async function load() {
+    setLoading(true);
+    try {
+      const pageSize = 1000;
+      let from = 0;
+      const all: Movement[] = [];
+      while (true) {
+        const { data, error } = await supabase
+          .from("stagnant_movements")
+          .select("id, material_number, material_name, posting_date, quantity, amount")
+          .order("posting_date", { ascending: false })
+          .range(from, from + pageSize - 1);
+        if (error) throw error;
+        const rows = (data ?? []) as Movement[];
+        all.push(...rows);
+        if (rows.length < pageSize) break;
+        from += pageSize;
+      }
+      setMovements(all);
+    } catch (e: any) {
+      toast.error("فشل تحميل البيانات: " + e.message);
+    } finally { setLoading(false); }
+  }
+
+  async function handleImport(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImporting(true);
+    try {
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, { type: "array", cellDates: false });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json<Record<string, any>>(ws, { defval: "" });
+      if (!rows.length) throw new Error("الملف فارغ");
+      const sample = rows[0];
+      const kMat = findKey(sample, ["Material", "رقم المادة", "المادة"]);
+      const kDesc = findKey(sample, ["Material Description", "الوصف", "Description"]);
+      const kDate = findKey(sample, ["Date", "Posting Date", "التاريخ"]);
+      const kQty = findKey(sample, ["Quantity", "الكمية", "Qty"]);
+      const kAmt = findKey(sample, ["Amt.in Loc.Cur.", "Amount", "المبلغ", "AmtinLocCur"]);
+      if (!kMat || !kDate || !kQty) throw new Error("لم يتم العثور على الأعمدة المطلوبة");
+
+      const parsed: any[] = [];
+      for (const r of rows) {
+        const mat = String(r[kMat] ?? "").trim();
+        const date = parseExcelDate(r[kDate]);
+        const qty = toNumber(r[kQty]);
+        if (!mat || !date) continue;
+        const desc = kDesc ? String(r[kDesc] ?? "").trim() : "";
+        const amt = kAmt ? toNumber(r[kAmt]) : 0;
+        const hash = await sha1([mat, date, qty, amt, desc].join("|"));
+        parsed.push({
+          material_number: mat, material_name: desc || null,
+          posting_date: date, quantity: qty, amount: amt, row_hash: hash,
+        });
+      }
+      // Log import
+      try { await supabase.from("stagnant_imports").insert({ filename: file.name, rows_processed: parsed.length }); } catch {}
+      // Upsert in chunks
+      const chunk = 500;
+      for (let i = 0; i < parsed.length; i += chunk) {
+        const { error } = await supabase.from("stagnant_movements").upsert(parsed.slice(i, i + chunk), { onConflict: "row_hash", ignoreDuplicates: true });
+        if (error) throw error;
+      }
+      toast.success(`تم استيراد ${parsed.length} حركة`);
+      await load();
+    } catch (err: any) {
+      toast.error("فشل الاستيراد: " + err.message);
+    } finally {
+      setImporting(false);
+      e.target.value = "";
+    }
+  }
+
+  // Group by material
+  const byMaterial = useMemo(() => {
+    const map = new Map<string, { name: string; movements: Movement[] }>();
+    for (const m of movements) {
+      const cur = map.get(m.material_number) ?? { name: m.material_name ?? "", movements: [] };
+      cur.movements.push(m);
+      if (!cur.name && m.material_name) cur.name = m.material_name;
+      map.set(m.material_number, cur);
+    }
+    return map;
+  }, [movements]);
+
+  const availableYears = useMemo(() => {
+    const s = new Set<number>();
+    movements.forEach((m) => s.add(new Date(m.posting_date).getFullYear()));
+    return Array.from(s).sort((a, b) => b - a);
+  }, [movements]);
+
+  const filteredList = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const items = Array.from(byMaterial.entries()).map(([code, v]) => ({
+      code, name: v.name, count: v.movements.length,
+      lastDate: v.movements[0]?.posting_date ?? "",
+    }));
+    return items.filter((it) => {
+      if (!q) return true;
+      return it.code.toLowerCase().includes(q) || it.name.toLowerCase().includes(q);
+    }).sort((a, b) => (b.lastDate > a.lastDate ? 1 : -1));
+  }, [byMaterial, query]);
+
+  const detail = useMemo(() => {
+    if (!selected) return null;
+    const v = byMaterial.get(selected);
+    if (!v) return null;
+    const filtered = v.movements.filter((m) => {
+      const d = new Date(m.posting_date);
+      if (yearFilter !== "all" && d.getFullYear() !== Number(yearFilter)) return false;
+      if (monthFilter !== "all" && d.getMonth() + 1 !== Number(monthFilter)) return false;
+      return true;
+    });
+    let supplied = 0, withdrawn = 0;
+    for (const m of filtered) {
+      if (m.quantity > 0) supplied += m.quantity;
+      else withdrawn += Math.abs(m.quantity);
+    }
+    return { name: v.name, movements: filtered, supplied, withdrawn, remaining: supplied - withdrawn };
+  }, [selected, byMaterial, yearFilter, monthFilter]);
+
+  return (
+    <div className="min-h-screen bg-background">
+      <AppHeader
+        title="HISTORY — أرشيف حركة الأصناف"
+        subtitle="عرض حركة كل صنف من ملف الاكسل"
+        accent="indigo"
+        actions={[
+          { label: importing ? "جاري الاستيراد..." : "استيراد Excel", icon: Upload, highlight: true,
+            fileInput: { accept: ".xlsx,.xls,.csv", onChange: handleImport, disabled: importing } },
+          { label: "تصدير", icon: Download, onClick: () => {
+            if (!detail) { toast.error("اختر صنف أولاً"); return; }
+            exportToExcel(detail.movements.map((m) => ({
+              "رقم المادة": m.material_number,
+              "الوصف": m.material_name ?? "",
+              "التاريخ": m.posting_date,
+              "الكمية": m.quantity,
+              "النوع": m.quantity > 0 ? "توريد" : "صرف",
+              "المبلغ": m.amount,
+            })), `history-${selected}`);
+          }},
+        ]}
+      />
+      <main className="max-w-[1600px] mx-auto p-4 sm:p-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          {/* Item list */}
+          <section className="lg:col-span-1 bg-card border border-border rounded-xl p-4">
+            <div className="flex items-center gap-2 mb-3">
+              <HistoryIcon className="w-5 h-5 text-indigo-600" />
+              <h2 className="font-bold">الأصناف ({filteredList.length})</h2>
+            </div>
+            <div className="relative mb-3">
+              <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+              <input
+                value={query} onChange={(e) => setQuery(e.target.value)}
+                placeholder="بحث برقم أو اسم..."
+                className="w-full pr-10 pl-3 py-2 bg-background border border-input rounded-lg text-sm"
+              />
+            </div>
+            {loading ? (
+              <p className="text-center text-muted-foreground py-8 text-sm">جاري التحميل...</p>
+            ) : filteredList.length === 0 ? (
+              <div className="text-center py-8">
+                <Package className="w-10 h-10 mx-auto text-muted-foreground/40 mb-2" />
+                <p className="text-sm text-muted-foreground">لا توجد بيانات. قم باستيراد ملف Excel.</p>
+              </div>
+            ) : (
+              <div className="space-y-1 max-h-[70vh] overflow-y-auto">
+                {filteredList.map((it) => (
+                  <button
+                    key={it.code}
+                    onClick={() => setSelected(it.code)}
+                    className={`w-full text-right p-2 rounded-lg border transition ${selected === it.code ? "bg-indigo-50 dark:bg-indigo-900/30 border-indigo-500" : "border-border hover:bg-muted"}`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex-1 min-w-0">
+                        <p className="font-mono text-xs font-bold truncate">{it.code}</p>
+                        <p className="text-xs text-muted-foreground truncate">{it.name}</p>
+                      </div>
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-muted font-bold">{it.count}</span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Detail */}
+          <section className="lg:col-span-2 bg-card border border-border rounded-xl p-4">
+            {!detail ? (
+              <div className="text-center py-16">
+                <Activity className="w-14 h-14 mx-auto text-muted-foreground/30 mb-3" />
+                <p className="text-muted-foreground">اختر صنفاً لعرض حركته</p>
+              </div>
+            ) : (
+              <>
+                <div className="flex items-start justify-between gap-3 mb-4 flex-wrap">
+                  <div>
+                    <p className="text-xs text-muted-foreground">رقم المادة</p>
+                    <p className="font-mono font-bold text-lg">{selected}</p>
+                    <p className="text-sm text-muted-foreground mt-1">{detail.name}</p>
+                  </div>
+                  <div className="flex gap-2 flex-wrap">
+                    <select value={yearFilter} onChange={(e) => setYearFilter(e.target.value)}
+                      className="px-3 py-2 bg-background border border-input rounded-lg text-sm">
+                      <option value="all">كل السنوات</option>
+                      {availableYears.map((y) => <option key={y} value={y}>{y}</option>)}
+                    </select>
+                    <select value={monthFilter} onChange={(e) => setMonthFilter(e.target.value)}
+                      className="px-3 py-2 bg-background border border-input rounded-lg text-sm">
+                      <option value="all">كل الأشهر</option>
+                      {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+                        <option key={m} value={m}>شهر {m}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 mb-4">
+                  <div className="p-3 rounded-lg bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800">
+                    <div className="flex items-center gap-1 text-green-700 dark:text-green-300 text-xs mb-1">
+                      <TrendingUp className="w-3 h-3" /> موردة
+                    </div>
+                    <p className="font-bold text-green-700 dark:text-green-300">{detail.supplied.toLocaleString()}</p>
+                  </div>
+                  <div className="p-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
+                    <div className="flex items-center gap-1 text-red-700 dark:text-red-300 text-xs mb-1">
+                      <TrendingDown className="w-3 h-3" /> مصروفة
+                    </div>
+                    <p className="font-bold text-red-700 dark:text-red-300">{detail.withdrawn.toLocaleString()}</p>
+                  </div>
+                  <div className="p-3 rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800">
+                    <div className="flex items-center gap-1 text-blue-700 dark:text-blue-300 text-xs mb-1">
+                      <Package className="w-3 h-3" /> المتبقي
+                    </div>
+                    <p className="font-bold text-blue-700 dark:text-blue-300">{detail.remaining.toLocaleString()}</p>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto max-h-[60vh] overflow-y-auto">
+                  <table className="w-full text-sm">
+                    <thead className="bg-muted sticky top-0">
+                      <tr>
+                        <th className="p-2 text-right">التاريخ</th>
+                        <th className="p-2 text-right">النوع</th>
+                        <th className="p-2 text-right">الكمية</th>
+                        <th className="p-2 text-right">المبلغ</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {detail.movements.map((m) => (
+                        <tr key={m.id} className="border-t border-border">
+                          <td className="p-2"><Calendar className="w-3 h-3 inline ml-1 text-muted-foreground" />{m.posting_date}</td>
+                          <td className="p-2">
+                            {m.quantity > 0 ? (
+                              <span className="px-2 py-0.5 rounded-full text-xs bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300">توريد</span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-full text-xs bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300">صرف</span>
+                            )}
+                          </td>
+                          <td className={`p-2 font-mono font-bold ${m.quantity > 0 ? "text-green-600" : "text-red-600"}`}>{m.quantity.toLocaleString()}</td>
+                          <td className="p-2 font-mono">{m.amount.toLocaleString()}</td>
+                        </tr>
+                      ))}
+                      {detail.movements.length === 0 && (
+                        <tr><td colSpan={4} className="p-8 text-center text-muted-foreground">لا حركات ضمن الفلتر</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </section>
+        </div>
+      </main>
+    </div>
+  );
+}
