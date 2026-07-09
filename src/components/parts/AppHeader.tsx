@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Package, FileText, Moon, Sun, ChevronDown, Menu, AlertTriangle, History, Sparkles, TrendingDown } from "lucide-react";
+import { Package, FileText, Moon, Sun, ChevronDown, Menu, AlertTriangle, History, Sparkles, TrendingDown, Activity } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 const NAV = [
@@ -7,6 +7,7 @@ const NAV = [
   { to: "/indents", label: "الإندنتات", icon: FileText },
   { to: "/out-of-stock", label: "أصناف منتهية", icon: AlertTriangle },
   { to: "/stagnant", label: "الأصناف التي لم تُصرف", icon: TrendingDown },
+  { to: "/history", label: "HISTORY حركة الأصناف", icon: Activity },
   { to: "/movements", label: "أرشيف الحركة", icon: History },
   { to: "/auto-images", label: "اقتراح صور للأصناف", icon: Sparkles },
 ] as const;

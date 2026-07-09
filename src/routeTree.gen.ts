@@ -13,6 +13,7 @@ import { Route as StagnantRouteImport } from './routes/stagnant'
 import { Route as OutOfStockRouteImport } from './routes/out-of-stock'
 import { Route as MovementsRouteImport } from './routes/movements'
 import { Route as IndentsRouteImport } from './routes/indents'
+import { Route as HistoryRouteImport } from './routes/history'
 import { Route as AutoImagesRouteImport } from './routes/auto-images'
 import { Route as IndexRouteImport } from './routes/index'
 
@@ -36,6 +37,11 @@ const IndentsRoute = IndentsRouteImport.update({
   path: '/indents',
   getParentRoute: () => rootRouteImport,
 } as any)
+const HistoryRoute = HistoryRouteImport.update({
+  id: '/history',
+  path: '/history',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AutoImagesRoute = AutoImagesRouteImport.update({
   id: '/auto-images',
   path: '/auto-images',
@@ -50,6 +56,7 @@ const IndexRoute = IndexRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auto-images': typeof AutoImagesRoute
+  '/history': typeof HistoryRoute
   '/indents': typeof IndentsRoute
   '/movements': typeof MovementsRoute
   '/out-of-stock': typeof OutOfStockRoute
@@ -58,6 +65,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auto-images': typeof AutoImagesRoute
+  '/history': typeof HistoryRoute
   '/indents': typeof IndentsRoute
   '/movements': typeof MovementsRoute
   '/out-of-stock': typeof OutOfStockRoute
@@ -67,6 +75,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/auto-images': typeof AutoImagesRoute
+  '/history': typeof HistoryRoute
   '/indents': typeof IndentsRoute
   '/movements': typeof MovementsRoute
   '/out-of-stock': typeof OutOfStockRoute
@@ -77,6 +86,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/auto-images'
+    | '/history'
     | '/indents'
     | '/movements'
     | '/out-of-stock'
@@ -85,6 +95,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/auto-images'
+    | '/history'
     | '/indents'
     | '/movements'
     | '/out-of-stock'
@@ -93,6 +104,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/auto-images'
+    | '/history'
     | '/indents'
     | '/movements'
     | '/out-of-stock'
@@ -102,6 +114,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AutoImagesRoute: typeof AutoImagesRoute
+  HistoryRoute: typeof HistoryRoute
   IndentsRoute: typeof IndentsRoute
   MovementsRoute: typeof MovementsRoute
   OutOfStockRoute: typeof OutOfStockRoute
@@ -138,6 +151,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndentsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/history': {
+      id: '/history'
+      path: '/history'
+      fullPath: '/history'
+      preLoaderRoute: typeof HistoryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/auto-images': {
       id: '/auto-images'
       path: '/auto-images'
@@ -158,6 +178,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AutoImagesRoute: AutoImagesRoute,
+  HistoryRoute: HistoryRoute,
   IndentsRoute: IndentsRoute,
   MovementsRoute: MovementsRoute,
   OutOfStockRoute: OutOfStockRoute,
