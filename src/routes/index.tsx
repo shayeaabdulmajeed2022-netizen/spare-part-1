@@ -449,7 +449,31 @@ function MaterialsPage() {
                   <div className="flex items-start justify-between mb-3">
                     <div className="flex-1">
                       <h3 className="text-base sm:text-lg font-bold line-clamp-2">{m.name}</h3>
-                      <p className="text-xs sm:text-sm text-muted-foreground">رقم: {m.material_number}</p>
+                      <p className="text-xs sm:text-sm text-muted-foreground">
+                        رقم:{" "}
+                        <Link
+                          to="/history"
+                          search={{ material: m.material_number }}
+                          className="font-mono font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                          title="عرض حركة الصنف"
+                        >
+                          {m.material_number}
+                        </Link>
+                      </p>
+                      {(() => {
+                        const st = movementStats.get(m.material_number);
+                        if (!st) return null;
+                        return st.moving ? (
+                          <p className="text-[10px] mt-1">
+                            <span className="px-2 py-0.5 rounded-full bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300 font-bold">صنف متحرك</span>
+                            <span className="ml-2 text-muted-foreground">متوسط 3 سنوات: {Math.round(st.avg3y).toLocaleString()}</span>
+                          </p>
+                        ) : (
+                          <p className="text-[10px] mt-1">
+                            <span className="px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300 font-bold">صنف راكد</span>
+                          </p>
+                        );
+                      })()}
                     </div>
                     <span className={`px-2 sm:px-3 py-1 rounded-full text-xs font-semibold flex-shrink-0 mr-2 ${m.quantity > 0 ? "bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-300" : "bg-red-100 dark:bg-red-900/50 text-red-700 dark:text-red-300"}`}>{m.quantity}</span>
                   </div>
