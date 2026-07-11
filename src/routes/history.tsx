@@ -130,6 +130,8 @@ function HistoryPage() {
       if (!kMat || !kDate || !kQty) throw new Error("لم يتم العثور على الأعمدة المطلوبة");
 
       const parsed: any[] = [];
+      let idx = 0;
+      const stamp = Date.now();
       for (const r of rows) {
         const mat = String(r[kMat] ?? "").trim();
         const date = parseExcelDate(r[kDate]);
@@ -137,7 +139,9 @@ function HistoryPage() {
         if (!mat || !date) continue;
         const desc = kDesc ? String(r[kDesc] ?? "").trim() : "";
         const amt = kAmt ? toNumber(r[kAmt]) : 0;
-        const hash = await sha1([mat, date, qty, amt, desc].join("|"));
+        // Include row index + timestamp so duplicate dates/qty are preserved
+        const hash = await sha1([mat, date, qty, amt, desc, idx, stamp].join("|"));
+        idx++;
         parsed.push({
           material_number: mat, material_name: desc || null,
           posting_date: date, quantity: qty, amount: amt, row_hash: hash,
@@ -145,10 +149,10 @@ function HistoryPage() {
       }
       // Log import
       try { await supabase.from("stagnant_imports").insert({ filename: file.name, rows_processed: parsed.length } as any); } catch {}
-      // Upsert in chunks
+      // Insert in chunks (keep duplicates)
       const chunk = 500;
       for (let i = 0; i < parsed.length; i += chunk) {
-        const { error } = await supabase.from("stagnant_movements").upsert(parsed.slice(i, i + chunk) as any, { onConflict: "row_hash", ignoreDuplicates: true });
+        const { error } = await supabase.from("stagnant_movements").insert(parsed.slice(i, i + chunk) as any);
         if (error) throw error;
       }
       toast.success(`تم استيراد ${parsed.length} حركة`);
