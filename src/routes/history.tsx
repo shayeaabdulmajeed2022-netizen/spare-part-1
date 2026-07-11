@@ -299,7 +299,7 @@ function HistoryPage() {
               </div>
             ) : (
               <>
-                <div className="flex items-start justify-start gap-3 mb-4 flex-wrap">
+                <div className="flex flex-col sm:flex-row items-start justify-between gap-3 mb-4">
                   <div>
                     <p className="text-xs text-muted-foreground">رقم المادة</p>
                     <p className="font-mono font-bold text-lg">{selected}</p>
