@@ -233,7 +233,17 @@ function HistoryPage() {
               "المبلغ": m.amount,
             })), `history-${selected}`);
           }},
-        ]}
+          { label: "مسح كل البيانات", icon: Trash2, danger: true, onClick: async () => {
+            if (!confirm("سيتم مسح جميع حركات الأصناف نهائياً. متابعة؟")) return;
+            try {
+              const { error } = await supabase.from("stagnant_movements").delete().gte("id", 0);
+              if (error) throw error;
+              try { await supabase.from("stagnant_imports").delete().gte("id", 0); } catch {}
+              toast.success("تم مسح كل البيانات");
+              setSelected(null);
+              await load();
+            } catch (e: any) { toast.error("فشل المسح: " + e.message); }
+          }},
       />
       <main className="max-w-[1600px] mx-auto p-4 sm:p-6">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
