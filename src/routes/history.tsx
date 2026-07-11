@@ -1,7 +1,7 @@
 import { createFileRoute, useSearch } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
-import { Upload, Download, Search, History as HistoryIcon, TrendingUp, TrendingDown, Calendar, Package, ArrowRight, Activity } from "lucide-react";
+import { Upload, Download, Search, History as HistoryIcon, TrendingUp, TrendingDown, Calendar, Package, ArrowRight, Activity, Trash2 } from "lucide-react";
 import { AppHeader } from "@/components/parts/AppHeader";
 import { supabase } from "@/integrations/supabase/client";
 import { exportToExcel } from "@/lib/export-excel";
