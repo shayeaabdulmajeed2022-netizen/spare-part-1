@@ -244,6 +244,7 @@ function HistoryPage() {
               await load();
             } catch (e: any) { toast.error("فشل المسح: " + e.message); }
           }},
+        ]}
       />
       <main className="max-w-[1600px] mx-auto p-4 sm:p-6">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
