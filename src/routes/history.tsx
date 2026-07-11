@@ -305,7 +305,7 @@ function HistoryPage() {
                     <p className="font-mono font-bold text-lg">{selected}</p>
                     <p className="text-sm text-muted-foreground mt-1">{detail.name}</p>
                   </div>
-                  <div className="flex gap-2 flex-wrap ms-auto">
+                  <div className="flex gap-2 flex-wrap w-full sm:w-auto justify-end sm:justify-start">
                     <select value={yearFilter} onChange={(e) => setYearFilter(e.target.value)}
                       className="px-3 py-2 bg-background border border-input rounded-lg text-sm">
                       <option value="all">كل السنوات</option>
