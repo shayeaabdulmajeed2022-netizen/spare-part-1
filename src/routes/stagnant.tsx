@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
-import { Lock, Upload, Download, RefreshCw, Search, AlertTriangle, Package, DollarSign, Calendar, TrendingDown, ShieldCheck, Trash2 } from "lucide-react";
+import { Lock, Upload, Download, RefreshCw, Search, AlertTriangle, Package, DollarSign, Calendar, TrendingDown, ShieldCheck, Trash2, History as HistoryIcon } from "lucide-react";
 import { AppHeader } from "@/components/parts/AppHeader";
 import { supabase } from "@/integrations/supabase/client";
 import { exportToExcel } from "@/lib/export-excel";
@@ -189,6 +189,23 @@ function StagnantContent() {
       await refresh();
     } catch (err: any) {
       toast.error("فشل المسح: " + err.message);
+    }
+  }
+
+  async function handleImportFromHistory() {
+    setImporting(true);
+    try {
+      const { count, error } = await supabase
+        .from("stagnant_movements")
+        .select("id", { count: "exact", head: true });
+      if (error) throw error;
+      await refresh();
+      if (!count) toast.error("لا توجد حركات في أرشيف HISTORY");
+      else toast.success(`تم تحميل ${count} حركة من أرشيف HISTORY`);
+    } catch (err: any) {
+      toast.error("فشل الاستيراد من HISTORY: " + err.message);
+    } finally {
+      setImporting(false);
     }
   }
 
@@ -423,6 +440,11 @@ function StagnantContent() {
             icon: Upload,
             highlight: true,
             fileInput: { accept: ".xlsx,.xls,.csv", onChange: handleImport, disabled: importing },
+          },
+          {
+            label: importing ? "جاري التحميل..." : "استيراد من HISTORY",
+            icon: HistoryIcon,
+            onClick: handleImportFromHistory,
           },
           { label: "تحديث", icon: RefreshCw, onClick: refresh },
           {
