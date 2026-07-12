@@ -192,6 +192,23 @@ function StagnantContent() {
     }
   }
 
+  async function handleImportFromHistory() {
+    setImporting(true);
+    try {
+      const { count, error } = await supabase
+        .from("stagnant_movements")
+        .select("id", { count: "exact", head: true });
+      if (error) throw error;
+      await refresh();
+      if (!count) toast.error("لا توجد حركات في أرشيف HISTORY");
+      else toast.success(`تم تحميل ${count} حركة من أرشيف HISTORY`);
+    } catch (err: any) {
+      toast.error("فشل الاستيراد من HISTORY: " + err.message);
+    } finally {
+      setImporting(false);
+    }
+  }
+
   async function handleImport(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = "";
