@@ -441,6 +441,11 @@ function StagnantContent() {
             highlight: true,
             fileInput: { accept: ".xlsx,.xls,.csv", onChange: handleImport, disabled: importing },
           },
+          {
+            label: importing ? "جاري التحميل..." : "استيراد من HISTORY",
+            icon: HistoryIcon,
+            onClick: handleImportFromHistory,
+          },
           { label: "تحديث", icon: RefreshCw, onClick: refresh },
           {
             label: "تصدير Excel",
