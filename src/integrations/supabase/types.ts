@@ -182,6 +182,42 @@ export type Database = {
         }
         Relationships: []
       }
+      stagnant_items_movements: {
+        Row: {
+          amount: number
+          created_at: string
+          id: number
+          import_id: number | null
+          material_name: string | null
+          material_number: string
+          posting_date: string
+          quantity: number
+          row_hash: string
+        }
+        Insert: {
+          amount?: number
+          created_at?: string
+          id?: number
+          import_id?: number | null
+          material_name?: string | null
+          material_number: string
+          posting_date: string
+          quantity?: number
+          row_hash: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          id?: number
+          import_id?: number | null
+          material_name?: string | null
+          material_number?: string
+          posting_date?: string
+          quantity?: number
+          row_hash?: string
+        }
+        Relationships: []
+      }
       stagnant_movements: {
         Row: {
           amount: number

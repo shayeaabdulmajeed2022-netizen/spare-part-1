@@ -158,7 +158,7 @@ function StagnantContent() {
       const size = 1000;
       while (true) {
         const { data, error } = await supabase
-          .from("stagnant_movements")
+          .from("stagnant_items_movements")
           .select("id,material_number,material_name,posting_date,quantity,amount")
           .order("posting_date", { ascending: false })
           .range(from, from + size - 1);
@@ -181,7 +181,7 @@ function StagnantContent() {
     if (!confirm("هل أنت متأكد من مسح جميع بيانات الحركات؟ لا يمكن التراجع.")) return;
     if (!confirm("تأكيد نهائي: سيتم حذف كل الحركات وسجلات الاستيراد.")) return;
     try {
-      const { error: e1 } = await supabase.from("stagnant_movements").delete().gt("id", 0);
+      const { error: e1 } = await supabase.from("stagnant_items_movements").delete().gt("id", 0);
       if (e1) throw e1;
       const { error: e2 } = await supabase.from("stagnant_imports").delete().gt("id", 0);
       if (e2) throw e2;
@@ -193,15 +193,59 @@ function StagnantContent() {
   }
 
   async function handleImportFromHistory() {
+    if (!confirm("سيتم استيراد جميع الحركات من HISTORY كنسخة مستقلة (سيُستبدل المحتوى الحالي). متابعة؟")) return;
     setImporting(true);
     try {
-      const { count, error } = await supabase
-        .from("stagnant_movements")
-        .select("id", { count: "exact", head: true });
-      if (error) throw error;
+      const all: any[] = [];
+      let from = 0;
+      const size = 1000;
+      while (true) {
+        const { data, error } = await supabase
+          .from("stagnant_movements")
+          .select("material_number,material_name,posting_date,quantity,amount,row_hash")
+          .range(from, from + size - 1);
+        if (error) throw error;
+        if (!data || data.length === 0) break;
+        all.push(...data);
+        if (data.length < size) break;
+        from += size;
+      }
+      if (all.length === 0) {
+        toast.error("لا توجد حركات في أرشيف HISTORY");
+        return;
+      }
+      const { data: imp } = await supabase
+        .from("stagnant_imports")
+        .insert({ filename: `HISTORY-${new Date().toISOString().slice(0,10)}`, rows_count: all.length })
+        .select().single();
+
+      await supabase.from("stagnant_items_movements").delete().gt("id", 0);
+
+      const records = all.map((r: any, i: number) => ({
+        material_number: r.material_number,
+        material_name: r.material_name,
+        posting_date: r.posting_date,
+        quantity: r.quantity,
+        amount: r.amount,
+        row_hash: `${r.row_hash}-${i}`,
+        import_id: imp?.id ?? null,
+      }));
+
+      let inserted = 0;
+      const chunk = 500;
+      for (let i = 0; i < records.length; i += chunk) {
+        const slice = records.slice(i, i + chunk);
+        const { error } = await supabase.from("stagnant_items_movements").insert(slice);
+        if (error) throw error;
+        inserted += slice.length;
+      }
+      if (imp?.id) {
+        await supabase.from("stagnant_imports")
+          .update({ rows_inserted: inserted, rows_skipped: all.length - inserted })
+          .eq("id", imp.id);
+      }
+      toast.success(`تم استيراد ${inserted} حركة من HISTORY`);
       await refresh();
-      if (!count) toast.error("لا توجد حركات في أرشيف HISTORY");
-      else toast.success(`تم تحميل ${count} حركة من أرشيف HISTORY`);
     } catch (err: any) {
       toast.error("فشل الاستيراد من HISTORY: " + err.message);
     } finally {
@@ -266,7 +310,7 @@ function StagnantContent() {
       for (let i = 0; i < records.length; i += chunk) {
         const slice = records.slice(i, i + chunk);
         const { error, count } = await supabase
-          .from("stagnant_movements")
+          .from("stagnant_items_movements")
           .upsert(slice, { onConflict: "row_hash", ignoreDuplicates: true, count: "exact" });
         if (error) throw error;
         inserted += count ?? 0;
