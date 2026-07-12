@@ -310,7 +310,7 @@ function StagnantContent() {
       for (let i = 0; i < records.length; i += chunk) {
         const slice = records.slice(i, i + chunk);
         const { error, count } = await supabase
-          .from("stagnant_movements")
+          .from("stagnant_items_movements")
           .upsert(slice, { onConflict: "row_hash", ignoreDuplicates: true, count: "exact" });
         if (error) throw error;
         inserted += count ?? 0;
