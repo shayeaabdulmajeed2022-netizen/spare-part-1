@@ -522,13 +522,14 @@ function StagnantContent() {
 
       <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {/* Stats */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-3 sm:gap-4 mb-6">
+        <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-8 gap-3 sm:gap-4 mb-6">
           <StatCard icon={Package} label="إجمالي الأصناف" value={fmtNum(stats.total)} color="text-primary" />
           <StatCard icon={TrendingDown} label="إجمالي الموردة" value={fmtNum(stats.totalSupplied)} color="text-blue-600" />
           <StatCard icon={TrendingDown} label="إجمالي المسحوبة" value={fmtNum(stats.totalWithdrawn)} color="text-purple-600" />
           <StatCard icon={Package} label="إجمالي المتبقي" value={fmtNum(stats.totalRemaining)} color="text-cyan-600" />
           <StatCard icon={DollarSign} label="إجمالي القيمة" value={fmtNum(stats.totalValue)} color="text-green-600" />
           <StatCard icon={Calendar} label="ركود > 3 أشهر" value={fmtNum(stats.c3)} color="text-amber-600" onClick={() => setBucketFilter(bucketFilter === "3m" ? "all" : "3m")} active={bucketFilter === "3m"} />
+          <StatCard icon={Calendar} label="ركود > 6 أشهر" value={fmtNum(stats.c6)} color="text-orange-600" onClick={() => setBucketFilter(bucketFilter === "6m" ? "all" : "6m")} active={bucketFilter === "6m"} />
           <StatCard icon={AlertTriangle} label="ركود > سنة" value={fmtNum(stats.cy)} color="text-red-600" onClick={() => setBucketFilter(bucketFilter === "year" ? "all" : "year")} active={bucketFilter === "year"} />
         </div>
 
