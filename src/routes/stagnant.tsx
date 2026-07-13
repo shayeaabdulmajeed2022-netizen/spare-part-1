@@ -348,10 +348,6 @@ function StagnantContent() {
       byMat.get(m.material_number)!.push(m);
     }
     const result: StagnantRow[] = [];
-    const now = new Date();
-    const d90 = new Date(now.getTime() - 90 * 86400000);
-    const d180 = new Date(now.getTime() - 180 * 86400000);
-    const d365 = new Date(now.getTime() - 365 * 86400000);
 
     for (const [mat, list] of byMat) {
       const byYear = new Map<number, Movement[]>();
@@ -387,7 +383,13 @@ function StagnantContent() {
         const unitPrice = suppliedQty > 0 ? Math.abs(totalInAmt / suppliedQty) : 0;
         const totalValue = remainingQty * unitPrice;
 
-        // فترة الركود تُحسب من تاريخ آخر توريد (المدة التي مرت والصنف لم يُصرف بالكامل)
+        // التاريخ المرجعي = بداية السنة (1 يناير من السنة المعنية)
+        const startOfYear = new Date(year, 0, 1);
+        const d90 = new Date(startOfYear.getTime() - 90 * 86400000);
+        const d180 = new Date(startOfYear.getTime() - 180 * 86400000);
+        const d365 = new Date(startOfYear.getTime() - 365 * 86400000);
+
+        // فترة الركود تُحسب من تاريخ آخر توريد مقارنةً ببداية السنة
         const ref = lastIn ? new Date(lastIn) : null;
         let bucket: StagnantRow["bucket"] = "active";
         if (ref) {
