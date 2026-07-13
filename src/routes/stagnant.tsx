@@ -382,10 +382,13 @@ function StagnantContent() {
         }
         if (suppliedQty === 0) continue;
         const remainingQty = suppliedQty - withdrawnQty;
+        // الصنف يُعتبر "لم يُصرف" فقط إذا كان المتبقي > 0
+        if (remainingQty <= 0) continue;
         const unitPrice = suppliedQty > 0 ? Math.abs(totalInAmt / suppliedQty) : 0;
         const totalValue = remainingQty * unitPrice;
 
-        const ref = lastOut ? new Date(lastOut) : (lastIn ? new Date(lastIn) : null);
+        // فترة الركود تُحسب من تاريخ آخر توريد (المدة التي مرت والصنف لم يُصرف بالكامل)
+        const ref = lastIn ? new Date(lastIn) : null;
         let bucket: StagnantRow["bucket"] = "active";
         if (ref) {
           if (ref < d365) bucket = "year";
