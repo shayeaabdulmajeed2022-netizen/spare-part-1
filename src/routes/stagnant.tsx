@@ -423,7 +423,7 @@ function StagnantContent() {
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
     return rowsAll.filter((r) => {
-      if (r.bucket === "active") return false;
+      // اعرض كل الأصناف التي لم تُصرف (المتبقي > 0) في كل الفترات والأشهر
       if (yearFilter !== "all" && String(r.year) !== yearFilter) return false;
       if (bucketFilter !== "all" && r.bucket !== bucketFilter) return false;
       if (s && !r.material_number.toLowerCase().includes(s) && !r.material_name.toLowerCase().includes(s)) return false;
