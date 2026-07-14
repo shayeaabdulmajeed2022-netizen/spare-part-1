@@ -383,13 +383,16 @@ function StagnantContent() {
         const unitPrice = suppliedQty > 0 ? Math.abs(totalInAmt / suppliedQty) : 0;
         const totalValue = remainingQty * unitPrice;
 
-        // التاريخ المرجعي = بداية السنة (1 يناير من السنة المعنية)
-        const startOfYear = new Date(year, 0, 1);
-        const d90 = new Date(startOfYear.getTime() - 90 * 86400000);
-        const d180 = new Date(startOfYear.getTime() - 180 * 86400000);
-        const d365 = new Date(startOfYear.getTime() - 365 * 86400000);
+        // التاريخ المرجعي = نهاية السنة (بداية السنة التالية)
+        // للسنة الحالية نستخدم "الآن" بدلاً من نهاية السنة المستقبلية
+        const now = new Date();
+        const endOfYear = new Date(year + 1, 0, 1);
+        const refDate = endOfYear > now ? now : endOfYear;
+        const d90 = new Date(refDate.getTime() - 90 * 86400000);
+        const d180 = new Date(refDate.getTime() - 180 * 86400000);
+        const d365 = new Date(refDate.getTime() - 365 * 86400000);
 
-        // فترة الركود تُحسب من تاريخ آخر توريد مقارنةً ببداية السنة
+        // فترة الركود = المدة بين آخر توريد والتاريخ المرجعي
         const ref = lastIn ? new Date(lastIn) : null;
         let bucket: StagnantRow["bucket"] = "active";
         if (ref) {
