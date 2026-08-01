@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import { Package, FileText, Moon, Sun, ChevronDown, Menu, AlertTriangle, History, Sparkles, TrendingDown, Activity } from "lucide-react";
+import { Package, FileText, Moon, Sun, ChevronDown, Menu, AlertTriangle, History, Sparkles, TrendingDown, Activity, Bell } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { NotificationBell } from "@/components/parts/NotificationBell";
 
 const NAV = [
   { to: "/", label: "المواد", icon: Package },
@@ -9,8 +10,10 @@ const NAV = [
   { to: "/stagnant", label: "الأصناف التي لم تُصرف", icon: TrendingDown },
   { to: "/history", label: "HISTORY حركة الأصناف", icon: Activity },
   { to: "/movements", label: "أرشيف الحركة", icon: History },
+  { to: "/notifications", label: "مركز الإشعارات", icon: Bell },
   { to: "/auto-images", label: "اقتراح صور للأصناف", icon: Sparkles },
 ] as const;
+
 
 export type HeaderAction = {
   label: string;
