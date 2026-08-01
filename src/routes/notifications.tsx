@@ -139,8 +139,9 @@ function NotificationsPage() {
   }));
 
   const doExcel = () => {
-    if (!exportToExcel(rowsForExport(), "الإشعارات", "notifications")) toast.error("لا توجد بيانات للتصدير");
+    if (!exportToExcel(rowsForExport(), "notifications", "الإشعارات")) toast.error("لا توجد بيانات للتصدير");
   };
+
 
   const doPdf = () => {
     const rows = rowsForExport();
