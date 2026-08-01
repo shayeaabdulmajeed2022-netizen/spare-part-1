@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as StagnantRouteImport } from './routes/stagnant'
 import { Route as OutOfStockRouteImport } from './routes/out-of-stock'
+import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as MovementsRouteImport } from './routes/movements'
 import { Route as IndentsRouteImport } from './routes/indents'
 import { Route as HistoryRouteImport } from './routes/history'
@@ -25,6 +26,11 @@ const StagnantRoute = StagnantRouteImport.update({
 const OutOfStockRoute = OutOfStockRouteImport.update({
   id: '/out-of-stock',
   path: '/out-of-stock',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NotificationsRoute = NotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MovementsRoute = MovementsRouteImport.update({
@@ -59,6 +65,7 @@ export interface FileRoutesByFullPath {
   '/history': typeof HistoryRoute
   '/indents': typeof IndentsRoute
   '/movements': typeof MovementsRoute
+  '/notifications': typeof NotificationsRoute
   '/out-of-stock': typeof OutOfStockRoute
   '/stagnant': typeof StagnantRoute
 }
@@ -68,6 +75,7 @@ export interface FileRoutesByTo {
   '/history': typeof HistoryRoute
   '/indents': typeof IndentsRoute
   '/movements': typeof MovementsRoute
+  '/notifications': typeof NotificationsRoute
   '/out-of-stock': typeof OutOfStockRoute
   '/stagnant': typeof StagnantRoute
 }
@@ -78,6 +86,7 @@ export interface FileRoutesById {
   '/history': typeof HistoryRoute
   '/indents': typeof IndentsRoute
   '/movements': typeof MovementsRoute
+  '/notifications': typeof NotificationsRoute
   '/out-of-stock': typeof OutOfStockRoute
   '/stagnant': typeof StagnantRoute
 }
@@ -89,6 +98,7 @@ export interface FileRouteTypes {
     | '/history'
     | '/indents'
     | '/movements'
+    | '/notifications'
     | '/out-of-stock'
     | '/stagnant'
   fileRoutesByTo: FileRoutesByTo
@@ -98,6 +108,7 @@ export interface FileRouteTypes {
     | '/history'
     | '/indents'
     | '/movements'
+    | '/notifications'
     | '/out-of-stock'
     | '/stagnant'
   id:
@@ -107,6 +118,7 @@ export interface FileRouteTypes {
     | '/history'
     | '/indents'
     | '/movements'
+    | '/notifications'
     | '/out-of-stock'
     | '/stagnant'
   fileRoutesById: FileRoutesById
@@ -117,6 +129,7 @@ export interface RootRouteChildren {
   HistoryRoute: typeof HistoryRoute
   IndentsRoute: typeof IndentsRoute
   MovementsRoute: typeof MovementsRoute
+  NotificationsRoute: typeof NotificationsRoute
   OutOfStockRoute: typeof OutOfStockRoute
   StagnantRoute: typeof StagnantRoute
 }
@@ -135,6 +148,13 @@ declare module '@tanstack/react-router' {
       path: '/out-of-stock'
       fullPath: '/out-of-stock'
       preLoaderRoute: typeof OutOfStockRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/notifications': {
+      id: '/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof NotificationsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/movements': {
@@ -181,6 +201,7 @@ const rootRouteChildren: RootRouteChildren = {
   HistoryRoute: HistoryRoute,
   IndentsRoute: IndentsRoute,
   MovementsRoute: MovementsRoute,
+  NotificationsRoute: NotificationsRoute,
   OutOfStockRoute: OutOfStockRoute,
   StagnantRoute: StagnantRoute,
 }
