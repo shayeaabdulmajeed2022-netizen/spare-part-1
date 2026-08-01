@@ -75,7 +75,9 @@ export function AppHeader({ title, subtitle, accent = "primary", actions = [] }:
           </div>
 
           <div className="flex items-center gap-2">
+            <NotificationBell />
             <div className="relative" ref={ref}>
+
               <button
                 onClick={() => setOpen((v) => !v)}
                 className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-primary text-primary-foreground hover:opacity-90 text-sm font-semibold shadow-lg"
