@@ -104,6 +104,54 @@ export type Database = {
         }
         Relationships: []
       }
+      notifications: {
+        Row: {
+          actor: string | null
+          body: string | null
+          change: number
+          created_at: string
+          id: number
+          material_id: number | null
+          material_name: string | null
+          material_number: string
+          quantity_after: number
+          quantity_before: number
+          read: boolean
+          title: string
+          type: string
+        }
+        Insert: {
+          actor?: string | null
+          body?: string | null
+          change?: number
+          created_at?: string
+          id?: number
+          material_id?: number | null
+          material_name?: string | null
+          material_number: string
+          quantity_after?: number
+          quantity_before?: number
+          read?: boolean
+          title: string
+          type: string
+        }
+        Update: {
+          actor?: string | null
+          body?: string | null
+          change?: number
+          created_at?: string
+          id?: number
+          material_id?: number | null
+          material_name?: string | null
+          material_number?: string
+          quantity_after?: number
+          quantity_before?: number
+          read?: boolean
+          title?: string
+          type?: string
+        }
+        Relationships: []
+      }
       orders: {
         Row: {
           created_at: string
