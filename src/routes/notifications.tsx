@@ -15,7 +15,9 @@ import {
 } from "@/lib/notifications";
 
 export const Route = createFileRoute("/notifications")({
-  validateSearch: (s: Record<string, unknown>) => ({ q: typeof s.q === "string" ? s.q : "" }),
+  validateSearch: (s: Record<string, unknown>): { q?: string } =>
+    typeof s.q === "string" && s.q ? { q: s.q } : {},
+
   component: NotificationsPage,
   head: () => ({
     meta: [
