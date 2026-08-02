@@ -18,6 +18,26 @@ export interface AppNotification {
   created_at: string;
 }
 
+function isNotificationType(value: unknown): value is NotificationType {
+  return value === "increase" || value === "decrease" || value === "out_of_stock";
+}
+
+function isAppNotification(value: unknown): value is AppNotification {
+  if (!value || typeof value !== "object") return false;
+  const row = value as Record<string, unknown>;
+  return (
+    typeof row.id === "number" &&
+    isNotificationType(row.type) &&
+    typeof row.material_number === "string" &&
+    typeof row.quantity_before === "number" &&
+    typeof row.quantity_after === "number" &&
+    typeof row.change === "number" &&
+    typeof row.title === "string" &&
+    typeof row.read === "boolean" &&
+    typeof row.created_at === "string"
+  );
+}
+
 export const TYPE_LABEL: Record<NotificationType, string> = {
   increase: "زيادة كمية",
   decrease: "نقص كمية",
@@ -43,7 +63,8 @@ export async function listNotifications(limit = 2000): Promise<AppNotification[]
     .order("created_at", { ascending: false })
     .limit(limit);
   if (error) throw error;
-  return (data ?? []) as AppNotification[];
+  if (!Array.isArray(data)) throw new Error("استجابة الإشعارات غير صالحة");
+  return data.filter(isAppNotification);
 }
 
 export async function countUnread(): Promise<number> {
@@ -76,18 +97,37 @@ export async function deleteAllNotifications() {
   if (error) throw error;
 }
 
-export function subscribeNotifications(onInsert: (n: AppNotification) => void) {
-  const channel = supabase
-    .channel("notifications-stream")
-    .on(
-      "postgres_changes",
-      { event: "INSERT", schema: "public", table: "notifications" },
-      (payload) => onInsert(payload.new as AppNotification),
-    )
-    .subscribe();
-  return () => {
-    supabase.removeChannel(channel);
-  };
+export function subscribeNotifications(
+  onInsert: (n: AppNotification) => void,
+  onError?: (message: string) => void,
+) {
+  // Each mounted consumer needs its own channel. Reusing a subscribed channel
+  // name makes the realtime client throw when another callback is registered.
+  const channelName = `notifications-stream-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+  try {
+    const channel = supabase
+      .channel(channelName)
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "notifications" },
+        (payload) => {
+          if (isAppNotification(payload.new)) onInsert(payload.new);
+        },
+      )
+      .subscribe((status) => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          onError?.("تعذر الاتصال بخدمة الإشعارات الفورية");
+        }
+      });
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  } catch (error) {
+    onError?.(error instanceof Error ? error.message : "تعذر تشغيل الإشعارات الفورية");
+    return () => {};
+  }
 }
 
 /* ---------- Browser push notifications ---------- */
