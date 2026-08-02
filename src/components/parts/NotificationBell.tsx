@@ -28,6 +28,7 @@ export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<AppNotification[]>([]);
   const [perm, setPerm] = useState<string>("default");
+  const [metas, setMetas] = useState<Record<string, MaterialMeta>>({});
   const ref = useRef<HTMLDivElement>(null);
 
   const unread = items.filter((n) => !n.read).length;
@@ -42,6 +43,25 @@ export function NotificationBell() {
     });
     return unsub;
   }, []);
+
+  useEffect(() => {
+    const missing = items.map((n) => n.material_number).filter((mn) => mn && !(mn in metas));
+    if (!missing.length) return;
+    let cancelled = false;
+    fetchMaterialMeta(missing)
+      .then((map) => {
+        if (cancelled) return;
+        setMetas((prev) => {
+          const next = { ...prev };
+          for (const mn of new Set(missing)) {
+            next[mn] = map[mn] ?? { material_number: mn, name: null, manufacturer_number: null, image: null };
+          }
+          return next;
+        });
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [items, metas]);
 
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
