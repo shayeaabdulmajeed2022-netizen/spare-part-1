@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Bell, Check, Trash2, TrendingUp, TrendingDown, AlertOctagon, BellRing } from "lucide-react";
+import { Bell, Check, Trash2, TrendingUp, TrendingDown, AlertOctagon, BellRing, Package, Factory } from "lucide-react";
 import { toast } from "sonner";
 import {
   AppNotification,
+  MaterialMeta,
   TYPE_DOT,
   listNotifications,
+  fetchMaterialMeta,
   markAllRead,
   markRead,
   deleteNotification,
