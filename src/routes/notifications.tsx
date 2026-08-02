@@ -101,6 +101,7 @@ function NotificationsPage() {
   const [sortDesc, setSortDesc] = useState(true);
   const [onlyUnread, setOnlyUnread] = useState(false);
   const [perm, setPerm] = useState<string>("default");
+  const [metas, setMetas] = useState<Record<string, MaterialMeta>>({});
 
   const load = async () => {
     setLoading(true);
