@@ -1,8 +1,8 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import {
   Bell, Search, Trash2, Check, Download, FileText, TrendingUp, TrendingDown,
-  AlertOctagon, ArrowUpDown, RefreshCw, BellRing,
+  AlertOctagon, ArrowUpDown, RefreshCw, BellRing, LoaderCircle, WifiOff,
 } from "lucide-react";
 import { toast } from "sonner";
 import { AppHeader } from "@/components/parts/AppHeader";
@@ -19,6 +19,8 @@ export const Route = createFileRoute("/notifications")({
     typeof s.q === "string" && s.q ? { q: s.q } : {},
 
   component: NotificationsPage,
+  errorComponent: NotificationsRouteError,
+  notFoundComponent: NotificationsNotFound,
   head: () => ({
     meta: [
       { title: "مركز الإشعارات | نظام إدارة المخزون" },
@@ -30,6 +32,35 @@ export const Route = createFileRoute("/notifications")({
     ],
   }),
 });
+
+function NotificationsRouteError({ error, reset }: { error: Error; reset: () => void }) {
+  const router = useRouter();
+  return (
+    <div className="min-h-screen bg-background" dir="rtl">
+      <AppHeader title="مركز الإشعارات" subtitle="تعذر فتح الصفحة" accent="indigo" />
+      <main className="mx-auto flex max-w-xl flex-col items-center px-4 py-20 text-center">
+        <WifiOff className="mb-4 h-12 w-12 text-destructive" />
+        <h1 className="text-xl font-bold">تعذر تحميل مركز الإشعارات</h1>
+        <p className="mt-2 text-sm text-muted-foreground">{error.message || "حدث خطأ غير متوقع. حاول مرة أخرى."}</p>
+        <button
+          className="mt-6 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
+          onClick={() => { void router.invalidate(); reset(); }}
+        >
+          <RefreshCw className="h-4 w-4" /> إعادة المحاولة
+        </button>
+      </main>
+    </div>
+  );
+}
+
+function NotificationsNotFound() {
+  return (
+    <div className="min-h-screen bg-background" dir="rtl">
+      <AppHeader title="مركز الإشعارات" accent="indigo" />
+      <main className="p-12 text-center text-muted-foreground">صفحة الإشعارات غير موجودة.</main>
+    </div>
+  );
+}
 
 type Period = "all" | "day" | "week" | "month" | "year";
 const PERIODS: { v: Period; label: string }[] = [
@@ -57,6 +88,8 @@ function NotificationsPage() {
   const { q: initialQ } = Route.useSearch();
   const [items, setItems] = useState<AppNotification[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [realtimeWarning, setRealtimeWarning] = useState<string | null>(null);
   const [q, setQ] = useState(initialQ ?? "");
   const [type, setType] = useState<"all" | NotificationType>("all");
   const [period, setPeriod] = useState<Period>("all");
@@ -71,10 +104,13 @@ function NotificationsPage() {
 
   const load = async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       setItems(await listNotifications());
-    } catch (e: any) {
-      toast.error("تعذر تحميل الإشعارات", { description: e?.message });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "تعذر الاتصال بقاعدة البيانات";
+      setLoadError(message);
+      toast.error("تعذر تحميل الإشعارات", { description: message });
     } finally {
       setLoading(false);
     }
@@ -83,10 +119,13 @@ function NotificationsPage() {
   useEffect(() => {
     load();
     setPerm(pushPermission());
-    return subscribeNotifications((n) => {
-      setItems((prev) => [n, ...prev]);
-      showBrowserNotification(n);
-    });
+    return subscribeNotifications(
+      (n) => {
+        setItems((prev) => prev.some((item) => item.id === n.id) ? prev : [n, ...prev]);
+        showBrowserNotification(n);
+      },
+      (message) => setRealtimeWarning(message),
+    );
   }, []);
 
   useEffect(() => { setQ(initialQ ?? ""); }, [initialQ]);
@@ -167,8 +206,15 @@ th{background:#f1f5f9}tr:nth-child(even) td{background:#fafafa}</style></head><b
   };
 
   const removeOne = async (id: number) => {
+    const previous = items;
     setItems((p) => p.filter((x) => x.id !== id));
-    await deleteNotification(id).catch((e) => toast.error(e.message));
+    try {
+      await deleteNotification(id);
+      toast.success("تم حذف الإشعار");
+    } catch (error: unknown) {
+      setItems(previous);
+      toast.error(error instanceof Error ? error.message : "تعذر حذف الإشعار");
+    }
   };
 
   const clearAll = async () => {
@@ -178,13 +224,22 @@ th{background:#f1f5f9}tr:nth-child(even) td{background:#fafafa}</style></head><b
   };
 
   const readAll = async () => {
+    const previous = items;
     setItems((p) => p.map((x) => ({ ...x, read: true })));
-    await markAllRead().catch(() => {});
+    try { await markAllRead(); }
+    catch (error: unknown) {
+      setItems(previous);
+      toast.error(error instanceof Error ? error.message : "تعذر تحديث الإشعارات");
+    }
   };
 
   const toggleRead = async (n: AppNotification) => {
     setItems((p) => p.map((x) => (x.id === n.id ? { ...x, read: !x.read } : x)));
-    await markRead([n.id], !n.read).catch(() => {});
+    try { await markRead([n.id], !n.read); }
+    catch (error: unknown) {
+      setItems((p) => p.map((x) => (x.id === n.id ? n : x)));
+      toast.error(error instanceof Error ? error.message : "تعذر تحديث الإشعار");
+    }
   };
 
   const enablePush = async () => {
@@ -209,6 +264,12 @@ th{background:#f1f5f9}tr:nth-child(even) td{background:#fafafa}</style></head><b
       />
 
       <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        {realtimeWarning && (
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+            <span>{realtimeWarning} — يمكنك متابعة استخدام الصفحة والتحديث يدوياً.</span>
+            <button onClick={() => setRealtimeWarning(null)} aria-label="إغلاق">×</button>
+          </div>
+        )}
         {perm !== "granted" && perm !== "unsupported" && (
           <button
             onClick={enablePush}
@@ -290,11 +351,23 @@ th{background:#f1f5f9}tr:nth-child(even) td{background:#fafafa}</style></head><b
 
         <div className="bg-card border border-border rounded-2xl overflow-hidden">
           {loading ? (
-            <div className="p-10 text-center text-muted-foreground">جاري التحميل...</div>
+            <div className="flex min-h-52 flex-col items-center justify-center gap-3 p-10 text-center text-muted-foreground" role="status">
+              <LoaderCircle className="h-8 w-8 animate-spin text-primary" />
+              <span>جاري تحميل الإشعارات...</span>
+            </div>
+          ) : loadError ? (
+            <div className="flex min-h-52 flex-col items-center justify-center p-10 text-center">
+              <WifiOff className="mb-3 h-10 w-10 text-destructive" />
+              <p className="font-semibold">تعذر الاتصال بقاعدة البيانات أو الخادم</p>
+              <p className="mt-1 max-w-lg text-sm text-muted-foreground">{loadError}</p>
+              <button onClick={load} className="mt-5 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
+                <RefreshCw className="h-4 w-4" /> إعادة المحاولة
+              </button>
+            </div>
           ) : filtered.length === 0 ? (
             <div className="p-12 text-center">
               <Bell className="w-10 h-10 mx-auto text-muted-foreground mb-3" />
-              <p className="text-muted-foreground">لا توجد إشعارات مطابقة</p>
+              <p className="text-muted-foreground">{items.length === 0 ? "لا توجد إشعارات حالياً." : "لا توجد إشعارات مطابقة للفلاتر الحالية."}</p>
             </div>
           ) : (
             <ul className="divide-y divide-border">
