@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Bell, Search, Trash2, Check, Download, FileText, TrendingUp, TrendingDown,
   AlertOctagon, ArrowUpDown, RefreshCw, BellRing, LoaderCircle, WifiOff,
+  Package, Hash, Factory,
 } from "lucide-react";
 import { toast } from "sonner";
 import { AppHeader } from "@/components/parts/AppHeader";
