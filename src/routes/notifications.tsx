@@ -11,7 +11,7 @@ import {
   AppNotification, NotificationType, TYPE_LABEL, TYPE_COLOR, TYPE_DOT,
   listNotifications, markAllRead, markRead, deleteNotification, deleteAllNotifications,
   subscribeNotifications, showBrowserNotification, requestPushPermission, pushPermission,
-  formatDateTime,
+  formatDateTime, fetchMaterialMeta, type MaterialMeta,
 } from "@/lib/notifications";
 
 export const Route = createFileRoute("/notifications")({
