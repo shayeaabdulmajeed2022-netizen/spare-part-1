@@ -191,6 +191,7 @@ function NotificationsPage() {
     "النوع": TYPE_LABEL[n.type],
     "اسم الصنف": n.material_name ?? "",
     "رقم الصنف": n.material_number,
+    "الرقم المصنعي": metas[n.material_number]?.manufacturer_number ?? "",
     "الكمية السابقة": n.quantity_before,
     "الكمية الحالية": n.quantity_after,
     "مقدار التغيير": n.change > 0 ? `+${n.change}` : n.change,
