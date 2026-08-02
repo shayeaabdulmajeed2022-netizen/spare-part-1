@@ -131,6 +131,26 @@ function NotificationsPage() {
 
   useEffect(() => { setQ(initialQ ?? ""); }, [initialQ]);
 
+  // Enrich notifications with manufacturer number + material image
+  useEffect(() => {
+    const missing = items.map((n) => n.material_number).filter((mn) => mn && !(mn in metas));
+    if (!missing.length) return;
+    let cancelled = false;
+    fetchMaterialMeta(missing)
+      .then((map) => {
+        if (cancelled) return;
+        setMetas((prev) => {
+          const next = { ...prev };
+          for (const mn of new Set(missing)) {
+            next[mn] = map[mn] ?? { material_number: mn, name: null, manufacturer_number: null, image: null };
+          }
+          return next;
+        });
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [items, metas]);
+
   const filtered = useMemo(() => {
     const term = q.trim().toLowerCase();
     const start = periodStart(period);
