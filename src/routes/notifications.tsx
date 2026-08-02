@@ -395,10 +395,20 @@ th{background:#f1f5f9}tr:nth-child(even) td{background:#fafafa}</style></head><b
             <ul className="divide-y divide-border">
               {filtered.map((n) => {
                 const Icon = ICONS[n.type];
+                const meta = metas[n.material_number];
                 return (
                   <li key={n.id} className={`flex gap-3 p-4 hover:bg-muted/40 transition-colors ${n.read ? "" : "bg-primary/5"}`}>
-                    <div className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center ${TYPE_DOT[n.type]}`}>
-                      <Icon className="w-5 h-5 text-white" />
+                    <div className="relative shrink-0">
+                      <div className="w-16 h-16 rounded-xl overflow-hidden border border-border bg-muted flex items-center justify-center">
+                        {meta?.image ? (
+                          <img src={meta.image} alt={n.material_name ?? n.material_number} loading="lazy" className="w-full h-full object-cover" />
+                        ) : (
+                          <Package className="w-6 h-6 text-muted-foreground" />
+                        )}
+                      </div>
+                      <div className={`absolute -bottom-1 -left-1 w-7 h-7 rounded-full ring-2 ring-card flex items-center justify-center ${TYPE_DOT[n.type]}`}>
+                        <Icon className="w-3.5 h-3.5 text-white" />
+                      </div>
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
@@ -406,10 +416,20 @@ th{background:#f1f5f9}tr:nth-child(even) td{background:#fafafa}</style></head><b
                         <Link to="/" search={{ q: n.material_number } as never} className="font-bold text-sm hover:underline">
                           {n.material_name || n.material_number}
                         </Link>
-                        <span className="font-mono text-xs text-muted-foreground" dir="ltr">{n.material_number}</span>
                         {!n.read && <span className="w-2 h-2 rounded-full bg-primary" />}
                       </div>
-                      <p className="text-sm text-muted-foreground mt-1">{n.body}</p>
+                      <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                        <span className="inline-flex items-center gap-1 rounded-lg border border-border bg-muted/60 px-2 py-0.5 text-[11px]">
+                          <Hash className="w-3 h-3 text-muted-foreground" />
+                          <span className="font-mono text-foreground" dir="ltr">{n.material_number}</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-2 py-0.5 text-[11px] text-indigo-600 dark:text-indigo-400">
+                          <Factory className="w-3 h-3" />
+                          <span className="opacity-80">الرقم المصنعي:</span>
+                          <span className="font-mono font-bold" dir="ltr">{meta?.manufacturer_number || "—"}</span>
+                        </span>
+                      </div>
+                      <p className="text-sm text-muted-foreground mt-1.5">{n.body}</p>
                       <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-[11px] text-muted-foreground">
                         <span>السابقة: <b className="text-foreground">{n.quantity_before}</b></span>
                         <span>الحالية: <b className="text-foreground">{n.quantity_after}</b></span>
@@ -418,6 +438,7 @@ th{background:#f1f5f9}tr:nth-child(even) td{background:#fafafa}</style></head><b
                         <span dir="ltr">{formatDateTime(n.created_at)}</span>
                       </div>
                     </div>
+
                     <div className="flex flex-col gap-2">
                       <button onClick={() => toggleRead(n)} className="p-1.5 rounded-lg hover:bg-muted" title="مقروء/غير مقروء">
                         <Check className={`w-4 h-4 ${n.read ? "text-muted-foreground" : "text-primary"}`} />
