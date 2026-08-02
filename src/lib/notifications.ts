@@ -1,4 +1,41 @@
 import { supabase } from "@/integrations/supabase/client";
+import { imageUrl } from "@/lib/parts-db";
+
+export interface MaterialMeta {
+  material_number: string;
+  name: string | null;
+  manufacturer_number: string | null;
+  image: string | null;
+}
+
+/** Fetch manufacturer number + first image for a set of material numbers. */
+export async function fetchMaterialMeta(numbers: string[]): Promise<Record<string, MaterialMeta>> {
+  const unique = Array.from(new Set(numbers.filter(Boolean)));
+  const out: Record<string, MaterialMeta> = {};
+  const chunkSize = 200;
+  for (let i = 0; i < unique.length; i += chunkSize) {
+    const chunk = unique.slice(i, i + chunkSize);
+    const { data, error } = await (supabase as any)
+      .from("materials")
+      .select("material_number,name,manufacturer_number,images")
+      .in("material_number", chunk);
+    if (error) throw error;
+    for (const row of data ?? []) {
+      let images: unknown = row.images;
+      if (typeof images === "string") {
+        try { images = JSON.parse(images); } catch { images = []; }
+      }
+      const first = Array.isArray(images) && images.length ? String(images[0]) : null;
+      out[row.material_number] = {
+        material_number: row.material_number,
+        name: row.name ?? null,
+        manufacturer_number: row.manufacturer_number ?? null,
+        image: first ? imageUrl(first) : null,
+      };
+    }
+  }
+  return out;
+}
 
 export type NotificationType = "increase" | "decrease" | "out_of_stock";
 
