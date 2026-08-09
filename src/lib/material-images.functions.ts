@@ -22,7 +22,8 @@ export const listMaterialsWithoutImages = createServerFn({ method: "GET" })
     limit: Math.min(Math.max(d?.limit ?? 12, 1), 48),
     offset: Math.max(d?.offset ?? 0, 0),
   }))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    const supabaseAdmin = await requireImagePermission(context);
     // Fetch a page of materials where images is empty.
     const { data: rows, error, count } = await supabaseAdmin
       .from("materials")
@@ -139,11 +140,13 @@ function bytesToBase64(bytes: Uint8Array): string {
 }
 
 export const generateMaterialImageSuggestion = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: { materialId: number; mode?: "auto" | "web" | "ai" }) => ({
     materialId: Number(d.materialId),
     mode: (d.mode ?? "auto") as "auto" | "web" | "ai",
   }))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    const supabaseAdmin = await requireImagePermission(context);
     const { data: row, error } = await supabaseAdmin
       .from("materials")
       .select("id, name, material_number, manufacturer_number, description, location")
@@ -200,13 +203,15 @@ export const generateMaterialImageSuggestion = createServerFn({ method: "POST" }
   });
 
 export const approveMaterialImage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: { materialId: number; b64: string; contentType?: string; source?: string }) => ({
     materialId: Number(d.materialId),
     b64: String(d.b64),
     contentType: String(d.contentType || "image/png"),
     source: String(d.source || "ai"),
   }))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    const supabaseAdmin = await requireImagePermission(context);
     const bytes = Uint8Array.from(atob(data.b64), (c) => c.charCodeAt(0));
     const extMap: Record<string, string> = {
       "image/png": "png", "image/jpeg": "jpg", "image/jpg": "jpg",
