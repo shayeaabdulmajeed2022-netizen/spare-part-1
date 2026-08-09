@@ -6,7 +6,7 @@ import { type Indent, type Material, imageUrl, listIndents, listMaterials } from
 import { exportToExcel } from "@/lib/export-excel";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/out-of-stock")({
+export const Route = createFileRoute("/_authenticated/out-of-stock")({
   head: () => ({
     meta: [
       { title: "أصناف منتهية — قطع الغيار" },

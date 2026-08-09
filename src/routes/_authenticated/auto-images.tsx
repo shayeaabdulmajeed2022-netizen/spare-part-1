@@ -9,7 +9,7 @@ import {
   approveMaterialImage,
 } from "@/lib/material-images.functions";
 
-export const Route = createFileRoute("/auto-images")({
+export const Route = createFileRoute("/_authenticated/auto-images")({
   component: AutoImagesPage,
   head: () => ({ meta: [{ title: "اقتراح صور للأصناف" }] }),
 });

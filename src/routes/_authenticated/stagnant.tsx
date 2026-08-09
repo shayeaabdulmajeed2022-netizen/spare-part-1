@@ -11,7 +11,7 @@ import {
   PieChart, Pie, Cell, Legend, LineChart, Line, Area, AreaChart,
 } from "recharts";
 
-export const Route = createFileRoute("/stagnant")({
+export const Route = createFileRoute("/_authenticated/stagnant")({
   head: () => ({
     meta: [
       { title: "الأصناف التي لم تُصرف — تحليل الركود" },

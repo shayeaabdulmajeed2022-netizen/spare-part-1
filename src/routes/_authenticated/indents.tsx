@@ -8,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { type Indent, imageUrl, listIndents, listMaterials, uploadFile } from "@/lib/parts-db";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/indents")({
+export const Route = createFileRoute("/_authenticated/indents")({
   head: () => ({
     meta: [
       { title: "الإندنتات — قطع الغيار" },

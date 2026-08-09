@@ -9,7 +9,7 @@ import { type Indent, type Material, imageUrl, listIndents, listMaterials, uploa
 import { exportToExcel } from "@/lib/export-excel";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/")({
+export const Route = createFileRoute("/_authenticated/")({
   head: () => ({
     meta: [
       { title: "إدارة المواد — قطع الغيار" },

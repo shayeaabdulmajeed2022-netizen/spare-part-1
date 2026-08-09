@@ -15,7 +15,7 @@ import {
   formatDateTime, fetchMaterialMeta, type MaterialMeta,
 } from "@/lib/notifications";
 
-export const Route = createFileRoute("/notifications")({
+export const Route = createFileRoute("/_authenticated/notifications")({
   validateSearch: (s: Record<string, unknown>): { q?: string } =>
     typeof s.q === "string" && s.q ? { q: s.q } : {},
 

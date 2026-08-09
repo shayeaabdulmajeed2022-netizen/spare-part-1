@@ -6,7 +6,7 @@ import { type StockMovement, listStockMovements } from "@/lib/parts-db";
 import { exportToExcel } from "@/lib/export-excel";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/movements")({
+export const Route = createFileRoute("/_authenticated/movements")({
   head: () => ({
     meta: [
       { title: "أرشيف حركة الأصناف — قطع الغيار" },
