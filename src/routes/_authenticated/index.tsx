@@ -380,8 +380,7 @@ function MaterialsPage() {
         subtitle="نظام شامل لإدارة المواد والمخزون"
         actions={[
           { label: "تحديث من المصدر", icon: RefreshCw, onClick: handleSyncFromRemote, highlight: true, permission: "source_update" },
-          { label: "تنزيل Excel", icon: Download, onClick: () => {
-          permission: "excel_export",
+          { permission: "excel_export", label: "تنزيل Excel", icon: Download, onClick: () => {
             const rows = filtered.map((m) => ({
               "رقم المادة": m.material_number,
               "الاسم": m.name,
