@@ -286,7 +286,9 @@ th{background:#f1f5f9}tr:nth-child(even) td{background:#fafafa}</style></head><b
           { label: "تحديث", icon: RefreshCw, onClick: load },
           { label: "تعليم الكل كمقروء", icon: Check, onClick: readAll },
           { label: "تنزيل Excel", icon: Download, onClick: doExcel },
+          permission: "excel_export",
           { label: "تصدير PDF", icon: FileText, onClick: doPdf },
+          permission: "excel_export",
           { label: "حذف كل الإشعارات", icon: Trash2, onClick: clearAll, danger: true },
         ]}
       />

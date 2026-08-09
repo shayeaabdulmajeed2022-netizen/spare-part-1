@@ -83,6 +83,7 @@ function MovementsPage() {
         actions={[
           {
             label: "تنزيل Excel",
+            permission: "excel_export",
             icon: Download,
             highlight: true,
             onClick: () => {

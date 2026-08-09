@@ -226,8 +226,10 @@ function HistoryPage() {
         accent="indigo"
         actions={[
           { label: importing ? "جاري الاستيراد..." : "استيراد Excel", icon: Upload, highlight: true,
+          permission: "excel_import",
             fileInput: { accept: ".xlsx,.xls,.csv", onChange: handleImport, disabled: importing } },
           { label: "تصدير", icon: Download, onClick: () => {
+          permission: "excel_export",
             if (!detail) { toast.error("اختر صنف أولاً"); return; }
             exportToExcel(detail.movements.map((m) => ({
               "رقم المادة": m.material_number,
@@ -239,6 +241,7 @@ function HistoryPage() {
             })), `history-${selected}`);
           }},
           { label: "مسح كل البيانات", icon: Trash2, danger: true, onClick: async () => {
+          permission: "excel_import",
             if (!confirm("سيتم مسح جميع حركات الأصناف نهائياً. متابعة؟")) return;
             try {
               const { error } = await supabase.from("stagnant_movements").delete().gte("id", 0);

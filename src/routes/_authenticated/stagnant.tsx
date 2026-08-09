@@ -621,12 +621,14 @@ function StagnantContent() {
         actions={[
           {
             label: importing ? "جاري الاستيراد..." : "استيراد Excel",
+            permission: "excel_import",
             icon: Upload,
             highlight: true,
             fileInput: { accept: ".xlsx,.xls,.csv", onChange: handleImport, disabled: importing },
           },
           {
             label: importing ? "جاري التحميل..." : "استيراد من HISTORY",
+            permission: "excel_import",
             icon: HistoryIcon,
             onClick: handleImportFromHistory,
           },
