@@ -433,6 +433,7 @@ export type Database = {
         Returns: boolean
       }
       is_super_admin: { Args: { _user_id: string }; Returns: boolean }
+      needs_bootstrap: { Args: never; Returns: boolean }
     }
     Enums: {
       [_ in never]: never
