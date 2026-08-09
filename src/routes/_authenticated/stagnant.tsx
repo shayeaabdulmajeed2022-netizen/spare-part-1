@@ -635,6 +635,7 @@ function StagnantContent() {
           { label: "تحديث", icon: RefreshCw, onClick: refresh },
           {
             label: "تصدير Excel",
+            permission: "excel_export",
             icon: Download,
             onClick: () => {
               if (tab === "planning") {
@@ -675,6 +676,7 @@ function StagnantContent() {
             },
           },
           { label: "مسح جميع البيانات", icon: Trash2, onClick: handleDeleteAll, danger: true },
+          permission: "excel_import",
         ]}
       />
 
