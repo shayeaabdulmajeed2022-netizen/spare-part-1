@@ -218,12 +218,9 @@ function IndentsPage() {
         subtitle="طلبات الإندنت وحالاتها"
         accent="indigo"
         actions={[
-          { label: "إضافة إندنت جديد", icon: Plus, onClick: () => setCreating(true), highlight: true },
-          permission: "indents_create",
-          { label: "استيراد Excel", icon: Upload, fileInput: { accept: ".xlsx,.xls", disabled: busy, onChange: handleExcelImport } },
-          permission: "excel_import",
-          { label: "حذف الكل", icon: Trash2, onClick: handleDeleteAll, danger: true },
-          permission: "indents_delete",
+          { label: "إضافة إندنت جديد", icon: Plus, onClick: () => setCreating(true), highlight: true, permission: "indents_create" },
+          { label: "استيراد Excel", icon: Upload, fileInput: { accept: ".xlsx,.xls", disabled: busy, onChange: handleExcelImport }, permission: "excel_import" },
+          { label: "حذف الكل", icon: Trash2, onClick: handleDeleteAll, danger: true, permission: "indents_delete" },
         ]}
       />
 

@@ -379,8 +379,7 @@ function MaterialsPage() {
         title="إدارة المواد"
         subtitle="نظام شامل لإدارة المواد والمخزون"
         actions={[
-          { label: "تحديث من المصدر", icon: RefreshCw, onClick: handleSyncFromRemote, highlight: true },
-          permission: "source_update",
+          { label: "تحديث من المصدر", icon: RefreshCw, onClick: handleSyncFromRemote, highlight: true, permission: "source_update" },
           { label: "تنزيل Excel", icon: Download, onClick: () => {
           permission: "excel_export",
             const rows = filtered.map((m) => ({
@@ -395,12 +394,9 @@ function MaterialsPage() {
             if (!exportToExcel(rows, "المواد")) toast.error("لا توجد بيانات للتصدير");
             else toast.success(`تم تصدير ${rows.length} صنف`);
           }},
-          { label: "استيراد Excel", icon: Upload, fileInput: { accept: ".xlsx,.xls", disabled: busy, onChange: handleExcelImport } },
-          permission: "excel_import",
-          { label: "رفع صور دفعة", icon: ImageIcon, onClick: () => setShowBatch(true) },
-          permission: "bulk_image_upload",
-          { label: "حذف الكل", icon: Trash2, onClick: handleDeleteAll, danger: true },
-          permission: "materials_delete",
+          { label: "استيراد Excel", icon: Upload, fileInput: { accept: ".xlsx,.xls", disabled: busy, onChange: handleExcelImport }, permission: "excel_import" },
+          { label: "رفع صور دفعة", icon: ImageIcon, onClick: () => setShowBatch(true), permission: "bulk_image_upload" },
+          { label: "حذف الكل", icon: Trash2, onClick: handleDeleteAll, danger: true, permission: "materials_delete" },
         ]}
       />
 

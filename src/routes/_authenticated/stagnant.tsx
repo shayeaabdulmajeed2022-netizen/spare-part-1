@@ -675,8 +675,7 @@ function StagnantContent() {
               else toast.success(`تم تصدير ${out.length} صنف`);
             },
           },
-          { label: "مسح جميع البيانات", icon: Trash2, onClick: handleDeleteAll, danger: true },
-          permission: "excel_import",
+          { label: "مسح جميع البيانات", icon: Trash2, onClick: handleDeleteAll, danger: true, permission: "excel_import" },
         ]}
       />
 
