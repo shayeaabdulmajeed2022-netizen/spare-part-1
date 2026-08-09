@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as AuthenticatedStagnantRouteImport } from './routes/_authenticated/stagnant'
@@ -19,6 +20,11 @@ import { Route as AuthenticatedIndentsRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedHistoryRouteImport } from './routes/_authenticated/history'
 import { Route as AuthenticatedAutoImagesRouteImport } from './routes/_authenticated/auto-images'
 
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
@@ -67,6 +73,7 @@ const AuthenticatedAutoImagesRoute = AuthenticatedAutoImagesRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
+  '/auth': typeof AuthRoute
   '/auto-images': typeof AuthenticatedAutoImagesRoute
   '/history': typeof AuthenticatedHistoryRoute
   '/indents': typeof AuthenticatedIndentsRoute
@@ -76,6 +83,7 @@ export interface FileRoutesByFullPath {
   '/stagnant': typeof AuthenticatedStagnantRoute
 }
 export interface FileRoutesByTo {
+  '/auth': typeof AuthRoute
   '/auto-images': typeof AuthenticatedAutoImagesRoute
   '/history': typeof AuthenticatedHistoryRoute
   '/indents': typeof AuthenticatedIndentsRoute
@@ -88,6 +96,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/auth': typeof AuthRoute
   '/_authenticated/auto-images': typeof AuthenticatedAutoImagesRoute
   '/_authenticated/history': typeof AuthenticatedHistoryRoute
   '/_authenticated/indents': typeof AuthenticatedIndentsRoute
@@ -101,6 +110,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/auth'
     | '/auto-images'
     | '/history'
     | '/indents'
@@ -110,6 +120,7 @@ export interface FileRouteTypes {
     | '/stagnant'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/auth'
     | '/auto-images'
     | '/history'
     | '/indents'
@@ -121,6 +132,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/_authenticated'
+    | '/auth'
     | '/_authenticated/auto-images'
     | '/_authenticated/history'
     | '/_authenticated/indents'
@@ -133,10 +145,18 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  AuthRoute: typeof AuthRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated': {
       id: '/_authenticated'
       path: ''
@@ -230,6 +250,7 @@ const AuthenticatedRouteRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  AuthRoute: AuthRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
