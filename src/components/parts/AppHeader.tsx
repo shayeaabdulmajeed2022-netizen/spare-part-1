@@ -84,7 +84,7 @@ export function AppHeader({ title, subtitle, accent = "primary", actions = [] }:
           </div>
 
           <div className="flex items-center gap-2">
-            <NotificationBell />
+            {can("notifications_view") && <NotificationBell />}
             <div className="relative" ref={ref}>
 
               <button
