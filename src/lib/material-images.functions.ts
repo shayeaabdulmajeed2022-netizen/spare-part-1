@@ -1,10 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-async function requireImagePermission(context: {
-  supabase: { rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown }> };
-  userId: string;
-}) {
+async function requireImagePermission(context: { supabase: any; userId: string }) {
   const { data: allowed } = await context.supabase.rpc("has_permission", {
     _user_id: context.userId,
     _permission: "image_suggestions_view",
