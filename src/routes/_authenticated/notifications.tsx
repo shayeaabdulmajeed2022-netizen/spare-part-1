@@ -8,6 +8,7 @@ import {
 import { toast } from "sonner";
 import { AppHeader } from "@/components/parts/AppHeader";
 import { exportToExcel } from "@/lib/export-excel";
+import { PermissionGate } from "@/components/parts/NoAccess";
 import {
   AppNotification, NotificationType, TYPE_LABEL, TYPE_COLOR, TYPE_DOT,
   listNotifications, markAllRead, markRead, deleteNotification, deleteAllNotifications,
@@ -15,11 +16,15 @@ import {
   formatDateTime, fetchMaterialMeta, type MaterialMeta,
 } from "@/lib/notifications";
 
-export const Route = createFileRoute("/notifications")({
+export const Route = createFileRoute("/_authenticated/notifications")({
   validateSearch: (s: Record<string, unknown>): { q?: string } =>
     typeof s.q === "string" && s.q ? { q: s.q } : {},
 
-  component: NotificationsPage,
+  component: () => (
+    <PermissionGate permission="notifications_view">
+      <NotificationsPage />
+    </PermissionGate>
+  ),
   errorComponent: NotificationsRouteError,
   notFoundComponent: NotificationsNotFound,
   head: () => ({
@@ -280,8 +285,8 @@ th{background:#f1f5f9}tr:nth-child(even) td{background:#fafafa}</style></head><b
         actions={[
           { label: "تحديث", icon: RefreshCw, onClick: load },
           { label: "تعليم الكل كمقروء", icon: Check, onClick: readAll },
-          { label: "تنزيل Excel", icon: Download, onClick: doExcel },
-          { label: "تصدير PDF", icon: FileText, onClick: doPdf },
+          { label: "تنزيل Excel", icon: Download, onClick: doExcel, permission: "excel_export" },
+          { label: "تصدير PDF", icon: FileText, onClick: doPdf, permission: "excel_export" },
           { label: "حذف كل الإشعارات", icon: Trash2, onClick: clearAll, danger: true },
         ]}
       />

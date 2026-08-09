@@ -6,8 +6,9 @@ import { AppHeader } from "@/components/parts/AppHeader";
 import { supabase } from "@/integrations/supabase/client";
 import { exportToExcel } from "@/lib/export-excel";
 import { toast } from "sonner";
+import { PermissionGate } from "@/components/parts/NoAccess";
 
-export const Route = createFileRoute("/history")({
+export const Route = createFileRoute("/_authenticated/history")({
   head: () => ({
     meta: [
       { title: "HISTORY — أرشيف حركة الأصناف" },
@@ -17,7 +18,11 @@ export const Route = createFileRoute("/history")({
   validateSearch: (s: Record<string, unknown>) => ({
     material: typeof s.material === "string" ? s.material : undefined,
   }),
-  component: HistoryPage,
+  component: () => (
+    <PermissionGate permission="history_view">
+      <HistoryPage />
+    </PermissionGate>
+  ),
 });
 
 type Movement = {
@@ -220,9 +225,9 @@ function HistoryPage() {
         subtitle="عرض حركة كل صنف من ملف الاكسل"
         accent="indigo"
         actions={[
-          { label: importing ? "جاري الاستيراد..." : "استيراد Excel", icon: Upload, highlight: true,
+          { permission: "excel_import", label: importing ? "جاري الاستيراد..." : "استيراد Excel", icon: Upload, highlight: true,
             fileInput: { accept: ".xlsx,.xls,.csv", onChange: handleImport, disabled: importing } },
-          { label: "تصدير", icon: Download, onClick: () => {
+          { permission: "excel_export", label: "تصدير", icon: Download, onClick: () => {
             if (!detail) { toast.error("اختر صنف أولاً"); return; }
             exportToExcel(detail.movements.map((m) => ({
               "رقم المادة": m.material_number,
@@ -233,7 +238,7 @@ function HistoryPage() {
               "المبلغ": m.amount,
             })), `history-${selected}`);
           }},
-          { label: "مسح كل البيانات", icon: Trash2, danger: true, onClick: async () => {
+          { permission: "excel_import", label: "مسح كل البيانات", icon: Trash2, danger: true, onClick: async () => {
             if (!confirm("سيتم مسح جميع حركات الأصناف نهائياً. متابعة؟")) return;
             try {
               const { error } = await supabase.from("stagnant_movements").delete().gte("id", 0);

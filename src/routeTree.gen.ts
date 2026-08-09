@@ -9,91 +9,117 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as StagnantRouteImport } from './routes/stagnant'
-import { Route as OutOfStockRouteImport } from './routes/out-of-stock'
-import { Route as NotificationsRouteImport } from './routes/notifications'
-import { Route as MovementsRouteImport } from './routes/movements'
-import { Route as IndentsRouteImport } from './routes/indents'
-import { Route as HistoryRouteImport } from './routes/history'
-import { Route as AutoImagesRouteImport } from './routes/auto-images'
-import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthRouteImport } from './routes/auth'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
+import { Route as AuthenticatedUsersRouteImport } from './routes/_authenticated/users'
+import { Route as AuthenticatedStagnantRouteImport } from './routes/_authenticated/stagnant'
+import { Route as AuthenticatedOutOfStockRouteImport } from './routes/_authenticated/out-of-stock'
+import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authenticated/notifications'
+import { Route as AuthenticatedMovementsRouteImport } from './routes/_authenticated/movements'
+import { Route as AuthenticatedIndentsRouteImport } from './routes/_authenticated/indents'
+import { Route as AuthenticatedHistoryRouteImport } from './routes/_authenticated/history'
+import { Route as AuthenticatedAutoImagesRouteImport } from './routes/_authenticated/auto-images'
 
-const StagnantRoute = StagnantRouteImport.update({
-  id: '/stagnant',
-  path: '/stagnant',
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
-const OutOfStockRoute = OutOfStockRouteImport.update({
-  id: '/out-of-stock',
-  path: '/out-of-stock',
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
-const NotificationsRoute = NotificationsRouteImport.update({
-  id: '/notifications',
-  path: '/notifications',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MovementsRoute = MovementsRouteImport.update({
-  id: '/movements',
-  path: '/movements',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const IndentsRoute = IndentsRouteImport.update({
-  id: '/indents',
-  path: '/indents',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const HistoryRoute = HistoryRouteImport.update({
-  id: '/history',
-  path: '/history',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AutoImagesRoute = AutoImagesRouteImport.update({
-  id: '/auto-images',
-  path: '/auto-images',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const IndexRoute = IndexRouteImport.update({
+const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedUsersRoute = AuthenticatedUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedStagnantRoute = AuthenticatedStagnantRouteImport.update({
+  id: '/stagnant',
+  path: '/stagnant',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedOutOfStockRoute = AuthenticatedOutOfStockRouteImport.update({
+  id: '/out-of-stock',
+  path: '/out-of-stock',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedNotificationsRoute =
+  AuthenticatedNotificationsRouteImport.update({
+    id: '/notifications',
+    path: '/notifications',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedMovementsRoute = AuthenticatedMovementsRouteImport.update({
+  id: '/movements',
+  path: '/movements',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedIndentsRoute = AuthenticatedIndentsRouteImport.update({
+  id: '/indents',
+  path: '/indents',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedHistoryRoute = AuthenticatedHistoryRouteImport.update({
+  id: '/history',
+  path: '/history',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedAutoImagesRoute = AuthenticatedAutoImagesRouteImport.update({
+  id: '/auto-images',
+  path: '/auto-images',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
-  '/auto-images': typeof AutoImagesRoute
-  '/history': typeof HistoryRoute
-  '/indents': typeof IndentsRoute
-  '/movements': typeof MovementsRoute
-  '/notifications': typeof NotificationsRoute
-  '/out-of-stock': typeof OutOfStockRoute
-  '/stagnant': typeof StagnantRoute
+  '/': typeof AuthenticatedIndexRoute
+  '/auth': typeof AuthRoute
+  '/auto-images': typeof AuthenticatedAutoImagesRoute
+  '/history': typeof AuthenticatedHistoryRoute
+  '/indents': typeof AuthenticatedIndentsRoute
+  '/movements': typeof AuthenticatedMovementsRoute
+  '/notifications': typeof AuthenticatedNotificationsRoute
+  '/out-of-stock': typeof AuthenticatedOutOfStockRoute
+  '/stagnant': typeof AuthenticatedStagnantRoute
+  '/users': typeof AuthenticatedUsersRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
-  '/auto-images': typeof AutoImagesRoute
-  '/history': typeof HistoryRoute
-  '/indents': typeof IndentsRoute
-  '/movements': typeof MovementsRoute
-  '/notifications': typeof NotificationsRoute
-  '/out-of-stock': typeof OutOfStockRoute
-  '/stagnant': typeof StagnantRoute
+  '/auth': typeof AuthRoute
+  '/auto-images': typeof AuthenticatedAutoImagesRoute
+  '/history': typeof AuthenticatedHistoryRoute
+  '/indents': typeof AuthenticatedIndentsRoute
+  '/movements': typeof AuthenticatedMovementsRoute
+  '/notifications': typeof AuthenticatedNotificationsRoute
+  '/out-of-stock': typeof AuthenticatedOutOfStockRoute
+  '/stagnant': typeof AuthenticatedStagnantRoute
+  '/users': typeof AuthenticatedUsersRoute
+  '/': typeof AuthenticatedIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
-  '/auto-images': typeof AutoImagesRoute
-  '/history': typeof HistoryRoute
-  '/indents': typeof IndentsRoute
-  '/movements': typeof MovementsRoute
-  '/notifications': typeof NotificationsRoute
-  '/out-of-stock': typeof OutOfStockRoute
-  '/stagnant': typeof StagnantRoute
+  '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/auth': typeof AuthRoute
+  '/_authenticated/auto-images': typeof AuthenticatedAutoImagesRoute
+  '/_authenticated/history': typeof AuthenticatedHistoryRoute
+  '/_authenticated/indents': typeof AuthenticatedIndentsRoute
+  '/_authenticated/movements': typeof AuthenticatedMovementsRoute
+  '/_authenticated/notifications': typeof AuthenticatedNotificationsRoute
+  '/_authenticated/out-of-stock': typeof AuthenticatedOutOfStockRoute
+  '/_authenticated/stagnant': typeof AuthenticatedStagnantRoute
+  '/_authenticated/users': typeof AuthenticatedUsersRoute
+  '/_authenticated/': typeof AuthenticatedIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/auth'
     | '/auto-images'
     | '/history'
     | '/indents'
@@ -101,9 +127,10 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/out-of-stock'
     | '/stagnant'
+    | '/users'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/'
+    | '/auth'
     | '/auto-images'
     | '/history'
     | '/indents'
@@ -111,110 +138,141 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/out-of-stock'
     | '/stagnant'
+    | '/users'
+    | '/'
   id:
     | '__root__'
-    | '/'
-    | '/auto-images'
-    | '/history'
-    | '/indents'
-    | '/movements'
-    | '/notifications'
-    | '/out-of-stock'
-    | '/stagnant'
+    | '/_authenticated'
+    | '/auth'
+    | '/_authenticated/auto-images'
+    | '/_authenticated/history'
+    | '/_authenticated/indents'
+    | '/_authenticated/movements'
+    | '/_authenticated/notifications'
+    | '/_authenticated/out-of-stock'
+    | '/_authenticated/stagnant'
+    | '/_authenticated/users'
+    | '/_authenticated/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
-  AutoImagesRoute: typeof AutoImagesRoute
-  HistoryRoute: typeof HistoryRoute
-  IndentsRoute: typeof IndentsRoute
-  MovementsRoute: typeof MovementsRoute
-  NotificationsRoute: typeof NotificationsRoute
-  OutOfStockRoute: typeof OutOfStockRoute
-  StagnantRoute: typeof StagnantRoute
+  AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  AuthRoute: typeof AuthRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/stagnant': {
-      id: '/stagnant'
-      path: '/stagnant'
-      fullPath: '/stagnant'
-      preLoaderRoute: typeof StagnantRouteImport
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/out-of-stock': {
-      id: '/out-of-stock'
-      path: '/out-of-stock'
-      fullPath: '/out-of-stock'
-      preLoaderRoute: typeof OutOfStockRouteImport
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/notifications': {
-      id: '/notifications'
-      path: '/notifications'
-      fullPath: '/notifications'
-      preLoaderRoute: typeof NotificationsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/movements': {
-      id: '/movements'
-      path: '/movements'
-      fullPath: '/movements'
-      preLoaderRoute: typeof MovementsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/indents': {
-      id: '/indents'
-      path: '/indents'
-      fullPath: '/indents'
-      preLoaderRoute: typeof IndentsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/history': {
-      id: '/history'
-      path: '/history'
-      fullPath: '/history'
-      preLoaderRoute: typeof HistoryRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/auto-images': {
-      id: '/auto-images'
-      path: '/auto-images'
-      fullPath: '/auto-images'
-      preLoaderRoute: typeof AutoImagesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/': {
-      id: '/'
+    '/_authenticated/': {
+      id: '/_authenticated/'
       path: '/'
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/users': {
+      id: '/_authenticated/users'
+      path: '/users'
+      fullPath: '/users'
+      preLoaderRoute: typeof AuthenticatedUsersRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/stagnant': {
+      id: '/_authenticated/stagnant'
+      path: '/stagnant'
+      fullPath: '/stagnant'
+      preLoaderRoute: typeof AuthenticatedStagnantRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/out-of-stock': {
+      id: '/_authenticated/out-of-stock'
+      path: '/out-of-stock'
+      fullPath: '/out-of-stock'
+      preLoaderRoute: typeof AuthenticatedOutOfStockRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/notifications': {
+      id: '/_authenticated/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof AuthenticatedNotificationsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/movements': {
+      id: '/_authenticated/movements'
+      path: '/movements'
+      fullPath: '/movements'
+      preLoaderRoute: typeof AuthenticatedMovementsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/indents': {
+      id: '/_authenticated/indents'
+      path: '/indents'
+      fullPath: '/indents'
+      preLoaderRoute: typeof AuthenticatedIndentsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/history': {
+      id: '/_authenticated/history'
+      path: '/history'
+      fullPath: '/history'
+      preLoaderRoute: typeof AuthenticatedHistoryRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/auto-images': {
+      id: '/_authenticated/auto-images'
+      path: '/auto-images'
+      fullPath: '/auto-images'
+      preLoaderRoute: typeof AuthenticatedAutoImagesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
   }
 }
 
+interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAutoImagesRoute: typeof AuthenticatedAutoImagesRoute
+  AuthenticatedHistoryRoute: typeof AuthenticatedHistoryRoute
+  AuthenticatedIndentsRoute: typeof AuthenticatedIndentsRoute
+  AuthenticatedMovementsRoute: typeof AuthenticatedMovementsRoute
+  AuthenticatedNotificationsRoute: typeof AuthenticatedNotificationsRoute
+  AuthenticatedOutOfStockRoute: typeof AuthenticatedOutOfStockRoute
+  AuthenticatedStagnantRoute: typeof AuthenticatedStagnantRoute
+  AuthenticatedUsersRoute: typeof AuthenticatedUsersRoute
+  AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
+}
+
+const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAutoImagesRoute: AuthenticatedAutoImagesRoute,
+  AuthenticatedHistoryRoute: AuthenticatedHistoryRoute,
+  AuthenticatedIndentsRoute: AuthenticatedIndentsRoute,
+  AuthenticatedMovementsRoute: AuthenticatedMovementsRoute,
+  AuthenticatedNotificationsRoute: AuthenticatedNotificationsRoute,
+  AuthenticatedOutOfStockRoute: AuthenticatedOutOfStockRoute,
+  AuthenticatedStagnantRoute: AuthenticatedStagnantRoute,
+  AuthenticatedUsersRoute: AuthenticatedUsersRoute,
+  AuthenticatedIndexRoute: AuthenticatedIndexRoute,
+}
+
+const AuthenticatedRouteRouteWithChildren =
+  AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
-  AutoImagesRoute: AutoImagesRoute,
-  HistoryRoute: HistoryRoute,
-  IndentsRoute: IndentsRoute,
-  MovementsRoute: MovementsRoute,
-  NotificationsRoute: NotificationsRoute,
-  OutOfStockRoute: OutOfStockRoute,
-  StagnantRoute: StagnantRoute,
+  AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  AuthRoute: AuthRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

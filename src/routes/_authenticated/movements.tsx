@@ -5,15 +5,20 @@ import { AppHeader } from "@/components/parts/AppHeader";
 import { type StockMovement, listStockMovements } from "@/lib/parts-db";
 import { exportToExcel } from "@/lib/export-excel";
 import { toast } from "sonner";
+import { PermissionGate } from "@/components/parts/NoAccess";
 
-export const Route = createFileRoute("/movements")({
+export const Route = createFileRoute("/_authenticated/movements")({
   head: () => ({
     meta: [
       { title: "أرشيف حركة الأصناف — قطع الغيار" },
       { name: "description", content: "سجل تفصيلي لكل حركات الزيادة والنقصان في كميات المواد." },
     ],
   }),
-  component: MovementsPage,
+  component: () => (
+    <PermissionGate permission="movement_archive_view">
+      <MovementsPage />
+    </PermissionGate>
+  ),
 });
 
 function fmt(d: string) {
@@ -78,6 +83,7 @@ function MovementsPage() {
         actions={[
           {
             label: "تنزيل Excel",
+            permission: "excel_export",
             icon: Download,
             highlight: true,
             onClick: () => {

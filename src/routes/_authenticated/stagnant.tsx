@@ -6,19 +6,24 @@ import { AppHeader } from "@/components/parts/AppHeader";
 import { supabase } from "@/integrations/supabase/client";
 import { exportToExcel } from "@/lib/export-excel";
 import { toast } from "sonner";
+import { PermissionGate } from "@/components/parts/NoAccess";
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
   PieChart, Pie, Cell, Legend, LineChart, Line, Area, AreaChart,
 } from "recharts";
 
-export const Route = createFileRoute("/stagnant")({
+export const Route = createFileRoute("/_authenticated/stagnant")({
   head: () => ({
     meta: [
       { title: "الأصناف التي لم تُصرف — تحليل الركود" },
       { name: "description", content: "تحليل الأصناف الراكدة، لوحة معلومات، وخطة صرف 3 و 6 أشهر بناءً على معدلات الاستهلاك." },
     ],
   }),
-  component: StagnantPage,
+  component: () => (
+    <PermissionGate permission="unissued_items_view">
+      <StagnantPage />
+    </PermissionGate>
+  ),
 });
 
 const PASSWORD = "123456";
@@ -616,18 +621,21 @@ function StagnantContent() {
         actions={[
           {
             label: importing ? "جاري الاستيراد..." : "استيراد Excel",
+            permission: "excel_import",
             icon: Upload,
             highlight: true,
             fileInput: { accept: ".xlsx,.xls,.csv", onChange: handleImport, disabled: importing },
           },
           {
             label: importing ? "جاري التحميل..." : "استيراد من HISTORY",
+            permission: "excel_import",
             icon: HistoryIcon,
             onClick: handleImportFromHistory,
           },
           { label: "تحديث", icon: RefreshCw, onClick: refresh },
           {
             label: "تصدير Excel",
+            permission: "excel_export",
             icon: Download,
             onClick: () => {
               if (tab === "planning") {
@@ -667,7 +675,7 @@ function StagnantContent() {
               else toast.success(`تم تصدير ${out.length} صنف`);
             },
           },
-          { label: "مسح جميع البيانات", icon: Trash2, onClick: handleDeleteAll, danger: true },
+          { label: "مسح جميع البيانات", icon: Trash2, onClick: handleDeleteAll, danger: true, permission: "excel_import" },
         ]}
       />
 
