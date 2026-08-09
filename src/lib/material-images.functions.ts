@@ -1,9 +1,23 @@
 import { createServerFn } from "@tanstack/react-start";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+async function requireImagePermission(context: {
+  supabase: { rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown }> };
+  userId: string;
+}) {
+  const { data: allowed } = await context.supabase.rpc("has_permission", {
+    _user_id: context.userId,
+    _permission: "image_suggestions_view",
+  });
+  if (!allowed) throw new Error("Forbidden: لا تملك صلاحية اقتراح الصور");
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
 
 const BUCKET = "parts-images";
 
 export const listMaterialsWithoutImages = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: { limit?: number; offset?: number }) => ({
     limit: Math.min(Math.max(d?.limit ?? 12, 1), 48),
     offset: Math.max(d?.offset ?? 0, 0),
