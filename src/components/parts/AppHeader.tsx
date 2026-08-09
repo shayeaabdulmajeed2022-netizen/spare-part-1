@@ -103,7 +103,7 @@ export function AppHeader({ title, subtitle, accent = "primary", actions = [] }:
                     <div className="px-4 py-2 text-[11px] font-bold text-muted-foreground bg-muted/50 uppercase tracking-wide">
                       التنقل
                     </div>
-                    {NAV.map((n) => (
+                    {visibleNav.map((n) => (
                       <Link
                         key={n.to}
                         to={n.to}
@@ -117,12 +117,12 @@ export function AppHeader({ title, subtitle, accent = "primary", actions = [] }:
                       </Link>
                     ))}
 
-                    {actions.length > 0 && (
+                    {visibleActions.length > 0 && (
                       <>
                         <div className="px-4 py-2 text-[11px] font-bold text-muted-foreground bg-muted/50 uppercase tracking-wide border-t border-border">
                           إجراءات الصفحة
                         </div>
-                        {actions.map((a, idx) => {
+                        {visibleActions.map((a, idx) => {
                           const colorClass = a.danger
                             ? "text-destructive"
                             : a.highlight
@@ -156,6 +156,21 @@ export function AppHeader({ title, subtitle, accent = "primary", actions = [] }:
                         })}
                       </>
                     )}
+
+                    <div className="px-4 py-2 text-[11px] font-bold text-muted-foreground bg-muted/50 uppercase tracking-wide border-t border-border">
+                      الحساب
+                    </div>
+                    <div className="px-4 py-2 text-xs text-muted-foreground">
+                      {profile?.username ?? "..."}{profile?.is_super_admin ? " — Super Admin" : ""}
+                    </div>
+                    <button
+                      onClick={() => { setOpen(false); void signOut(); }}
+                      className="flex items-center gap-3 px-4 py-3 hover:bg-muted w-full text-right text-destructive"
+                    >
+                      <LogOut className="w-4 h-4" />
+                      <span className="font-semibold text-sm">تسجيل الخروج</span>
+                    </button>
+
                   </div>
                 </>
               )}
