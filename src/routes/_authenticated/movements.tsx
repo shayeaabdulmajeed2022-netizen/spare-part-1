@@ -5,6 +5,7 @@ import { AppHeader } from "@/components/parts/AppHeader";
 import { type StockMovement, listStockMovements } from "@/lib/parts-db";
 import { exportToExcel } from "@/lib/export-excel";
 import { toast } from "sonner";
+import { PermissionGate } from "@/components/parts/NoAccess";
 
 export const Route = createFileRoute("/_authenticated/movements")({
   head: () => ({
@@ -13,7 +14,11 @@ export const Route = createFileRoute("/_authenticated/movements")({
       { name: "description", content: "سجل تفصيلي لكل حركات الزيادة والنقصان في كميات المواد." },
     ],
   }),
-  component: MovementsPage,
+  component: () => (
+    <PermissionGate permission="movement_archive_view">
+      <MovementsPage />
+    </PermissionGate>
+  ),
 });
 
 function fmt(d: string) {

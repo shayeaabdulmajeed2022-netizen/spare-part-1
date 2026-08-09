@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { exportToExcel } from "@/lib/export-excel";
 import { toast } from "sonner";
 import {
+import { PermissionGate } from "@/components/parts/NoAccess";
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
   PieChart, Pie, Cell, Legend, LineChart, Line, Area, AreaChart,
 } from "recharts";
@@ -18,7 +19,11 @@ export const Route = createFileRoute("/_authenticated/stagnant")({
       { name: "description", content: "تحليل الأصناف الراكدة، لوحة معلومات، وخطة صرف 3 و 6 أشهر بناءً على معدلات الاستهلاك." },
     ],
   }),
-  component: StagnantPage,
+  component: () => (
+    <PermissionGate permission="unissued_items_view">
+      <StagnantPage />
+    </PermissionGate>
+  ),
 });
 
 const PASSWORD = "123456";

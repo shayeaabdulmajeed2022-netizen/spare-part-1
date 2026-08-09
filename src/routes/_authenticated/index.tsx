@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { type Indent, type Material, imageUrl, listIndents, listMaterials, uploadFile } from "@/lib/parts-db";
 import { exportToExcel } from "@/lib/export-excel";
 import { toast } from "sonner";
+import { PermissionGate } from "@/components/parts/NoAccess";
 
 export const Route = createFileRoute("/_authenticated/")({
   head: () => ({
@@ -16,7 +17,11 @@ export const Route = createFileRoute("/_authenticated/")({
       { name: "description", content: "كتالوج المواد والمخزون مع البحث والفلترة وإدارة الصور." },
     ],
   }),
-  component: MaterialsPage,
+  component: () => (
+    <PermissionGate permission="materials_view">
+      <MaterialsPage />
+    </PermissionGate>
+  ),
 });
 
 function formatDate(dateStr: string | null) {
@@ -375,7 +380,9 @@ function MaterialsPage() {
         subtitle="نظام شامل لإدارة المواد والمخزون"
         actions={[
           { label: "تحديث من المصدر", icon: RefreshCw, onClick: handleSyncFromRemote, highlight: true },
+          permission: "source_update",
           { label: "تنزيل Excel", icon: Download, onClick: () => {
+          permission: "excel_export",
             const rows = filtered.map((m) => ({
               "رقم المادة": m.material_number,
               "الاسم": m.name,
@@ -389,8 +396,11 @@ function MaterialsPage() {
             else toast.success(`تم تصدير ${rows.length} صنف`);
           }},
           { label: "استيراد Excel", icon: Upload, fileInput: { accept: ".xlsx,.xls", disabled: busy, onChange: handleExcelImport } },
+          permission: "excel_import",
           { label: "رفع صور دفعة", icon: ImageIcon, onClick: () => setShowBatch(true) },
+          permission: "bulk_image_upload",
           { label: "حذف الكل", icon: Trash2, onClick: handleDeleteAll, danger: true },
+          permission: "materials_delete",
         ]}
       />
 

@@ -5,6 +5,7 @@ import { AppHeader } from "@/components/parts/AppHeader";
 import { type Indent, type Material, imageUrl, listIndents, listMaterials } from "@/lib/parts-db";
 import { exportToExcel } from "@/lib/export-excel";
 import { toast } from "sonner";
+import { PermissionGate } from "@/components/parts/NoAccess";
 
 export const Route = createFileRoute("/_authenticated/out-of-stock")({
   head: () => ({
@@ -13,7 +14,11 @@ export const Route = createFileRoute("/_authenticated/out-of-stock")({
       { name: "description", content: "قائمة المواد التي انتهت كميتها مع حالة الإندنت المرتبط بكل صنف." },
     ],
   }),
-  component: OutOfStockPage,
+  component: () => (
+    <PermissionGate permission="expired_items_view">
+      <OutOfStockPage />
+    </PermissionGate>
+  ),
 });
 
 const OPEN_STATUSES = ["pending", "open", "in progress", "processing", "ordered", "قيد التنفيذ", "مفتوح", "جديد", "بانتظار"];

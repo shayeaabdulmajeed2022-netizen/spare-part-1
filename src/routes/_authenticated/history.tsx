@@ -6,6 +6,7 @@ import { AppHeader } from "@/components/parts/AppHeader";
 import { supabase } from "@/integrations/supabase/client";
 import { exportToExcel } from "@/lib/export-excel";
 import { toast } from "sonner";
+import { PermissionGate } from "@/components/parts/NoAccess";
 
 export const Route = createFileRoute("/_authenticated/history")({
   head: () => ({
@@ -17,7 +18,11 @@ export const Route = createFileRoute("/_authenticated/history")({
   validateSearch: (s: Record<string, unknown>) => ({
     material: typeof s.material === "string" ? s.material : undefined,
   }),
-  component: HistoryPage,
+  component: () => (
+    <PermissionGate permission="history_view">
+      <HistoryPage />
+    </PermissionGate>
+  ),
 });
 
 type Movement = {

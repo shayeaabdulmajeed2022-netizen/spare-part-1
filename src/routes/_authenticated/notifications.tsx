@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { AppHeader } from "@/components/parts/AppHeader";
 import { exportToExcel } from "@/lib/export-excel";
 import {
+import { PermissionGate } from "@/components/parts/NoAccess";
   AppNotification, NotificationType, TYPE_LABEL, TYPE_COLOR, TYPE_DOT,
   listNotifications, markAllRead, markRead, deleteNotification, deleteAllNotifications,
   subscribeNotifications, showBrowserNotification, requestPushPermission, pushPermission,
@@ -19,7 +20,11 @@ export const Route = createFileRoute("/_authenticated/notifications")({
   validateSearch: (s: Record<string, unknown>): { q?: string } =>
     typeof s.q === "string" && s.q ? { q: s.q } : {},
 
-  component: NotificationsPage,
+  component: () => (
+    <PermissionGate permission="notifications_view">
+      <NotificationsPage />
+    </PermissionGate>
+  ),
   errorComponent: NotificationsRouteError,
   notFoundComponent: NotificationsNotFound,
   head: () => ({

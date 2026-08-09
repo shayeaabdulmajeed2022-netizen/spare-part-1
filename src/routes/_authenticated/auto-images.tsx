@@ -4,13 +4,18 @@ import { useEffect, useState } from "react";
 import { Sparkles, Check, X, RefreshCw, Loader2, ImageOff, ChevronLeft, ChevronRight, Globe, Wand2 } from "lucide-react";
 import { AppHeader } from "@/components/parts/AppHeader";
 import {
+import { PermissionGate } from "@/components/parts/NoAccess";
   listMaterialsWithoutImages,
   generateMaterialImageSuggestion,
   approveMaterialImage,
 } from "@/lib/material-images.functions";
 
 export const Route = createFileRoute("/_authenticated/auto-images")({
-  component: AutoImagesPage,
+  component: () => (
+    <PermissionGate permission="image_suggestions_view">
+      <AutoImagesPage />
+    </PermissionGate>
+  ),
   head: () => ({ meta: [{ title: "اقتراح صور للأصناف" }] }),
 });
 

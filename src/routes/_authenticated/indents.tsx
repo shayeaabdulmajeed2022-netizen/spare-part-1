@@ -7,6 +7,7 @@ import { ProgressOverlay } from "@/components/parts/ProgressOverlay";
 import { supabase } from "@/integrations/supabase/client";
 import { type Indent, imageUrl, listIndents, listMaterials, uploadFile } from "@/lib/parts-db";
 import { toast } from "sonner";
+import { PermissionGate } from "@/components/parts/NoAccess";
 
 export const Route = createFileRoute("/_authenticated/indents")({
   head: () => ({
@@ -15,7 +16,11 @@ export const Route = createFileRoute("/_authenticated/indents")({
       { name: "description", content: "إدارة طلبات الإندنت مع استيراد Excel ورفع الصور." },
     ],
   }),
-  component: IndentsPage,
+  component: () => (
+    <PermissionGate permission="indents_view">
+      <IndentsPage />
+    </PermissionGate>
+  ),
 });
 
 const EMPTY: Omit<Indent, "id" | "created_at" | "updated_at"> = {
@@ -214,8 +219,11 @@ function IndentsPage() {
         accent="indigo"
         actions={[
           { label: "إضافة إندنت جديد", icon: Plus, onClick: () => setCreating(true), highlight: true },
+          permission: "indents_create",
           { label: "استيراد Excel", icon: Upload, fileInput: { accept: ".xlsx,.xls", disabled: busy, onChange: handleExcelImport } },
+          permission: "excel_import",
           { label: "حذف الكل", icon: Trash2, onClick: handleDeleteAll, danger: true },
+          permission: "indents_delete",
         ]}
       />
 
