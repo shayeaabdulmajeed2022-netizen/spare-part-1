@@ -124,9 +124,12 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <Outlet />
+      <AuthProvider>
+        <Outlet />
+      </AuthProvider>
       <Toaster position="top-center" richColors closeButton />
     </QueryClientProvider>
   );
 }
+
 
