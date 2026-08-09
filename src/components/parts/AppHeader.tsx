@@ -1,18 +1,21 @@
 import { Link } from "@tanstack/react-router";
-import { Package, FileText, Moon, Sun, ChevronDown, Menu, AlertTriangle, History, Sparkles, TrendingDown, Activity, Bell } from "lucide-react";
+import { Package, FileText, Moon, Sun, ChevronDown, Menu, AlertTriangle, History, Sparkles, TrendingDown, Activity, Bell, Users, LogOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { NotificationBell } from "@/components/parts/NotificationBell";
+import { useAuth } from "@/lib/auth-context";
+import type { PermissionKey } from "@/lib/permissions";
 
-const NAV = [
-  { to: "/", label: "المواد", icon: Package },
-  { to: "/indents", label: "الإندنتات", icon: FileText },
-  { to: "/out-of-stock", label: "أصناف منتهية", icon: AlertTriangle },
-  { to: "/stagnant", label: "الأصناف التي لم تُصرف", icon: TrendingDown },
-  { to: "/history", label: "HISTORY حركة الأصناف", icon: Activity },
-  { to: "/movements", label: "أرشيف الحركة", icon: History },
-  { to: "/notifications", label: "مركز الإشعارات", icon: Bell },
-  { to: "/auto-images", label: "اقتراح صور للأصناف", icon: Sparkles },
-] as const;
+const NAV: { to: string; label: string; icon: React.ComponentType<{ className?: string }>; permission: PermissionKey }[] = [
+  { to: "/", label: "المواد", icon: Package, permission: "materials_view" },
+  { to: "/indents", label: "الإندنتات", icon: FileText, permission: "indents_view" },
+  { to: "/out-of-stock", label: "أصناف منتهية", icon: AlertTriangle, permission: "expired_items_view" },
+  { to: "/stagnant", label: "الأصناف التي لم تُصرف", icon: TrendingDown, permission: "unissued_items_view" },
+  { to: "/history", label: "HISTORY حركة الأصناف", icon: Activity, permission: "history_view" },
+  { to: "/movements", label: "أرشيف الحركة", icon: History, permission: "movement_archive_view" },
+  { to: "/notifications", label: "مركز الإشعارات", icon: Bell, permission: "notifications_view" },
+  { to: "/auto-images", label: "اقتراح صور للأصناف", icon: Sparkles, permission: "image_suggestions_view" },
+  { to: "/users", label: "إدارة المستخدمين", icon: Users, permission: "users_manage" },
+];
 
 
 export type HeaderAction = {
@@ -21,6 +24,8 @@ export type HeaderAction = {
   onClick?: () => void;
   danger?: boolean;
   highlight?: boolean;
+  /** When set, the action is hidden unless the signed-in user holds this permission. */
+  permission?: PermissionKey;
   fileInput?: { accept: string; onChange: (e: React.ChangeEvent<HTMLInputElement>) => void; disabled?: boolean };
 };
 
@@ -30,6 +35,10 @@ export function AppHeader({ title, subtitle, accent = "primary", actions = [] }:
   accent?: "primary" | "purple" | "orange" | "indigo";
   actions?: HeaderAction[];
 }) {
+  const { can, profile, signOut } = useAuth();
+  const visibleNav = NAV.filter((n) => can(n.permission));
+  const visibleActions = actions.filter((a) => !a.permission || can(a.permission));
+
   const [dark, setDark] = useState(false);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
