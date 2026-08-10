@@ -30,6 +30,7 @@ function fmt(d: string) {
 
 function MovementsPage() {
   const [moves, setMoves] = useState<StockMovement[]>([]);
+  const [names, setNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [type, setType] = useState<"all" | "in" | "out">("all");
@@ -40,7 +41,14 @@ function MovementsPage() {
   useEffect(() => {
     (async () => {
       try {
-        setMoves(await listStockMovements());
+        const rows = await listStockMovements();
+        setMoves(rows);
+        const { data } = await (supabase as any)
+          .from("materials")
+          .select("material_number,name");
+        const map: Record<string, string> = {};
+        for (const m of data ?? []) if (m?.name) map[m.material_number] = m.name;
+        setNames(map);
       } catch (e: any) {
         toast.error("فشل التحميل: " + e.message);
       } finally {
@@ -49,18 +57,25 @@ function MovementsPage() {
     })();
   }, []);
 
+  const nameOf = (m: StockMovement) => (m.material_name?.trim() || names[m.material_number] || "");
+
   const filtered = useMemo(() => {
+    const seen = new Set<string>();
     return moves.filter((m) => {
+      // Guard against duplicate log rows for the same change
+      const key = `${m.material_number}|${m.created_at}|${m.change}|${m.quantity_before}|${m.quantity_after}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
       if (focused && m.material_number !== focused) return false;
       if (type === "in" && m.change <= 0) return false;
       if (type === "out" && m.change >= 0) return false;
       const s = q.toLowerCase();
-      if (s && !m.material_number.toLowerCase().includes(s) && !(m.material_name?.toLowerCase().includes(s) ?? false)) return false;
+      if (s && !m.material_number.toLowerCase().includes(s) && !nameOf(m).toLowerCase().includes(s)) return false;
       if (from && new Date(m.created_at) < new Date(from)) return false;
       if (to && new Date(m.created_at) > new Date(to + "T23:59:59")) return false;
       return true;
     });
-  }, [moves, q, type, from, to, focused]);
+  }, [moves, q, type, from, to, focused, names]);
 
   const totals = useMemo(() => {
     const inc = filtered.filter((m) => m.change > 0).reduce((s, m) => s + m.change, 0);
