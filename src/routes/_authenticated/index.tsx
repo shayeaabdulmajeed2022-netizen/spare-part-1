@@ -210,7 +210,7 @@ function MaterialsPage() {
               const existingId = existingMap.get(data.material_number);
               if (existingId) {
                 // لا نمسح البيانات الموجودة (الرقم المصنعي/الوصف/الموقع/الاسم) عندما يكون العمود فارغًا في الملف
-                const payload: Record<string, any> = { quantity: data.quantity, material_number: data.material_number };
+                const payload: Partial<typeof data> = { quantity: data.quantity, material_number: data.material_number };
                 if (data.name) payload.name = data.name;
                 if (data.manufacturer_number) payload.manufacturer_number = data.manufacturer_number;
                 if (data.description) payload.description = data.description;
