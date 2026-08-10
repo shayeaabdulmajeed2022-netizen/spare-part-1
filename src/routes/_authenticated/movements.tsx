@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Search, ArrowUp, ArrowDown, History, Calendar, X, Download } from "lucide-react";
 import { AppHeader } from "@/components/parts/AppHeader";
 import { type StockMovement, listStockMovements } from "@/lib/parts-db";
+import { supabase } from "@/integrations/supabase/client";
 import { exportToExcel } from "@/lib/export-excel";
 import { toast } from "sonner";
 import { PermissionGate } from "@/components/parts/NoAccess";
@@ -30,6 +31,7 @@ function fmt(d: string) {
 
 function MovementsPage() {
   const [moves, setMoves] = useState<StockMovement[]>([]);
+  const [names, setNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [type, setType] = useState<"all" | "in" | "out">("all");
@@ -40,7 +42,14 @@ function MovementsPage() {
   useEffect(() => {
     (async () => {
       try {
-        setMoves(await listStockMovements());
+        const rows = await listStockMovements();
+        setMoves(rows);
+        const { data } = await (supabase as any)
+          .from("materials")
+          .select("material_number,name");
+        const map: Record<string, string> = {};
+        for (const m of data ?? []) if (m?.name) map[m.material_number] = m.name;
+        setNames(map);
       } catch (e: any) {
         toast.error("فشل التحميل: " + e.message);
       } finally {
@@ -49,18 +58,25 @@ function MovementsPage() {
     })();
   }, []);
 
+  const nameOf = (m: StockMovement) => (m.material_name?.trim() || names[m.material_number] || "");
+
   const filtered = useMemo(() => {
+    const seen = new Set<string>();
     return moves.filter((m) => {
+      // Guard against duplicate log rows for the same change
+      const key = `${m.material_number}|${m.created_at}|${m.change}|${m.quantity_before}|${m.quantity_after}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
       if (focused && m.material_number !== focused) return false;
       if (type === "in" && m.change <= 0) return false;
       if (type === "out" && m.change >= 0) return false;
       const s = q.toLowerCase();
-      if (s && !m.material_number.toLowerCase().includes(s) && !(m.material_name?.toLowerCase().includes(s) ?? false)) return false;
+      if (s && !m.material_number.toLowerCase().includes(s) && !nameOf(m).toLowerCase().includes(s)) return false;
       if (from && new Date(m.created_at) < new Date(from)) return false;
       if (to && new Date(m.created_at) > new Date(to + "T23:59:59")) return false;
       return true;
     });
-  }, [moves, q, type, from, to, focused]);
+  }, [moves, q, type, from, to, focused, names]);
 
   const totals = useMemo(() => {
     const inc = filtered.filter((m) => m.change > 0).reduce((s, m) => s + m.change, 0);
@@ -90,7 +106,7 @@ function MovementsPage() {
               const rows = filtered.map((m) => ({
                 "التاريخ": fmt(m.created_at),
                 "رقم المادة": m.material_number,
-                "الاسم": m.material_name ?? "",
+                "الاسم": nameOf(m),
                 "قبل": m.quantity_before,
                 "التغيير": m.change,
                 "بعد": m.quantity_after,
@@ -178,7 +194,7 @@ function MovementsPage() {
                     <tr key={m.id} className="border-t border-border hover:bg-muted/40">
                       <td className="px-3 py-2.5 text-xs text-muted-foreground whitespace-nowrap" dir="ltr">{fmt(m.created_at)}</td>
                       <td className="px-3 py-2.5 font-mono text-xs">{m.material_number}</td>
-                      <td className="px-3 py-2.5 text-xs line-clamp-1 max-w-[200px]">{m.material_name ?? "-"}</td>
+                      <td className="px-3 py-2.5 text-xs line-clamp-1 max-w-[200px]">{nameOf(m) || "-"}</td>
                       <td className="px-3 py-2.5 text-center text-muted-foreground">{m.quantity_before}</td>
                       <td className="px-3 py-2.5 text-center">
                         <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold ${m.change > 0 ? "bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300" : "bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300"}`}>
