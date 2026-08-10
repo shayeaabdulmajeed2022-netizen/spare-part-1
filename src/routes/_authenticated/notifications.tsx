@@ -195,7 +195,7 @@ function NotificationsPage() {
 
   const rowsForExport = () => filtered.map((n) => ({
     "النوع": TYPE_LABEL[n.type],
-    "اسم الصنف": n.material_name ?? "",
+    "اسم الصنف": n.material_name?.trim() || metas[n.material_number]?.name || "",
     "رقم الصنف": n.material_number,
     "الرقم المصنعي": metas[n.material_number]?.manufacturer_number ?? "",
     "الكمية السابقة": n.quantity_before,
@@ -420,7 +420,7 @@ th{background:#f1f5f9}tr:nth-child(even) td{background:#fafafa}</style></head><b
                       <div className="flex flex-wrap items-center gap-2">
                         <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${TYPE_COLOR[n.type]}`}>{TYPE_LABEL[n.type]}</span>
                         <Link to="/" search={{ q: n.material_number } as never} className="font-bold text-sm hover:underline">
-                          {n.material_name || n.material_number}
+                          {n.material_name?.trim() || meta?.name || n.material_number}
                         </Link>
                         {!n.read && <span className="w-2 h-2 rounded-full bg-primary" />}
                       </div>
