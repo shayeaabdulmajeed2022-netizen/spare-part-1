@@ -106,7 +106,7 @@ function MovementsPage() {
               const rows = filtered.map((m) => ({
                 "التاريخ": fmt(m.created_at),
                 "رقم المادة": m.material_number,
-                "الاسم": m.material_name ?? "",
+                "الاسم": nameOf(m),
                 "قبل": m.quantity_before,
                 "التغيير": m.change,
                 "بعد": m.quantity_after,
@@ -194,7 +194,7 @@ function MovementsPage() {
                     <tr key={m.id} className="border-t border-border hover:bg-muted/40">
                       <td className="px-3 py-2.5 text-xs text-muted-foreground whitespace-nowrap" dir="ltr">{fmt(m.created_at)}</td>
                       <td className="px-3 py-2.5 font-mono text-xs">{m.material_number}</td>
-                      <td className="px-3 py-2.5 text-xs line-clamp-1 max-w-[200px]">{m.material_name ?? "-"}</td>
+                      <td className="px-3 py-2.5 text-xs line-clamp-1 max-w-[200px]">{nameOf(m) || "-"}</td>
                       <td className="px-3 py-2.5 text-center text-muted-foreground">{m.quantity_before}</td>
                       <td className="px-3 py-2.5 text-center">
                         <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold ${m.change > 0 ? "bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300" : "bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300"}`}>
