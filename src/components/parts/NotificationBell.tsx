@@ -156,7 +156,9 @@ export function NotificationBell() {
                       className="flex-1 min-w-0"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <p className="font-semibold text-sm truncate">{n.title}</p>
+                        <p className="font-semibold text-sm truncate">{n.material_name?.trim() || meta?.name || n.title}</p>
+                        <span className="text-[10px] text-muted-foreground shrink-0">{relativeTime(n.created_at)}</span>
+                      </div>
                         <span className="text-[10px] text-muted-foreground shrink-0">{relativeTime(n.created_at)}</span>
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5 mt-1">
