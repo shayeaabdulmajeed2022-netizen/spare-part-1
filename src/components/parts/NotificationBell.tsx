@@ -159,8 +159,6 @@ export function NotificationBell() {
                         <p className="font-semibold text-sm truncate">{n.material_name?.trim() || meta?.name || n.title}</p>
                         <span className="text-[10px] text-muted-foreground shrink-0">{relativeTime(n.created_at)}</span>
                       </div>
-                        <span className="text-[10px] text-muted-foreground shrink-0">{relativeTime(n.created_at)}</span>
-                      </div>
                       <div className="flex flex-wrap items-center gap-1.5 mt-1">
                         <span className="font-mono text-[10px] rounded border border-border bg-muted/60 px-1.5 py-0.5" dir="ltr">{n.material_number}</span>
                         {meta?.manufacturer_number && (
