@@ -75,7 +75,7 @@ async function sha1(s: string): Promise<string> {
 }
 
 function HistoryPage() {
-  const search = useSearch({ from: "/history" });
+  const search = useSearch({ from: "/_authenticated/history" });
   const [movements, setMovements] = useState<Movement[]>([]);
   const [loading, setLoading] = useState(true);
   const [importing, setImporting] = useState(false);
