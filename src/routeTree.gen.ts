@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
+import { Route as AuthenticatedVisualSearchRouteImport } from './routes/_authenticated/visual-search'
 import { Route as AuthenticatedUsersRouteImport } from './routes/_authenticated/users'
 import { Route as AuthenticatedStagnantRouteImport } from './routes/_authenticated/stagnant'
 import { Route as AuthenticatedOutOfStockRouteImport } from './routes/_authenticated/out-of-stock'
@@ -35,6 +36,12 @@ const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedVisualSearchRoute =
+  AuthenticatedVisualSearchRouteImport.update({
+    id: '/visual-search',
+    path: '/visual-search',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedUsersRoute = AuthenticatedUsersRouteImport.update({
   id: '/users',
   path: '/users',
@@ -88,6 +95,7 @@ export interface FileRoutesByFullPath {
   '/out-of-stock': typeof AuthenticatedOutOfStockRoute
   '/stagnant': typeof AuthenticatedStagnantRoute
   '/users': typeof AuthenticatedUsersRoute
+  '/visual-search': typeof AuthenticatedVisualSearchRoute
 }
 export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
@@ -99,6 +107,7 @@ export interface FileRoutesByTo {
   '/out-of-stock': typeof AuthenticatedOutOfStockRoute
   '/stagnant': typeof AuthenticatedStagnantRoute
   '/users': typeof AuthenticatedUsersRoute
+  '/visual-search': typeof AuthenticatedVisualSearchRoute
   '/': typeof AuthenticatedIndexRoute
 }
 export interface FileRoutesById {
@@ -113,6 +122,7 @@ export interface FileRoutesById {
   '/_authenticated/out-of-stock': typeof AuthenticatedOutOfStockRoute
   '/_authenticated/stagnant': typeof AuthenticatedStagnantRoute
   '/_authenticated/users': typeof AuthenticatedUsersRoute
+  '/_authenticated/visual-search': typeof AuthenticatedVisualSearchRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
 }
 export interface FileRouteTypes {
@@ -128,6 +138,7 @@ export interface FileRouteTypes {
     | '/out-of-stock'
     | '/stagnant'
     | '/users'
+    | '/visual-search'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/auth'
@@ -139,6 +150,7 @@ export interface FileRouteTypes {
     | '/out-of-stock'
     | '/stagnant'
     | '/users'
+    | '/visual-search'
     | '/'
   id:
     | '__root__'
@@ -152,6 +164,7 @@ export interface FileRouteTypes {
     | '/_authenticated/out-of-stock'
     | '/_authenticated/stagnant'
     | '/_authenticated/users'
+    | '/_authenticated/visual-search'
     | '/_authenticated/'
   fileRoutesById: FileRoutesById
 }
@@ -181,6 +194,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/visual-search': {
+      id: '/_authenticated/visual-search'
+      path: '/visual-search'
+      fullPath: '/visual-search'
+      preLoaderRoute: typeof AuthenticatedVisualSearchRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/users': {
@@ -251,6 +271,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedOutOfStockRoute: typeof AuthenticatedOutOfStockRoute
   AuthenticatedStagnantRoute: typeof AuthenticatedStagnantRoute
   AuthenticatedUsersRoute: typeof AuthenticatedUsersRoute
+  AuthenticatedVisualSearchRoute: typeof AuthenticatedVisualSearchRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
 }
 
@@ -263,6 +284,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedOutOfStockRoute: AuthenticatedOutOfStockRoute,
   AuthenticatedStagnantRoute: AuthenticatedStagnantRoute,
   AuthenticatedUsersRoute: AuthenticatedUsersRoute,
+  AuthenticatedVisualSearchRoute: AuthenticatedVisualSearchRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
 }
 
@@ -276,13 +298,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
