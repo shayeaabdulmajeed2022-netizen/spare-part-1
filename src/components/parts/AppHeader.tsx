@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Package, FileText, Moon, Sun, ChevronDown, Menu, AlertTriangle, History, Sparkles, TrendingDown, Activity, Bell, Users, LogOut } from "lucide-react";
+import { Package, FileText, Moon, Sun, ChevronDown, Menu, AlertTriangle, History, Sparkles, TrendingDown, Activity, Bell, Users, LogOut, ScanSearch } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { NotificationBell } from "@/components/parts/NotificationBell";
 import { useAuth } from "@/lib/auth-context";
@@ -7,6 +7,7 @@ import type { PermissionKey } from "@/lib/permissions";
 
 const NAV: { to: string; label: string; icon: React.ComponentType<{ className?: string }>; permission: PermissionKey }[] = [
   { to: "/", label: "المواد", icon: Package, permission: "materials_view" },
+  { to: "/visual-search", label: "البحث الذكي بالصورة", icon: ScanSearch, permission: "materials_view" },
   { to: "/indents", label: "الإندنتات", icon: FileText, permission: "indents_view" },
   { to: "/out-of-stock", label: "أصناف منتهية", icon: AlertTriangle, permission: "expired_items_view" },
   { to: "/stagnant", label: "الأصناف التي لم تُصرف", icon: TrendingDown, permission: "unissued_items_view" },
