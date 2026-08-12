@@ -1,28 +1,16 @@
 /** Pure text-matching helpers for the visual (image) search feature. No side effects. */
 
-/**
- * Common OCR confusions folded in BOTH directions (letter and digit map to the
- * same canonical glyph) so "GVP-I6", "GVP-16" and "GVP-l6" all compare equal.
- */
+/** Common OCR confusions: normalize ambiguous glyphs to a canonical form. */
 const OCR_MAP: Record<string, string> = {
-  // O / 0 / Q
-  "0": "o", "q": "o",
-  // I / l / 1 / | / !
-  "1": "i", "l": "i", "|": "i", "!": "i",
-  // S / 5 / $
-  "5": "s", "$": "s",
-  // B / 8
+  "0": "o",
+  "1": "l",
+  "5": "s",
   "8": "b",
-  // Z / 2
   "2": "z",
-  // G / 6
-  "6": "g",
-  // A / @ / 4
-  "@": "a", "4": "a",
-  // T / 7
-  "7": "t",
-  // C / (
-  "(": "c",
+  "|": "l",
+  "!": "l",
+  "@": "a",
+  "$": "s",
 };
 
 const ARABIC_MAP: Record<string, string> = {
@@ -42,12 +30,11 @@ export function normalize(input: string): string {
   return s.replace(/\s+/g, " ").trim();
 }
 
-/** Aggressive form that folds OCR-confusable characters together (o/0/q, i/l/1, s/5 ...). */
+/** Aggressive form that folds OCR-confusable characters together (o/0, l/1, s/5 ...). */
 export function ocrFold(input: string): string {
   const s = normalize(input);
-  return s.replace(/[0q1l|!5$8267@4(]/g, (c) => OCR_MAP[c] ?? c);
+  return s.replace(/[01582|!@$]/g, (c) => OCR_MAP[c] ?? c);
 }
-
 
 export function tokens(input: string): string[] {
   return normalize(input).split(" ").filter((t) => t.length > 0);

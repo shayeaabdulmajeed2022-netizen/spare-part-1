@@ -22,12 +22,6 @@ export const visualSearchMaterials = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<{
     ocrText: string;
     visualDescription: string;
-    shape: string;
-    proportions: string;
-    features: string[];
-    codes: string[];
-    brands: string[];
-    colors: string[];
     tokens: string[];
     results: VisualSearchResult[];
   }> => {
@@ -65,18 +59,13 @@ export const visualSearchMaterials = createServerFn({ method: "POST" })
     const byId = new Map(items.map((i) => [i.id, i]));
 
     // 3) Image matching stage — compare against stored photos of the most plausible items.
-    //    Candidates come from OCR/codes first, then from a shape/feature description,
-    //    so a part with no readable text can still be matched by its form.
     const withImages = items.filter((i) => i.images.length > 0);
-    let imageCandidates = rankByText(withImages, analysis, 6).map((r) => r.item);
-    const shapeQuery = [analysis.shape, analysis.proportions, analysis.features.join(" "), analysis.visualDescription]
-      .filter(Boolean)
-      .join(" ");
-    if (imageCandidates.length < 8 && shapeQuery) {
-      const extra = rankItems(withImages, shapeQuery, analysis.features, 12)
+    let imageCandidates = rankByText(withImages, analysis, 5).map((r) => r.item);
+    if (imageCandidates.length < 5 && analysis.visualDescription) {
+      const extra = rankItems(withImages, analysis.visualDescription, [], 8)
         .map((r) => r.item)
         .filter((i) => !imageCandidates.some((c) => c.id === i.id));
-      imageCandidates = [...imageCandidates, ...extra].slice(0, 8);
+      imageCandidates = [...imageCandidates, ...extra].slice(0, 6);
     }
 
     const supabaseUrl = process.env['SUPABASE_URL'] ?? "";
@@ -84,15 +73,14 @@ export const visualSearchMaterials = createServerFn({ method: "POST" })
       ? await compareWithStoredImages(
           data.dataUrl,
           imageCandidates
-            .map((c) => ({ id: c.id, imageUrl: publicImageUrl(supabaseUrl, c.images[0] ?? ""), label: c.material_number }))
+            .map((c) => ({ id: c.id, imageUrl: publicImageUrl(supabaseUrl, c.images[0] ?? "") }))
             .filter((c) => !!c.imageUrl),
         )
       : {};
 
     // 4) OCR-driven textual ranking + merge.
     const textRanked = rankByText(items, analysis, 15);
-    const results = mergeResults(textRanked, imageScores, byId).slice(0, 8);
-
+    const results = mergeResults(textRanked, imageScores, byId).slice(0, 10);
 
     // 5) Attach last stock movement for the returned items (read-only).
     if (results.length) {
@@ -122,12 +110,6 @@ export const visualSearchMaterials = createServerFn({ method: "POST" })
     return {
       ocrText: analysis.ocrText,
       visualDescription: analysis.visualDescription,
-      shape: analysis.shape,
-      proportions: analysis.proportions,
-      features: analysis.features,
-      codes: analysis.codes,
-      brands: analysis.brands,
-      colors: analysis.colors,
       tokens: analysis.tokens,
       results,
     };
