@@ -122,6 +122,12 @@ export const visualSearchMaterials = createServerFn({ method: "POST" })
     return {
       ocrText: analysis.ocrText,
       visualDescription: analysis.visualDescription,
+      shape: analysis.shape,
+      proportions: analysis.proportions,
+      features: analysis.features,
+      codes: analysis.codes,
+      brands: analysis.brands,
+      colors: analysis.colors,
       tokens: analysis.tokens,
       results,
     };
