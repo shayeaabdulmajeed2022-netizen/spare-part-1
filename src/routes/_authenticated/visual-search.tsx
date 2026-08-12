@@ -197,9 +197,16 @@ function VisualSearchPage() {
         </section>
 
         {loading && (
-          <div className="bg-card border border-border rounded-2xl p-10 text-center">
+          <div className="bg-card border border-border rounded-2xl p-8 sm:p-10">
             <Loader2 className="w-8 h-8 animate-spin text-indigo-500 mx-auto" />
-            <p className="mt-3 text-sm text-muted-foreground">جارٍ مطابقة الصور وقراءة النص…</p>
+            <ul className="mt-4 space-y-2 max-w-xs mx-auto">
+              {STAGES.map((s, i) => (
+                <li key={s} className={`flex items-center gap-2 text-sm ${i <= stage ? "text-foreground font-semibold" : "text-muted-foreground/60"}`}>
+                  {i < stage ? <CheckCircle2 className="w-4 h-4 text-emerald-500" /> : <span className={`w-2 h-2 rounded-full ${i === stage ? "bg-indigo-500 animate-pulse" : "bg-muted-foreground/40"}`} />}
+                  {s}
+                </li>
+              ))}
+            </ul>
           </div>
         )}
 
@@ -207,7 +214,7 @@ function VisualSearchPage() {
         {!loading && data && (
           <section className="space-y-3">
             <h3 className="text-base font-bold text-foreground">
-              نتائج البحث {data.results.length > 0 && <span className="text-muted-foreground font-normal">({data.results.length})</span>}
+              نتائج البحث المرئي {data.results.length > 0 && <span className="text-muted-foreground font-normal">({data.results.length})</span>}
             </h3>
             {data.results.length === 0 && (
               <div className="bg-card border border-border rounded-2xl p-8 text-center text-muted-foreground">
@@ -220,23 +227,38 @@ function VisualSearchPage() {
                   <button
                     type="button"
                     onClick={() => setSelected(r)}
-                    className="w-full text-right bg-card border border-border rounded-2xl p-4 shadow-sm hover:shadow-md hover:border-indigo-400 transition flex items-center gap-4"
+                    className="w-full text-right bg-card border border-border rounded-2xl p-4 shadow-sm hover:shadow-md hover:border-indigo-400 transition flex flex-col sm:flex-row sm:items-center gap-4"
                   >
-                    <span className="w-8 h-8 shrink-0 rounded-lg bg-muted flex items-center justify-center text-sm font-bold text-muted-foreground">
-                      {idx + 1}
-                    </span>
-                    <span className="w-16 h-16 shrink-0 rounded-xl bg-muted overflow-hidden flex items-center justify-center">
-                      {r.images[0] ? (
-                        <img src={imageUrl(r.images[0])} alt={r.name} className="w-full h-full object-contain" loading="lazy" />
-                      ) : (
-                        <Package className="w-6 h-6 text-muted-foreground" />
-                      )}
+                    <span className="flex items-center gap-3 sm:contents">
+                      <span className="w-8 h-8 shrink-0 rounded-lg bg-muted flex items-center justify-center text-sm font-bold text-muted-foreground">
+                        {idx + 1}
+                      </span>
+                      <span className="w-16 h-16 shrink-0 rounded-xl bg-muted overflow-hidden flex items-center justify-center">
+                        {r.images[0] ? (
+                          <img src={imageUrl(r.images[0])} alt={r.name} className="w-full h-full object-contain" loading="lazy" />
+                        ) : (
+                          <Package className="w-6 h-6 text-muted-foreground" />
+                        )}
+                      </span>
                     </span>
                     <span className="flex-1 min-w-0">
                       <span className="block font-bold text-foreground truncate">{r.name || "بدون اسم"}</span>
                       <span className="block text-xs text-muted-foreground font-mono truncate" dir="ltr">
                         {r.material_number}{r.manufacturer_number ? ` • ${r.manufacturer_number}` : ""}
                       </span>
+                      <span className="block text-xs text-muted-foreground mt-0.5">
+                        المخزون: <b className={r.quantity > 0 ? "text-emerald-600" : "text-destructive"}>{r.quantity}</b>
+                        {r.location ? ` • الموقع: ${r.location}` : ""}
+                      </span>
+                      {r.reasons.length > 0 && (
+                        <span className="mt-1 block space-y-0.5">
+                          {r.reasons.map((reason) => (
+                            <span key={reason} className="flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400">
+                              <CheckCircle2 className="w-3 h-3" /> {reason}
+                            </span>
+                          ))}
+                        </span>
+                      )}
                       <span className="mt-1 flex flex-wrap gap-1">
                         {r.matchedFields.map((f) => (
                           <span key={f} className="text-[11px] rounded-full bg-muted px-2 py-0.5 text-muted-foreground">
@@ -245,12 +267,12 @@ function VisualSearchPage() {
                         ))}
                         {r.imageScore !== null && (
                           <span className="text-[11px] rounded-full bg-indigo-500/10 px-2 py-0.5 text-indigo-600 dark:text-indigo-400">
-                            تشابه صورة {pct(r.imageScore)}
+                            تشابه شكل {pct(r.imageScore)}
                           </span>
                         )}
                       </span>
                     </span>
-                    <span className="w-24 shrink-0 text-center">
+                    <span className="w-full sm:w-24 shrink-0 text-center">
                       <span className="block text-lg font-extrabold text-foreground">{pct(r.score)}</span>
                       <span className="mt-1 block h-1.5 w-full rounded-full bg-muted overflow-hidden">
                         <span className={`block h-full ${scoreColor(r.score)}`} style={{ width: pct(r.score) }} />
@@ -262,6 +284,7 @@ function VisualSearchPage() {
             </ol>
           </section>
         )}
+
       </main>
 
       {/* Detail card */}
