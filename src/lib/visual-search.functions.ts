@@ -22,6 +22,12 @@ export const visualSearchMaterials = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<{
     ocrText: string;
     visualDescription: string;
+    shape: string;
+    proportions: string;
+    features: string[];
+    codes: string[];
+    brands: string[];
+    colors: string[];
     tokens: string[];
     results: VisualSearchResult[];
   }> => {
