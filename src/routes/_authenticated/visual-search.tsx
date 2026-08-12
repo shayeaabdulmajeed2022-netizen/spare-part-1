@@ -47,10 +47,13 @@ const FIELD_LABELS: Record<string, string> = {
   image: "تشابه الصورة",
 };
 
+const STAGES = ["جاري تحليل الصورة...", "جاري قراءة النص...", "جاري البحث في قطع الغيار..."];
+
 function VisualSearchPage() {
   const run = useServerFn(visualSearchMaterials);
   const [preview, setPreview] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [stage, setStage] = useState(0);
   const [data, setData] = useState<SearchResponse | null>(null);
   const [selected, setSelected] = useState<ResultItem | null>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
@@ -84,6 +87,7 @@ function VisualSearchPage() {
 
   const handleFile = async (file?: File | null) => {
     if (!file) return;
+    let timer: ReturnType<typeof setInterval> | undefined;
     try {
       setSelected(null);
       setData(null);
@@ -91,15 +95,19 @@ function VisualSearchPage() {
       const small = await shrink(raw);
       setPreview(small);
       setLoading(true);
+      setStage(0);
+      timer = setInterval(() => setStage((s) => Math.min(s + 1, STAGES.length - 1)), 2500);
       const res = await run({ data: { dataUrl: small } });
       setData(res);
       if (!res.results.length) toast.info("لم يتم العثور على أصناف مشابهة");
     } catch (e: any) {
       toast.error(e?.message ?? "فشل البحث بالصورة");
     } finally {
+      if (timer) clearInterval(timer);
       setLoading(false);
     }
   };
+
 
   const reset = () => {
     setPreview(null);
