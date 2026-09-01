@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Package, FileText, Moon, Sun, ChevronDown, Menu, AlertTriangle, History, Sparkles, TrendingDown, Activity, Bell, Users, LogOut, ScanSearch } from "lucide-react";
+import { Package, FileText, Moon, Sun, ChevronDown, Menu, AlertTriangle, History, Sparkles, TrendingDown, Activity, Bell, Users, LogOut, ScanSearch, Camera } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { NotificationBell } from "@/components/parts/NotificationBell";
 import { useAuth } from "@/lib/auth-context";
