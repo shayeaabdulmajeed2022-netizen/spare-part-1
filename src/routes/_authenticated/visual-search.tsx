@@ -51,6 +51,7 @@ function VisualSearchPage() {
   const run = useServerFn(visualSearchMaterials);
   const [preview, setPreview] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [stage, setStage] = useState("");
   const [data, setData] = useState<SearchResponse | null>(null);
   const [selected, setSelected] = useState<ResultItem | null>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
@@ -197,7 +198,8 @@ function VisualSearchPage() {
         {loading && (
           <div className="bg-card border border-border rounded-2xl p-10 text-center">
             <Loader2 className="w-8 h-8 animate-spin text-indigo-500 mx-auto" />
-            <p className="mt-3 text-sm text-muted-foreground">جارٍ مطابقة الصور وقراءة النص…</p>
+            <p className="mt-3 text-sm font-semibold text-foreground">{stage || "جاري تحليل الصورة..."}</p>
+            <p className="mt-1 text-xs text-muted-foreground">الشكل والأبعاد أولاً، ثم النص — واختلاف اللون لا يمنع التطابق</p>
           </div>
         )}
 
@@ -247,8 +249,13 @@ function VisualSearchPage() {
                           </span>
                         )}
                       </span>
+                      {r.reasons.length > 0 && (
+                        <span className="mt-1 block text-[11px] leading-5 text-muted-foreground">
+                          {r.reasons.slice(0, 3).join("  ")}
+                        </span>
+                      )}
                     </span>
-                    <span className="w-24 shrink-0 text-center">
+                    <span className="w-20 sm:w-24 shrink-0 text-center">
                       <span className="block text-lg font-extrabold text-foreground">{pct(r.score)}</span>
                       <span className="mt-1 block h-1.5 w-full rounded-full bg-muted overflow-hidden">
                         <span className={`block h-full ${scoreColor(r.score)}`} style={{ width: pct(r.score) }} />
