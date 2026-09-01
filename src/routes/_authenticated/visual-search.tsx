@@ -84,6 +84,7 @@ function VisualSearchPage() {
 
   const handleFile = async (file?: File | null) => {
     if (!file) return;
+    const timers: ReturnType<typeof setTimeout>[] = [];
     try {
       setSelected(null);
       setData(null);
@@ -91,12 +92,17 @@ function VisualSearchPage() {
       const small = await shrink(raw);
       setPreview(small);
       setLoading(true);
+      setStage("جاري تحليل الصورة...");
+      timers.push(setTimeout(() => setStage("جاري قراءة النص..."), 2500));
+      timers.push(setTimeout(() => setStage("جاري البحث في قطع الغيار..."), 6000));
       const res = await run({ data: { dataUrl: small } });
       setData(res);
       if (!res.results.length) toast.info("لم يتم العثور على أصناف مشابهة");
     } catch (e: any) {
       toast.error(e?.message ?? "فشل البحث بالصورة");
     } finally {
+      timers.forEach(clearTimeout);
+      setStage("");
       setLoading(false);
     }
   };
