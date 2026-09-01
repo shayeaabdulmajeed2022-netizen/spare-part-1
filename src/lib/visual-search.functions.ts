@@ -59,10 +59,11 @@ export const visualSearchMaterials = createServerFn({ method: "POST" })
     const byId = new Map(items.map((i) => [i.id, i]));
 
     // 3) Image matching stage — compare against stored photos of the most plausible items.
+    //    Candidates come from OCR text first, then from the colour-free shape description.
     const withImages = items.filter((i) => i.images.length > 0);
-    let imageCandidates = rankByText(withImages, analysis, 5).map((r) => r.item);
-    if (imageCandidates.length < 5 && analysis.visualDescription) {
-      const extra = rankItems(withImages, analysis.visualDescription, [], 8)
+    let imageCandidates = rankByText(withImages, analysis, 6).map((r) => r.item);
+    if (imageCandidates.length < 6 && analysis.shape) {
+      const extra = rankItems(withImages, analysis.shape, analysis.tokens, 10)
         .map((r) => r.item)
         .filter((i) => !imageCandidates.some((c) => c.id === i.id));
       imageCandidates = [...imageCandidates, ...extra].slice(0, 6);
@@ -78,9 +79,9 @@ export const visualSearchMaterials = createServerFn({ method: "POST" })
         )
       : {};
 
-    // 4) OCR-driven textual ranking + merge.
+    // 4) OCR-driven textual ranking + 5) merge of image + text signals.
     const textRanked = rankByText(items, analysis, 15);
-    const results = mergeResults(textRanked, imageScores, byId).slice(0, 10);
+    const results = mergeResults(textRanked, imageScores, byId).slice(0, 5);
 
     // 5) Attach last stock movement for the returned items (read-only).
     if (results.length) {
