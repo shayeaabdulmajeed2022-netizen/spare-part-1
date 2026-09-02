@@ -100,18 +100,64 @@ async function fetchAll(table: string, orderCol = "id"): Promise<any[]> {
   return all;
 }
 
+/** Offline cache: keeps the last successful read so the app still works without internet. */
+function cacheKey(name: string) {
+  return `offline-cache:${name}`;
+}
+
+function saveCache(name: string, rows: unknown) {
+  try { localStorage.setItem(cacheKey(name), JSON.stringify({ at: Date.now(), rows })); } catch {}
+}
+
+export function readCache<T>(name: string): T[] | null {
+  try {
+    const raw = localStorage.getItem(cacheKey(name));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed?.rows) ? (parsed.rows as T[]) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function cacheTimestamp(name: string): number | null {
+  try {
+    const raw = localStorage.getItem(cacheKey(name));
+    return raw ? (JSON.parse(raw)?.at ?? null) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Read from the network; on failure (offline) fall back to the last cached snapshot. */
+async function withCache<T>(name: string, loader: () => Promise<T[]>): Promise<T[]> {
+  try {
+    const rows = await loader();
+    saveCache(name, rows);
+    return rows;
+  } catch (err) {
+    const cached = readCache<T>(name);
+    if (cached) return cached;
+    throw err;
+  }
+}
+
 export async function listMaterials(): Promise<Material[]> {
-  const rows = await fetchAll("materials");
-  return rows.map((m: any) => ({ ...m, images: normalizeImages(m.images) }));
+  return withCache("materials", async () => {
+    const rows = await fetchAll("materials");
+    return rows.map((m: any) => ({ ...m, images: normalizeImages(m.images) })) as Material[];
+  });
 }
 
 export async function listOrders(): Promise<Order[]> {
-  return await fetchAll("orders");
+  return withCache("orders", () => fetchAll("orders") as Promise<Order[]>);
 }
 
 export async function listIndents(): Promise<Indent[]> {
-  const rows = await fetchAll("indents");
-  return rows.map((i: any) => ({ ...i, images: normalizeImages(i.images) }));
+  return withCache("indents", async () => {
+    const rows = await fetchAll("indents");
+    return rows.map((i: any) => ({ ...i, images: normalizeImages(i.images) })) as Indent[];
+  });
 }
 
 export async function listStockMovements(): Promise<StockMovement[]> {

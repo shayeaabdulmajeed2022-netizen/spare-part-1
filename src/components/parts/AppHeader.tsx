@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Package, FileText, Moon, Sun, ChevronDown, Menu, AlertTriangle, History, Sparkles, TrendingDown, Activity, Bell, Users, LogOut, ScanSearch, Camera } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { NotificationBell } from "@/components/parts/NotificationBell";
+import { OfflineIndicator } from "@/components/parts/OfflineIndicator";
 import { useAuth } from "@/lib/auth-context";
 import type { PermissionKey } from "@/lib/permissions";
 
@@ -85,6 +86,7 @@ export function AppHeader({ title, subtitle, accent = "primary", actions = [] }:
           </div>
 
           <div className="flex items-center gap-2">
+            <OfflineIndicator />
             {can("notifications_view") && <NotificationBell />}
             {can("materials_view") && (
               <Link
