@@ -1,4 +1,6 @@
+import { useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { registerAppServiceWorker } from "@/lib/pwa";
 import {
   Outlet,
   Link,
