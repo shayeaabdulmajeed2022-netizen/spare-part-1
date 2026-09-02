@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { registerAppServiceWorker } from "@/lib/pwa";
+import { startOfflineQueue } from "@/lib/offline-queue";
+
 import {
   Outlet,
   Link,
@@ -131,7 +133,9 @@ function RootComponent() {
 
   useEffect(() => {
     registerAppServiceWorker();
+    startOfflineQueue();
   }, []);
+
 
 
   return (
