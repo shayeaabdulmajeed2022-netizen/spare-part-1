@@ -329,16 +329,23 @@ function MaterialsPage() {
   }
 
   async function saveEdit(m: Material) {
-    const { error } = await supabase.from("materials").update({
+    const values = {
       name: m.name, material_number: m.material_number,
       manufacturer_number: m.manufacturer_number, description: m.description,
       location: m.location, quantity: m.quantity,
-    }).eq("id", m.id);
-    if (error) { toast.error(error.message); return; }
-    toast.success("تم التحديث");
+    };
+    let applied = true;
+    try {
+      applied = await mutateOrQueue({ table: "materials", op: "update", values, match: { id: m.id }, label: `تعديل ${m.material_number}` });
+    } catch (err: any) {
+      toast.error(err?.message ?? "تعذر الحفظ");
+      return;
+    }
+    toast.success(applied ? "تم التحديث" : "لا يوجد اتصال — تم حفظ التعديل وسيُرسل تلقائياً عند عودة الإنترنت");
     const oldQty = editingOldQty;
     setEditing(null);
     await refresh();
+
     if (m.quantity > oldQty) {
       const arr = collectArrivals(
         [{ material_number: m.material_number, material_name: m.name, oldQty, newQty: m.quantity }],
