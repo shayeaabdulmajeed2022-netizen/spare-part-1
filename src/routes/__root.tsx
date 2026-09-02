@@ -131,7 +131,9 @@ function RootComponent() {
 
   useEffect(() => {
     registerAppServiceWorker();
+    startOfflineQueue();
   }, []);
+
 
 
   return (
