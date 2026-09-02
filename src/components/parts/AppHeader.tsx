@@ -86,6 +86,7 @@ export function AppHeader({ title, subtitle, accent = "primary", actions = [] }:
           </div>
 
           <div className="flex items-center gap-2">
+            <OfflineIndicator />
             {can("notifications_view") && <NotificationBell />}
             {can("materials_view") && (
               <Link
