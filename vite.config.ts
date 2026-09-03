@@ -22,8 +22,10 @@ export default defineConfig({
         filename: "sw.js",
         devOptions: { enabled: false },
         manifest: false,
+        includeAssets: ["offline.html"],
         workbox: {
-          globPatterns: ["**/*.{js,css,png,svg,webmanifest}"],
+          globPatterns: ["**/*.{js,css,png,svg,webmanifest,html}"],
+          navigateFallback: "/offline.html",
           navigateFallbackDenylist: [/^\/~oauth/, /^\/api\//, /^\/_serverFn\//],
           runtimeCaching: [
             {
