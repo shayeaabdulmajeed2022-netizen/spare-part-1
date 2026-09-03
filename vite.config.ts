@@ -34,6 +34,7 @@ export default defineConfig({
               options: {
                 cacheName: "html-navigations",
                 networkTimeoutSeconds: 5,
+                precacheFallback: { fallbackURL: "/offline.html" },
               },
             },
             {
