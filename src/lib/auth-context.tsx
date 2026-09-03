@@ -39,6 +39,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setLoading(false);
       return;
     }
+    // استخدم النسخة المحفوظة فوراً (تعمل بدون إنترنت)
+    const cached = readAuthCache(activeSession.user.id);
+    if (cached) {
+      setProfile(cached.profile);
+      setPermissions(new Set(cached.permissions));
+      setLoading(false);
+    }
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setLoading(false);
+      if (!cached) {
+        setProfile(null);
+        setPermissions(new Set());
+      }
+      return;
+    }
     try {
       const { data: prof } = await supabase.rpc("ensure_profile", {
         _username: activeSession.user.user_metadata?.["username"] ?? "",
