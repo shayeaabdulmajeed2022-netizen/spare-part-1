@@ -25,6 +25,27 @@ interface AuthState {
 
 const AuthContext = createContext<AuthState | null>(null);
 
+type AuthCache = { profile: AuthProfile | null; permissions: string[] };
+
+function authCacheKey(userId: string) {
+  return `auth-cache:${userId}`;
+}
+
+function readAuthCache(userId: string): AuthCache | null {
+  try {
+    const raw = localStorage.getItem(authCacheKey(userId));
+    return raw ? (JSON.parse(raw) as AuthCache) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeAuthCache(userId: string, value: AuthCache) {
+  try {
+    localStorage.setItem(authCacheKey(userId), JSON.stringify(value));
+  } catch {}
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [session, setSession] = useState<Session | null>(null);
