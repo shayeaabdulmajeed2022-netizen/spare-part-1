@@ -7,7 +7,9 @@ import { ProgressOverlay } from "@/components/parts/ProgressOverlay";
 import { supabase } from "@/integrations/supabase/client";
 import { type Indent, type Material, imageUrl, listIndents, listMaterials, uploadFile } from "@/lib/parts-db";
 import { exportToExcel } from "@/lib/export-excel";
+import { mutateOrQueue } from "@/lib/offline-queue";
 import { toast } from "sonner";
+
 import { PermissionGate } from "@/components/parts/NoAccess";
 
 export const Route = createFileRoute("/_authenticated/")({
