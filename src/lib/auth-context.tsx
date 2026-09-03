@@ -59,15 +59,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         _username: activeSession.user.user_metadata?.["username"] ?? "",
       });
       const row = Array.isArray(prof) ? prof[0] : prof;
-      setProfile(row ? (row as AuthProfile) : null);
+      const nextProfile = row ? (row as AuthProfile) : null;
+      setProfile(nextProfile);
       const { data: perms } = await supabase
         .from("user_permissions")
         .select("permission")
         .eq("user_id", activeSession.user.id);
-      setPermissions(new Set((perms ?? []).map((p) => p.permission)));
+      const nextPerms = (perms ?? []).map((p) => p.permission);
+      setPermissions(new Set(nextPerms));
+      writeAuthCache(activeSession.user.id, { profile: nextProfile, permissions: nextPerms });
     } catch {
-      setProfile(null);
-      setPermissions(new Set());
+      if (!cached) {
+        setProfile(null);
+        setPermissions(new Set());
+      }
     } finally {
       setLoading(false);
     }
