@@ -7,6 +7,8 @@ import { useQueueCount, flushQueue } from "@/lib/offline-queue";
 export function OfflineIndicator() {
   const [online, setOnline] = useState(true);
   const [justReconnected, setJustReconnected] = useState(false);
+  const pending = useQueueCount();
+
 
   useEffect(() => {
     setOnline(navigator.onLine);
