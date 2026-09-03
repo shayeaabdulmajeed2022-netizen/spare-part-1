@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { Wifi, WifiOff } from "lucide-react";
+import { Wifi, WifiOff, CloudUpload } from "lucide-react";
+import { useQueueCount, flushQueue } from "@/lib/offline-queue";
+
 
 /** Live online/offline badge. Shows a compact pill; expands on wider screens. */
 export function OfflineIndicator() {
