@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>غير متصل — إدارة قطع الغيار</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #0f172a;
+        color: #e2e8f0;
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        text-align: center;
+        padding: 24px;
+      }
+      .card { max-width: 380px; }
+      h1 { font-size: 20px; margin: 16px 0 8px; }
+      p { font-size: 14px; color: #94a3b8; line-height: 1.8; margin: 0 0 20px; }
+      button {
+        background: #1e3a8a;
+        color: #fff;
+        border: 0;
+        border-radius: 10px;
+        padding: 12px 22px;
+        font-size: 15px;
+        font-weight: 700;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <img src="/app-icon-192.png" alt="" width="72" height="72" />
+      <h1>لا يوجد اتصال بالإنترنت</h1>
+      <p>
+        هذه الصفحة لم تُفتح من قبل، لذلك لا توجد نسخة محفوظة منها.
+        افتح الصفحات أثناء الاتصال مرة واحدة لتصبح متاحة بدون إنترنت.
+      </p>
+      <button onclick="location.reload()">إعادة المحاولة</button>
+    </div>
+  </body>
+</html>

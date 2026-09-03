@@ -25,6 +25,27 @@ interface AuthState {
 
 const AuthContext = createContext<AuthState | null>(null);
 
+type AuthCache = { profile: AuthProfile | null; permissions: string[] };
+
+function authCacheKey(userId: string) {
+  return `auth-cache:${userId}`;
+}
+
+function readAuthCache(userId: string): AuthCache | null {
+  try {
+    const raw = localStorage.getItem(authCacheKey(userId));
+    return raw ? (JSON.parse(raw) as AuthCache) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeAuthCache(userId: string, value: AuthCache) {
+  try {
+    localStorage.setItem(authCacheKey(userId), JSON.stringify(value));
+  } catch {}
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [session, setSession] = useState<Session | null>(null);
@@ -39,20 +60,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setLoading(false);
       return;
     }
+    // استخدم النسخة المحفوظة فوراً (تعمل بدون إنترنت)
+    const cached = readAuthCache(activeSession.user.id);
+    if (cached) {
+      setProfile(cached.profile);
+      setPermissions(new Set(cached.permissions));
+      setLoading(false);
+    }
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setLoading(false);
+      if (!cached) {
+        setProfile(null);
+        setPermissions(new Set());
+      }
+      return;
+    }
     try {
       const { data: prof } = await supabase.rpc("ensure_profile", {
         _username: activeSession.user.user_metadata?.["username"] ?? "",
       });
       const row = Array.isArray(prof) ? prof[0] : prof;
-      setProfile(row ? (row as AuthProfile) : null);
+      const nextProfile = row ? (row as AuthProfile) : null;
+      setProfile(nextProfile);
       const { data: perms } = await supabase
         .from("user_permissions")
         .select("permission")
         .eq("user_id", activeSession.user.id);
-      setPermissions(new Set((perms ?? []).map((p) => p.permission)));
+      const nextPerms = (perms ?? []).map((p) => p.permission);
+      setPermissions(new Set(nextPerms));
+      writeAuthCache(activeSession.user.id, { profile: nextProfile, permissions: nextPerms });
     } catch {
-      setProfile(null);
-      setPermissions(new Set());
+      if (!cached) {
+        setProfile(null);
+        setPermissions(new Set());
+      }
     } finally {
       setLoading(false);
     }
