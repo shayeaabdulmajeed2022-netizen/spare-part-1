@@ -1,10 +1,12 @@
 import { supabase } from "@/integrations/supabase/client";
 import { useEffect, useState } from "react";
+import { getLastSync, isOffline, onLastSyncChange, patchTable, touchLastSync } from "@/lib/local-db";
 
 /**
  * Offline Queue — قائمة العمليات المؤجلة.
  * تُخزَّن العمليات محلياً عند انقطاع الاتصال وتُنفَّذ تلقائياً عند العودة.
- * كل عملية لها transaction_id فريد لمنع التكرار عند إعادة المزامنة.
+ * كل عملية لها transaction_id فريد لمنع التكرار عند إعادة المزامنة،
+ * ولا تُحذف من القائمة إلا بعد نجاح إرسالها فعلياً للخادم.
  */
 
 export type QueuedOp = {
@@ -16,12 +18,14 @@ export type QueuedOp = {
   label?: string;
   createdAt: number;
   tries: number;
+  lastError?: string;
 };
 
 const QUEUE_KEY = "offline-queue:v1";
 const DONE_KEY = "offline-queue:done:v1";
-const MAX_TRIES = 5;
-const MAX_DONE = 500;
+const MAX_DONE = 1000;
+/** حدث يُطلق بعد نجاح مزامنة أي عملية — تستخدمه الصفحات لإعادة تحميل البيانات. */
+export const QUEUE_FLUSHED_EVENT = "offline-queue:flushed";
 
 function newId(): string {
   try {
@@ -65,11 +69,18 @@ function isDone(id: string): boolean {
   return getDone().includes(id);
 }
 
-const listeners = new Set<(n: number) => void>();
+type SyncState = { pending: number; syncing: boolean; lastSync: number | null };
+const listeners = new Set<(s: SyncState) => void>();
+let syncing = false;
+let lastSyncMemo: number | null = null;
+
+function snapshot(): SyncState {
+  return { pending: getQueue().length, syncing, lastSync: lastSyncMemo };
+}
 
 function emit() {
-  const n = getQueue().length;
-  listeners.forEach((fn) => fn(n));
+  const s = snapshot();
+  listeners.forEach((fn) => fn(s));
 }
 
 function setQueue(rows: QueuedOp[]) {
@@ -77,10 +88,30 @@ function setQueue(rows: QueuedOp[]) {
   emit();
 }
 
-/** أضف عملية للقائمة المؤجلة. */
+/** طبّق العملية على النسخة المحلية فوراً حتى تظهر للمستخدم بدون انتظار الاتصال. */
+async function applyLocal(entry: QueuedOp) {
+  try {
+    await patchTable<Record<string, any>>(entry.table, (rows) => {
+      const matches = (r: Record<string, any>) =>
+        !!entry.match && Object.entries(entry.match).every(([k, v]) => String(r[k]) === String(v));
+      if (entry.op === "update") {
+        return rows.map((r) => (matches(r) ? { ...r, ...entry.values, updated_at: new Date().toISOString(), _pending: true } : r));
+      }
+      if (entry.op === "delete") return rows.filter((r) => !matches(r));
+      if (entry.op === "insert") {
+        const row = { id: -Date.now(), created_at: new Date().toISOString(), ...entry.values, _pending: true };
+        return [row, ...rows];
+      }
+      return rows;
+    });
+  } catch {}
+}
+
+/** أضف عملية للقائمة المؤجلة وطبّقها محلياً. */
 export function enqueue(op: Omit<QueuedOp, "transaction_id" | "createdAt" | "tries">): string {
   const entry: QueuedOp = { ...op, transaction_id: newId(), createdAt: Date.now(), tries: 0 };
   setQueue([...getQueue(), entry]);
+  void applyLocal(entry);
   return entry.transaction_id;
 }
 
@@ -97,32 +128,50 @@ async function apply(entry: QueuedOp): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
-let flushing = false;
-
-/** نفّذ كل العمليات المؤجلة. يتخطى أي عملية سبق تنفيذها (نفس transaction_id). */
+/**
+ * نفّذ كل العمليات المؤجلة بالترتيب.
+ * - يتخطى أي عملية سبق تنفيذها (نفس transaction_id).
+ * - تُحذف العملية من القائمة فقط بعد نجاحها؛ عند الفشل تبقى محفوظة لمحاولة لاحقة ولا تضيع.
+ */
 export async function flushQueue(): Promise<{ done: number; failed: number }> {
-  if (flushing || typeof navigator === "undefined" || !navigator.onLine) return { done: 0, failed: 0 };
-  flushing = true;
+  if (syncing || isOffline()) return { done: 0, failed: 0 };
+  const pending = getQueue();
+  if (!pending.length) return { done: 0, failed: 0 };
+  syncing = true;
+  emit();
   let done = 0;
   let failed = 0;
   try {
-    const pending = getQueue();
-    const remaining: QueuedOp[] = [];
     for (const entry of pending) {
-      if (isDone(entry.transaction_id)) continue; // منع التكرار
+      if (isDone(entry.transaction_id)) {
+        setQueue(getQueue().filter((e) => e.transaction_id !== entry.transaction_id));
+        continue;
+      }
       try {
         await apply(entry);
         markDone(entry.transaction_id);
+        // إزالة العملية فقط بعد نجاح المزامنة
+        setQueue(getQueue().filter((e) => e.transaction_id !== entry.transaction_id));
         done++;
-      } catch {
-        const tries = entry.tries + 1;
-        if (tries < MAX_TRIES) remaining.push({ ...entry, tries });
-        else failed++;
+      } catch (err: any) {
+        failed++;
+        setQueue(
+          getQueue().map((e) =>
+            e.transaction_id === entry.transaction_id
+              ? { ...e, tries: e.tries + 1, lastError: String(err?.message ?? err) }
+              : e,
+          ),
+        );
+        if (isOffline()) break;
       }
     }
-    setQueue(remaining);
+    if (done > 0) {
+      await touchLastSync();
+      if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(QUEUE_FLUSHED_EVENT, { detail: { done, failed } }));
+    }
   } finally {
-    flushing = false;
+    syncing = false;
+    emit();
   }
   return { done, failed };
 }
@@ -134,18 +183,23 @@ export async function flushQueue(): Promise<{ done: number; failed: number }> {
 export async function mutateOrQueue(
   op: Omit<QueuedOp, "transaction_id" | "createdAt" | "tries">,
 ): Promise<boolean> {
-  const entry: QueuedOp = { ...op, transaction_id: newId(), createdAt: Date.now(), tries: 0 };
-  if (typeof navigator !== "undefined" && !navigator.onLine) {
-    setQueue([...getQueue(), entry]);
+  if (isOffline()) {
+    enqueue(op);
     return false;
   }
+  // إن كانت هناك عمليات معلقة سابقة، أرسلها أولاً للحفاظ على الترتيب
+  if (getQueue().length) await flushQueue();
+  const entry: QueuedOp = { ...op, transaction_id: newId(), createdAt: Date.now(), tries: 0 };
   try {
     await apply(entry);
     markDone(entry.transaction_id);
+    await applyLocal(entry);
     return true;
-  } catch (err) {
-    if (typeof navigator !== "undefined" && !navigator.onLine) {
+  } catch (err: any) {
+    const msg = String(err?.message ?? "");
+    if (isOffline() || /fetch|network|Failed to fetch|NetworkError|timeout/i.test(msg)) {
       setQueue([...getQueue(), entry]);
+      void applyLocal(entry);
       return false;
     }
     throw err;
@@ -158,6 +212,14 @@ let started = false;
 export function startOfflineQueue() {
   if (started || typeof window === "undefined") return;
   started = true;
+  void getLastSync().then((at) => {
+    lastSyncMemo = at;
+    emit();
+  });
+  onLastSyncChange((at) => {
+    lastSyncMemo = at;
+    emit();
+  });
   const run = () => void flushQueue();
   window.addEventListener("online", run);
   window.setInterval(run, 30000);
@@ -166,14 +228,19 @@ export function startOfflineQueue() {
 
 /** عدد العمليات المؤجلة (للواجهة). */
 export function useQueueCount(): number {
-  const [count, setCount] = useState(0);
+  return useSyncState().pending;
+}
+
+/** حالة المزامنة الكاملة: المعلقة، جارية، آخر مزامنة. */
+export function useSyncState(): SyncState {
+  const [state, setState] = useState<SyncState>({ pending: 0, syncing: false, lastSync: null });
   useEffect(() => {
-    setCount(getQueue().length);
-    const fn = (n: number) => setCount(n);
-    listeners.add(fn);
+    setState(snapshot());
+    if (lastSyncMemo === null) void getLastSync().then((at) => { lastSyncMemo = at; setState(snapshot()); });
+    listeners.add(setState);
     return () => {
-      listeners.delete(fn);
+      listeners.delete(setState);
     };
   }, []);
-  return count;
+  return state;
 }
