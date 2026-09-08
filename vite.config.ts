@@ -16,41 +16,17 @@ export default defineConfig({
   vite: {
     plugins: [
       VitePWA({
-        strategies: "generateSW",
+        strategies: "injectManifest",
+        srcDir: "src",
+        filename: "sw.ts",
         registerType: "autoUpdate",
         injectRegister: null,
-        filename: "sw.js",
         devOptions: { enabled: false },
         manifest: false,
-        includeAssets: ["offline.html"],
-        workbox: {
-          globPatterns: ["**/*.{js,css,png,svg,webmanifest,html}"],
-          navigateFallback: "/offline.html",
-          navigateFallbackDenylist: [/^\/~oauth/, /^\/api\//, /^\/_serverFn\//],
-          runtimeCaching: [
-            {
-              urlPattern: ({ request }) => request.mode === "navigate",
-              handler: "NetworkFirst",
-              options: {
-                cacheName: "html-navigations",
-                networkTimeoutSeconds: 5,
-                precacheFallback: { fallbackURL: "/offline.html" },
-              },
-            },
-            {
-              urlPattern: ({ url, request }) =>
-                url.origin === self.location.origin &&
-                (request.destination === "script" ||
-                  request.destination === "style" ||
-                  request.destination === "font" ||
-                  request.destination === "image"),
-              handler: "CacheFirst",
-              options: {
-                cacheName: "static-assets",
-                expiration: { maxEntries: 300, maxAgeSeconds: 60 * 60 * 24 * 30 },
-              },
-            },
-          ],
+        includeAssets: ["offline.html", "favicon.png", "app-icon-192.png", "app-icon-512.png", "manifest.webmanifest"],
+        injectManifest: {
+          globPatterns: ["**/*.{js,css,png,svg,webmanifest,html,woff2}"],
+          maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         },
       }),
     ],
