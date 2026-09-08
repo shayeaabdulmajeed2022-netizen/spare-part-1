@@ -100,43 +100,31 @@ async function fetchAll(table: string, orderCol = "id"): Promise<any[]> {
   return all;
 }
 
-/** Offline cache: keeps the last successful read so the app still works without internet. */
-function cacheKey(name: string) {
-  return `offline-cache:${name}`;
+/**
+ * Offline-First reads:
+ * - بدون اتصال: تُعرض النسخة المحلية فوراً دون أي طلب للشبكة.
+ * - مع اتصال: يُقرأ من الخادم ثم تُحفظ نسخة محلية دائمة؛ وإن فشل الطلب تُستخدم النسخة المحلية.
+ */
+export async function readCache<T>(name: string): Promise<T[] | null> {
+  return getTable<T>(name);
 }
 
-function saveCache(name: string, rows: unknown) {
-  try { localStorage.setItem(cacheKey(name), JSON.stringify({ at: Date.now(), rows })); } catch {}
+export function cacheTimestamp(name: string): Promise<number | null> {
+  return getTableTimestamp(name);
 }
 
-export function readCache<T>(name: string): T[] | null {
-  try {
-    const raw = localStorage.getItem(cacheKey(name));
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed?.rows) ? (parsed.rows as T[]) : null;
-  } catch {
-    return null;
-  }
-}
-
-export function cacheTimestamp(name: string): number | null {
-  try {
-    const raw = localStorage.getItem(cacheKey(name));
-    return raw ? (JSON.parse(raw)?.at ?? null) : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Read from the network; on failure (offline) fall back to the last cached snapshot. */
 async function withCache<T>(name: string, loader: () => Promise<T[]>): Promise<T[]> {
+  if (isOffline()) {
+    const cached = await getTable<T>(name);
+    if (cached) return cached;
+    throw new Error("لا يوجد اتصال ولا توجد نسخة محلية محفوظة بعد");
+  }
   try {
     const rows = await loader();
-    saveCache(name, rows);
+    await setTable(name, rows);
     return rows;
   } catch (err) {
-    const cached = readCache<T>(name);
+    const cached = await getTable<T>(name);
     if (cached) return cached;
     throw err;
   }
@@ -161,5 +149,36 @@ export async function listIndents(): Promise<Indent[]> {
 }
 
 export async function listStockMovements(): Promise<StockMovement[]> {
-  return await fetchAll("stock_movements", "created_at");
+  return withCache("stock_movements", () => fetchAll("stock_movements", "created_at") as Promise<StockMovement[]>);
+}
+
+export interface HistoryMovement {
+  id: number;
+  material_number: string;
+  material_name: string | null;
+  posting_date: string;
+  quantity: number;
+  amount: number;
+}
+
+/** HISTORY (stagnant_movements) — مخزّن محلياً أيضاً. */
+export async function listHistoryMovements(): Promise<HistoryMovement[]> {
+  return withCache("stagnant_movements", async () => {
+    const pageSize = 1000;
+    let from = 0;
+    const all: HistoryMovement[] = [];
+    while (true) {
+      const { data, error } = await supabase
+        .from("stagnant_movements")
+        .select("id, material_number, material_name, posting_date, quantity, amount")
+        .order("posting_date", { ascending: false })
+        .range(from, from + pageSize - 1);
+      if (error) throw error;
+      const rows = (data ?? []) as HistoryMovement[];
+      all.push(...rows);
+      if (rows.length < pageSize) break;
+      from += pageSize;
+    }
+    return all;
+  });
 }
