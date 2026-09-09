@@ -5,9 +5,10 @@ import { Search, Package, Trash2, Upload, Edit, X, Image as ImageIcon, Menu, Che
 import { AppHeader } from "@/components/parts/AppHeader";
 import { ProgressOverlay } from "@/components/parts/ProgressOverlay";
 import { supabase } from "@/integrations/supabase/client";
-import { type Indent, type Material, imageUrl, listIndents, listMaterials, uploadFile } from "@/lib/parts-db";
+import { type Indent, type Material, imageUrl, listHistoryMovements, listIndents, listMaterials, uploadFile } from "@/lib/parts-db";
+import { warmImageCache } from "@/lib/pwa";
 import { exportToExcel } from "@/lib/export-excel";
-import { mutateOrQueue } from "@/lib/offline-queue";
+import { QUEUE_FLUSHED_EVENT, mutateOrQueue } from "@/lib/offline-queue";
 import { toast } from "sonner";
 
 import { PermissionGate } from "@/components/parts/NoAccess";
@@ -57,20 +58,7 @@ function MaterialsPage() {
   useEffect(() => {
     (async () => {
       try {
-        const pageSize = 1000;
-        let from = 0;
-        const all: { material_number: string; posting_date: string; quantity: number }[] = [];
-        while (true) {
-          const { data, error } = await supabase
-            .from("stagnant_movements")
-            .select("material_number, posting_date, quantity")
-            .range(from, from + pageSize - 1);
-          if (error) break;
-          const rows = (data ?? []) as any[];
-          all.push(...rows);
-          if (rows.length < pageSize) break;
-          from += pageSize;
-        }
+        const all = (await listHistoryMovements()) as { material_number: string; posting_date: string; quantity: number }[];
         const cutoff = new Date();
         cutoff.setFullYear(cutoff.getFullYear() - 3);
         const map = new Map<string, { moving: boolean; avg3y: number; lastDate: string | null }>();
@@ -118,13 +106,23 @@ function MaterialsPage() {
       const [m, i] = await Promise.all([listMaterials(), listIndents()]);
       setMaterials(m);
       setIndents(i);
+      // تخزين صور الأصناف محلياً لتظهر بدون إنترنت
+      warmImageCache([
+        ...m.flatMap((x) => (x.images ?? []).slice(0, 2).map((k) => imageUrl(k))),
+        ...i.flatMap((x) => (x.images ?? []).slice(0, 1).map((k) => imageUrl(k))),
+      ].filter(Boolean));
     } catch (e: any) {
       toast.error("فشل تحميل البيانات: " + e.message);
     } finally {
       setLoading(false);
     }
   }
-  useEffect(() => { refresh(); }, []);
+  useEffect(() => {
+    refresh();
+    const onFlush = () => void refresh();
+    window.addEventListener(QUEUE_FLUSHED_EVENT, onFlush);
+    return () => window.removeEventListener(QUEUE_FLUSHED_EVENT, onFlush);
+  }, []);
 
   const getMaterialIndents = (mn: string) =>
     indents.filter((i) => i.code === mn || i.name_of_materials?.toLowerCase().includes(mn.toLowerCase()));

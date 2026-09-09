@@ -6,6 +6,22 @@
 // You can pass additional config via defineConfig({ vite: { ... } }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { VitePWA } from "vite-plugin-pwa";
+import { copyFileSync, existsSync, mkdirSync } from "node:fs";
+import { resolve } from "node:path";
+
+/** ينسخ عامل الخدمة إلى مجلد الملفات العامة ليُخدم على /sw.js */
+const copyServiceWorker = {
+  name: "copy-service-worker",
+  apply: "build" as const,
+  closeBundle() {
+    const src = resolve(process.cwd(), "dist/sw.js");
+    const outDir = resolve(process.cwd(), "dist/client");
+    if (existsSync(src) && existsSync(outDir)) {
+      mkdirSync(outDir, { recursive: true });
+      copyFileSync(src, resolve(outDir, "sw.js"));
+    }
+  },
+};
 
 // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
 // @cloudflare/vite-plugin builds from this — wrangler.jsonc main alone is insufficient.
@@ -29,6 +45,7 @@ export default defineConfig({
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         },
       }),
+      copyServiceWorker,
     ],
   },
 });

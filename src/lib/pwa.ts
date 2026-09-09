@@ -41,3 +41,15 @@ export function registerAppServiceWorker() {
     void navigator.serviceWorker.register(SW_URL, { scope: "/" }).catch(() => {});
   });
 }
+
+/**
+ * اطلب من عامل الخدمة تخزين صور الأصناف محلياً حتى تظهر بدون إنترنت.
+ * يعمل فقط في النسخة المنشورة (حيث يعمل عامل الخدمة).
+ */
+export function warmImageCache(urls: string[]) {
+  if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+  if (!urls.length || (typeof navigator.onLine === "boolean" && !navigator.onLine)) return;
+  void navigator.serviceWorker.ready
+    .then((reg) => reg.active?.postMessage({ type: "CACHE_IMAGES", urls: Array.from(new Set(urls)).slice(0, 5000) }))
+    .catch(() => {});
+}

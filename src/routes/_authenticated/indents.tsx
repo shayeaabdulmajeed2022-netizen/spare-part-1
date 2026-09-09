@@ -5,6 +5,7 @@ import { Search, FileText, Trash2, Upload, Edit, X, Image as ImageIcon, Menu, Ch
 import { AppHeader } from "@/components/parts/AppHeader";
 import { ProgressOverlay } from "@/components/parts/ProgressOverlay";
 import { supabase } from "@/integrations/supabase/client";
+import { mutateOrQueue } from "@/lib/offline-queue";
 import { type Indent, imageUrl, listIndents, listMaterials, uploadFile } from "@/lib/parts-db";
 import { toast } from "sonner";
 import { PermissionGate } from "@/components/parts/NoAccess";
@@ -182,8 +183,11 @@ function IndentsPage() {
 
   async function handleDelete(id: number) {
     if (!confirm("حذف هذا الإندنت؟")) return;
-    const { error } = await supabase.from("indents").delete().eq("id", id);
-    if (error) toast.error(error.message); else { toast.success("تم الحذف"); refresh(); }
+    try {
+      const sent = await mutateOrQueue({ table: "indents", op: "delete", match: { id }, label: "حذف إندنت" });
+      toast.success(sent ? "تم الحذف" : "تم الحذف محلياً — سيُزامن عند عودة الاتصال");
+      refresh();
+    } catch (e: any) { toast.error(e.message); }
   }
 
   async function saveEdit(i: Indent) {
@@ -192,16 +196,22 @@ function IndentsPage() {
       description: i.description, name_of_materials: i.name_of_materials,
       quantity_no: i.quantity_no, sp: i.sp, pr: i.pr, status: i.status, note: i.note,
     };
-    const { error } = await supabase.from("indents").update(payload).eq("id", i.id);
-    if (error) toast.error(error.message);
-    else { toast.success("تم التحديث"); setEditing(null); refresh(); }
+    try {
+      const sent = await mutateOrQueue({ table: "indents", op: "update", values: payload, match: { id: i.id }, label: "تعديل إندنت" });
+      toast.success(sent ? "تم التحديث" : "تم الحفظ محلياً — سيُزامن عند عودة الاتصال");
+      setEditing(null);
+      refresh();
+    } catch (e: any) { toast.error(e.message); }
   }
 
   async function createNew(data: typeof EMPTY) {
     if (!data.indent_no.trim()) { toast.error("رقم الإندنت مطلوب"); return; }
-    const { error } = await supabase.from("indents").insert(data);
-    if (error) toast.error(error.message);
-    else { toast.success("تم الإضافة"); setCreating(false); refresh(); }
+    try {
+      const sent = await mutateOrQueue({ table: "indents", op: "insert", values: data, label: "إضافة إندنت" });
+      toast.success(sent ? "تم الإضافة" : "تمت الإضافة محلياً — ستُزامن عند عودة الاتصال");
+      setCreating(false);
+      refresh();
+    } catch (e: any) { toast.error(e.message); }
   }
 
   if (loading) {
