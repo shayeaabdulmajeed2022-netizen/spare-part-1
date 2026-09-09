@@ -4,6 +4,7 @@ import * as XLSX from "xlsx";
 import { Upload, Download, Search, History as HistoryIcon, TrendingUp, TrendingDown, Calendar, Package, ArrowRight, Activity, Trash2 } from "lucide-react";
 import { AppHeader } from "@/components/parts/AppHeader";
 import { supabase } from "@/integrations/supabase/client";
+import { listHistoryMovements } from "@/lib/parts-db";
 import { exportToExcel } from "@/lib/export-excel";
 import { toast } from "sonner";
 import { PermissionGate } from "@/components/parts/NoAccess";
@@ -95,22 +96,7 @@ function HistoryPage() {
   async function load() {
     setLoading(true);
     try {
-      const pageSize = 1000;
-      let from = 0;
-      const all: Movement[] = [];
-      while (true) {
-        const { data, error } = await supabase
-          .from("stagnant_movements")
-          .select("id, material_number, material_name, posting_date, quantity, amount")
-          .order("posting_date", { ascending: false })
-          .range(from, from + pageSize - 1);
-        if (error) throw error;
-        const rows = (data ?? []) as Movement[];
-        all.push(...rows);
-        if (rows.length < pageSize) break;
-        from += pageSize;
-      }
-      setMovements(all);
+      setMovements((await listHistoryMovements()) as Movement[]);
     } catch (e: any) {
       toast.error("فشل تحميل البيانات: " + e.message);
     } finally { setLoading(false); }

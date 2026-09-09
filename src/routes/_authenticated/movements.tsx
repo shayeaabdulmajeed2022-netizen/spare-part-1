@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { Search, ArrowUp, ArrowDown, History, Calendar, X, Download } from "lucide-react";
 import { AppHeader } from "@/components/parts/AppHeader";
-import { type StockMovement, listStockMovements } from "@/lib/parts-db";
+import { type StockMovement, listMaterials, listStockMovements } from "@/lib/parts-db";
 import { supabase } from "@/integrations/supabase/client";
 import { exportToExcel } from "@/lib/export-excel";
 import { toast } from "sonner";
@@ -44,11 +44,10 @@ function MovementsPage() {
       try {
         const rows = await listStockMovements();
         setMoves(rows);
-        const { data } = await (supabase as any)
-          .from("materials")
-          .select("material_number,name");
+        // أسماء الأصناف من النسخة المحلية (تعمل بدون إنترنت)
+        const mats = await listMaterials();
         const map: Record<string, string> = {};
-        for (const m of data ?? []) if (m?.name) map[m.material_number] = m.name;
+        for (const m of mats) if (m?.name) map[m.material_number] = m.name;
         setNames(map);
       } catch (e: any) {
         toast.error("فشل التحميل: " + e.message);

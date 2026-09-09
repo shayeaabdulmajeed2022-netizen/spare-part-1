@@ -36,6 +36,10 @@ function AuthPage() {
         void navigate({ to: "/", replace: true });
         return;
       }
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        if (mounted) setChecking(false);
+        return;
+      }
       const { data } = await supabase.rpc("needs_bootstrap");
       if (mounted) {
         setBootstrap(data === true);

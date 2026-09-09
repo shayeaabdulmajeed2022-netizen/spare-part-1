@@ -7,6 +7,7 @@ import { AppHeader } from "@/components/parts/AppHeader";
 import { PermissionGate } from "@/components/parts/NoAccess";
 import { imageUrl } from "@/lib/parts-db";
 import { visualSearchMaterials } from "@/lib/visual-search.functions";
+import { offlineImageSearch, offlineTextSearch } from "@/lib/offline-visual-search";
 
 export const Route = createFileRoute("/_authenticated/visual-search")({
   head: () => ({
@@ -54,6 +55,7 @@ function VisualSearchPage() {
   const [stage, setStage] = useState("");
   const [data, setData] = useState<SearchResponse | null>(null);
   const [selected, setSelected] = useState<ResultItem | null>(null);
+  const [textQuery, setTextQuery] = useState("");
   const uploadRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
 
@@ -94,6 +96,18 @@ function VisualSearchPage() {
       setPreview(small);
       setLoading(true);
       setStage("جاري تحليل الصورة...");
+      const offline = typeof navigator !== "undefined" && !navigator.onLine;
+      if (offline) {
+        setStage("بدون إنترنت — المطابقة مع الصور المحفوظة على الجهاز...");
+        const results = await offlineImageSearch(small);
+        setData({
+          ocrText: "",
+          visualDescription: "قراءة النص (OCR) غير متاحة بدون إنترنت — تمت المطابقة بالصور المحفوظة محلياً.",
+          results,
+        } as unknown as SearchResponse);
+        if (!results.length) toast.info("لا توجد صور مشابهة محفوظة — جرّب البحث بالنص أدناه");
+        return;
+      }
       timers.push(setTimeout(() => setStage("جاري قراءة النص..."), 2500));
       timers.push(setTimeout(() => setStage("جاري البحث في قطع الغيار..."), 6000));
       const res = await run({ data: { dataUrl: small } });
@@ -108,10 +122,30 @@ function VisualSearchPage() {
     }
   };
 
+  /** بحث نصي يعمل دائماً من النسخة المحفوظة على الجهاز. */
+  const handleTextSearch = async () => {
+    const q = textQuery.trim();
+    if (!q) return;
+    setLoading(true);
+    setSelected(null);
+    setStage("البحث في البيانات المحفوظة على الجهاز...");
+    try {
+      const results = await offlineTextSearch(q);
+      setData({ ocrText: q, visualDescription: "بحث نصي من البيانات المحفوظة على الجهاز.", results } as unknown as SearchResponse);
+      if (!results.length) toast.info("لا توجد نتائج مطابقة");
+    } catch (e: any) {
+      toast.error(e?.message ?? "فشل البحث");
+    } finally {
+      setStage("");
+      setLoading(false);
+    }
+  };
+
   const reset = () => {
     setPreview(null);
     setData(null);
     setSelected(null);
+    setTextQuery("");
     if (uploadRef.current) uploadRef.current.value = "";
     if (cameraRef.current) cameraRef.current.value = "";
   };
@@ -166,6 +200,26 @@ function VisualSearchPage() {
               </div>
               <input ref={uploadRef} type="file" accept="image/*" className="hidden" onChange={(e) => handleFile(e.target.files?.[0])} />
               <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => handleFile(e.target.files?.[0])} />
+
+              {/* بحث نصي يعمل حتى بدون إنترنت */}
+              <div className="flex flex-wrap gap-2 pt-1">
+                <input
+                  value={textQuery}
+                  onChange={(e) => setTextQuery(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") void handleTextSearch(); }}
+                  placeholder="أو ابحث بالنص: الاسم / رقم المادة / الرقم المصنعي (يعمل بدون إنترنت)"
+                  className="flex-1 min-w-[220px] rounded-xl border border-border bg-background px-4 py-2.5 text-sm text-foreground"
+                />
+                <button
+                  type="button"
+                  onClick={() => void handleTextSearch()}
+                  disabled={loading || !textQuery.trim()}
+                  className="inline-flex items-center gap-2 rounded-xl border border-border bg-muted px-4 py-2.5 text-sm font-semibold text-foreground hover:bg-muted/70 disabled:opacity-60"
+                >
+                  <ScanSearch className="w-4 h-4" /> بحث
+                </button>
+              </div>
+
 
               {data && (
                 <div className="rounded-xl bg-muted/50 border border-border p-4 text-sm space-y-1">

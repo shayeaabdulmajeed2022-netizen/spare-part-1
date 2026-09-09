@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { imageUrl } from "@/lib/parts-db";
+import { getTable, isOffline, setTable } from "@/lib/local-db";
 
 export interface MaterialMeta {
   material_number: string;
@@ -8,31 +9,49 @@ export interface MaterialMeta {
   image: string | null;
 }
 
-/** Fetch manufacturer number + first image for a set of material numbers. */
+function metaFromRow(row: any): MaterialMeta {
+  let images: unknown = row.images;
+  if (typeof images === "string") {
+    try { images = JSON.parse(images); } catch { images = []; }
+  }
+  const first = Array.isArray(images) && images.length ? String(images[0]) : null;
+  return {
+    material_number: row.material_number,
+    name: row.name ?? null,
+    manufacturer_number: row.manufacturer_number ?? null,
+    image: first ? imageUrl(first) : null,
+  };
+}
+
+async function metaFromLocal(numbers: string[]): Promise<Record<string, MaterialMeta>> {
+  const out: Record<string, MaterialMeta> = {};
+  const rows = (await getTable<any>("materials")) ?? [];
+  const wanted = new Set(numbers);
+  for (const row of rows) {
+    if (wanted.has(row.material_number)) out[row.material_number] = metaFromRow(row);
+  }
+  return out;
+}
+
+/** Fetch manufacturer number + first image for a set of material numbers (offline-first). */
 export async function fetchMaterialMeta(numbers: string[]): Promise<Record<string, MaterialMeta>> {
   const unique = Array.from(new Set(numbers.filter(Boolean)));
+  if (!unique.length) return {};
+  if (isOffline()) return metaFromLocal(unique);
   const out: Record<string, MaterialMeta> = {};
   const chunkSize = 200;
-  for (let i = 0; i < unique.length; i += chunkSize) {
-    const chunk = unique.slice(i, i + chunkSize);
-    const { data, error } = await (supabase as any)
-      .from("materials")
-      .select("material_number,name,manufacturer_number,images")
-      .in("material_number", chunk);
-    if (error) throw error;
-    for (const row of data ?? []) {
-      let images: unknown = row.images;
-      if (typeof images === "string") {
-        try { images = JSON.parse(images); } catch { images = []; }
-      }
-      const first = Array.isArray(images) && images.length ? String(images[0]) : null;
-      out[row.material_number] = {
-        material_number: row.material_number,
-        name: row.name ?? null,
-        manufacturer_number: row.manufacturer_number ?? null,
-        image: first ? imageUrl(first) : null,
-      };
+  try {
+    for (let i = 0; i < unique.length; i += chunkSize) {
+      const chunk = unique.slice(i, i + chunkSize);
+      const { data, error } = await (supabase as any)
+        .from("materials")
+        .select("material_number,name,manufacturer_number,images")
+        .in("material_number", chunk);
+      if (error) throw error;
+      for (const row of data ?? []) out[row.material_number] = metaFromRow(row);
     }
+  } catch {
+    return metaFromLocal(unique);
   }
   return out;
 }
@@ -93,15 +112,28 @@ export const TYPE_DOT: Record<NotificationType, string> = {
   out_of_stock: "bg-red-500",
 };
 
+/** الإشعارات المهمة تُخزَّن محلياً وتُعرض بدون إنترنت. */
 export async function listNotifications(limit = 2000): Promise<AppNotification[]> {
-  const { data, error } = await (supabase as any)
-    .from("notifications")
-    .select("*")
-    .order("created_at", { ascending: false })
-    .limit(limit);
-  if (error) throw error;
-  if (!Array.isArray(data)) throw new Error("استجابة الإشعارات غير صالحة");
-  return data.filter(isAppNotification);
+  if (isOffline()) {
+    const cached = await getTable<AppNotification>("notifications");
+    return (cached ?? []).slice(0, limit);
+  }
+  try {
+    const { data, error } = await (supabase as any)
+      .from("notifications")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(limit);
+    if (error) throw error;
+    if (!Array.isArray(data)) throw new Error("استجابة الإشعارات غير صالحة");
+    const rows = data.filter(isAppNotification);
+    await setTable("notifications", rows.slice(0, 500));
+    return rows;
+  } catch (err) {
+    const cached = await getTable<AppNotification>("notifications");
+    if (cached?.length) return cached.slice(0, limit);
+    throw err;
+  }
 }
 
 export async function countUnread(): Promise<number> {

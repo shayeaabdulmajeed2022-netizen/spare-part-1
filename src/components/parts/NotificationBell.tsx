@@ -34,14 +34,16 @@ export function NotificationBell() {
   const unread = items.filter((n) => !n.read).length;
 
   useEffect(() => {
-    listNotifications(60).then(setItems).catch(() => {});
+    const reload = () => { listNotifications(60).then(setItems).catch(() => {}); };
+    reload();
     setPerm(pushPermission());
+    window.addEventListener("online", reload);
     const unsub = subscribeNotifications((n) => {
       setItems((prev) => [n, ...prev].slice(0, 60));
       showBrowserNotification(n);
       toast(n.title, { description: n.body ?? undefined });
     });
-    return unsub;
+    return () => { window.removeEventListener("online", reload); unsub(); };
   }, []);
 
   useEffect(() => {
