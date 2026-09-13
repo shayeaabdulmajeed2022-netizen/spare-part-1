@@ -6,10 +6,10 @@
 // You can pass additional config via defineConfig({ vite: { ... } }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { VitePWA } from "vite-plugin-pwa";
-import { copyFileSync, existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-/** ينسخ عامل الخدمة إلى مجلد الملفات العامة ليُخدم على /sw.js */
+/** ينسخ عامل الخدمة إلى مجلد الملفات العامة ويصحّح مسارات الملفات المخزّنة. */
 const copyServiceWorker = {
   name: "copy-service-worker",
   apply: "build" as const,
@@ -18,7 +18,10 @@ const copyServiceWorker = {
     const outDir = resolve(process.cwd(), "dist/client");
     if (existsSync(src) && existsSync(outDir)) {
       mkdirSync(outDir, { recursive: true });
-      copyFileSync(src, resolve(outDir, "sw.js"));
+      const code = readFileSync(src, "utf8")
+        .replace(/"url":"client\//g, '"url":"/')
+        .replace(/url:"client\//g, 'url:"/');
+      writeFileSync(resolve(outDir, "sw.js"), code);
     }
   },
 };
