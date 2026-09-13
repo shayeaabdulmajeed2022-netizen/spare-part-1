@@ -37,9 +37,9 @@ export function registerAppServiceWorker() {
     void unregisterAppSw();
     return;
   }
-  window.addEventListener("load", () => {
-    void navigator.serviceWorker.register(SW_URL, { scope: "/" }).catch(() => {});
-  });
+  const go = () => { void navigator.serviceWorker.register(SW_URL, { scope: "/" }).catch(() => {}); };
+  if (document.readyState === "complete") go();
+  else window.addEventListener("load", go, { once: true });
 }
 
 /**
