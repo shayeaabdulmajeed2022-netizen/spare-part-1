@@ -19,6 +19,8 @@
  */
 
 @theme inline {
+  --font-sans: "IBM Plex Sans Arabic", "IBM Plex Sans", sans-serif;
+  --font-display: "Libre Baskerville", "IBM Plex Sans Arabic", serif;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -59,53 +61,59 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-warning: var(--warning);
+  --color-success: var(--success);
 }
 
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.129 0.042 264.695);
+  --radius: 0.5rem;
+  --background: oklch(0.9744 0.0042 236.5);
+  --foreground: oklch(0.2767 0.0388 245.2);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.129 0.042 264.695);
+  --card-foreground: oklch(0.2767 0.0388 245.2);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.129 0.042 264.695);
-  --primary: oklch(0.208 0.042 265.755);
-  --primary-foreground: oklch(0.984 0.003 247.858);
-  --secondary: oklch(0.968 0.007 247.896);
-  --secondary-foreground: oklch(0.208 0.042 265.755);
-  --muted: oklch(0.968 0.007 247.896);
-  --muted-foreground: oklch(0.554 0.046 257.417);
-  --accent: oklch(0.968 0.007 247.896);
-  --accent-foreground: oklch(0.208 0.042 265.755);
+  --popover-foreground: oklch(0.2767 0.0388 245.2);
+  --primary: oklch(0.4935 0.087 226);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.93 0.011 231);
+  --secondary-foreground: oklch(0.2767 0.0388 245.2);
+  --muted: oklch(0.95 0.005 236);
+  --muted-foreground: oklch(0.49 0.027 244);
+  --accent: oklch(0.91 0.026 226);
+  --accent-foreground: oklch(0.35 0.07 226);
+  --warning: oklch(0.7849 0.1639 77.6);
+  --success: oklch(0.55 0.12 159);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(0.929 0.013 255.508);
-  --input: oklch(0.929 0.013 255.508);
-  --ring: oklch(0.704 0.04 256.788);
+  --border: oklch(0.9 0.011 236);
+  --input: oklch(0.87 0.014 236);
+  --ring: oklch(0.4935 0.087 226);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.984 0.003 247.858);
-  --sidebar-foreground: oklch(0.129 0.042 264.695);
-  --sidebar-primary: oklch(0.208 0.042 265.755);
-  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: oklch(0.968 0.007 247.896);
-  --sidebar-accent-foreground: oklch(0.208 0.042 265.755);
-  --sidebar-border: oklch(0.929 0.013 255.508);
-  --sidebar-ring: oklch(0.704 0.04 256.788);
+  --sidebar: oklch(0.2767 0.0388 245.2);
+  --sidebar-foreground: oklch(0.89 0.01 236);
+  --sidebar-primary: oklch(0.4935 0.087 226);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.37 0.04 245);
+  --sidebar-accent-foreground: oklch(1 0 0);
+  --sidebar-border: oklch(0.39 0.025 245);
+  --sidebar-ring: oklch(0.7849 0.1639 77.6);
 }
 
 .dark {
-  --background: oklch(0.129 0.042 264.695);
+  --background: oklch(0.20 0.026 245);
   --foreground: oklch(0.984 0.003 247.858);
-  --card: oklch(0.208 0.042 265.755);
+  --card: oklch(0.265 0.032 245);
   --card-foreground: oklch(0.984 0.003 247.858);
-  --popover: oklch(0.208 0.042 265.755);
+  --popover: oklch(0.265 0.032 245);
   --popover-foreground: oklch(0.984 0.003 247.858);
-  --primary: oklch(0.929 0.013 255.508);
-  --primary-foreground: oklch(0.208 0.042 265.755);
+  --primary: oklch(0.72 0.1 226);
+  --primary-foreground: oklch(0.2 0.026 245);
+  --warning: oklch(0.7849 0.1639 77.6);
+  --success: oklch(0.75 0.13 159);
   --secondary: oklch(0.279 0.041 260.031);
   --secondary-foreground: oklch(0.984 0.003 247.858);
   --muted: oklch(0.279 0.041 260.031);
@@ -122,7 +130,7 @@
   --chart-3: oklch(0.769 0.188 70.08);
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.208 0.042 265.755);
+  --sidebar: oklch(0.16 0.025 245);
   --sidebar-foreground: oklch(0.984 0.003 247.858);
   --sidebar-primary: oklch(0.488 0.243 264.376);
   --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
@@ -130,6 +138,37 @@
   --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.551 0.027 264.364);
+}
+
+/* Shared application surfaces; page-specific data and behavior stay untouched. */
+html { font-family: var(--font-sans); }
+body { min-width: 320px; }
+html[dir="ltr"] body { direction: ltr; }
+html[dir="ltr"] body [dir="rtl"]:has(> .app-header) { direction: ltr; }
+:where(input, select, textarea) { min-width: 0; accent-color: var(--primary); }
+:where(input, select, textarea):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+input[dir="ltr"], [dir="ltr"] input { text-align: start; }
+
+.app-header { position: sticky; top: 0; z-index: 30; background: var(--card); border-bottom: 1px solid var(--border); }
+.app-sidebar { background: var(--sidebar); color: var(--sidebar-foreground); }
+.app-nav-link { border-radius: 6px; transition: background-color .18s ease, color .18s ease; }
+.app-nav-link:hover { background: var(--sidebar-accent); color: var(--sidebar-accent-foreground); }
+.app-nav-link[data-status="active"] { background: var(--sidebar-primary); color: var(--sidebar-primary-foreground); }
+.app-header ~ main { width: 100%; min-width: 0; }
+.app-header ~ main :where(article, section, table, input, select, button) { max-width: 100%; }
+.app-header ~ main article { border-radius: 8px; }
+.app-header ~ main :where(input, select, textarea) { border-radius: 6px; }
+.app-header ~ main :where(button, a) { transition-duration: .18s; }
+@media (min-width: 1024px) {
+  .app-header, .app-header ~ main { margin-inline-start: 16rem; width: calc(100% - 16rem); }
+  .app-header ~ main { max-width: none; padding-inline: clamp(1.5rem, 3vw, 3.5rem); }
+}
+@media (max-width: 639px) {
+  .app-header ~ main { padding-inline: 1rem; }
+  .app-header ~ main .grid { min-width: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-nav-link, .app-header ~ main :where(button, a) { transition: none; }
 }
 
 @layer base {
