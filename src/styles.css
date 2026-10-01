@@ -144,7 +144,6 @@
 html { font-family: var(--font-sans); }
 body { min-width: 320px; }
 html[dir="ltr"] body { direction: ltr; }
-html[dir="ltr"] body [dir="rtl"]:has(> .app-header) { direction: ltr; }
 :where(input, select, textarea) { min-width: 0; accent-color: var(--primary); }
 :where(input, select, textarea):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 input[dir="ltr"], [dir="ltr"] input { text-align: start; }
@@ -155,7 +154,7 @@ input[dir="ltr"], [dir="ltr"] input { text-align: start; }
 .app-nav-link:hover { background: var(--sidebar-accent); color: var(--sidebar-accent-foreground); }
 .app-nav-link[data-status="active"] { background: var(--sidebar-primary); color: var(--sidebar-primary-foreground); }
 .app-header ~ main { width: 100%; min-width: 0; }
-.app-header ~ main :where(article, section, table, input, select, button) { max-width: 100%; }
+.app-header ~ main :where(article, section, input, select, button) { max-width: 100%; }
 .app-header ~ main article { border-radius: 8px; }
 .app-header ~ main :where(input, select, textarea) { border-radius: 6px; }
 .app-header ~ main :where(button, a) { transition-duration: .18s; }

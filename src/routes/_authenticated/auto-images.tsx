@@ -131,7 +131,7 @@ function AutoImagesPage() {
   const pageEnd = Math.min(offset + PAGE_SIZE, total);
 
   return (
-    <div dir="rtl" className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background">
       <AppHeader
         title="اقتراح صور للأصناف"
         subtitle="مراجعة الصور المقترحة قبل الإضافة — لن تُحفظ إلا بعد الموافقة"

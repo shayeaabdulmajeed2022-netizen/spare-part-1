@@ -42,7 +42,7 @@ export const Route = createFileRoute("/_authenticated/notifications")({
 function NotificationsRouteError({ error, reset }: { error: Error; reset: () => void }) {
   const router = useRouter();
   return (
-    <div className="min-h-screen bg-background" dir="rtl">
+    <div className="min-h-screen bg-background">
       <AppHeader title="مركز الإشعارات" subtitle="تعذر فتح الصفحة" accent="indigo" />
       <main className="mx-auto flex max-w-xl flex-col items-center px-4 py-20 text-center">
         <WifiOff className="mb-4 h-12 w-12 text-destructive" />
@@ -61,7 +61,7 @@ function NotificationsRouteError({ error, reset }: { error: Error; reset: () => 
 
 function NotificationsNotFound() {
   return (
-    <div className="min-h-screen bg-background" dir="rtl">
+    <div className="min-h-screen bg-background">
       <AppHeader title="مركز الإشعارات" accent="indigo" />
       <main className="p-12 text-center text-muted-foreground">صفحة الإشعارات غير موجودة.</main>
     </div>
@@ -277,7 +277,7 @@ th{background:#f1f5f9}tr:nth-child(even) td{background:#fafafa}</style></head><b
   };
 
   return (
-    <div className="min-h-screen bg-background" dir="rtl">
+    <div className="min-h-screen bg-background">
       <AppHeader
         title="مركز الإشعارات"
         subtitle="إشعارات فورية لتغيّر كميات الأصناف مع سجل تدقيق كامل"
