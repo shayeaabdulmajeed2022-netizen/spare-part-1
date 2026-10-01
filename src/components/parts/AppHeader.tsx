@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Package, FileText, Moon, Sun, ChevronDown, Menu, AlertTriangle, History, Sparkles, TrendingDown, Activity, Bell, Users, LogOut, ScanSearch, Camera, X, Globe2, MoreHorizontal } from "lucide-react";
+import { Package, FileText, Moon, Sun, ChevronDown, Menu, AlertTriangle, History, Sparkles, TrendingDown, Activity, Bell, Users, LogOut, ScanSearch, Camera, X, Globe, MoreHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { NotificationBell } from "@/components/parts/NotificationBell";
@@ -136,7 +136,7 @@ export function AppHeader({ title, subtitle, actions = [] }: {
                 })}
               </div>}
             </div>}
-            <Button variant="ghost" size="icon" className="shrink-0" onClick={toggleLanguage} aria-label={english ? "Switch to Arabic" : "Switch to English"} title={english ? "العربية" : "English"}><Globe2 /></Button>
+            <Button variant="ghost" size="icon" className="shrink-0" onClick={toggleLanguage} aria-label={english ? "Switch to Arabic" : "Switch to English"} title={english ? "العربية" : "English"}><Globe /></Button>
             <Button variant="ghost" size="icon" className="shrink-0" onClick={toggleTheme} aria-label={english ? "Toggle color theme" : "تبديل الوضع الليلي"} title={english ? "Toggle color theme" : "تبديل الوضع الليلي"}>{dark ? <Sun /> : <Moon />}</Button>
           </div>
         </div>
