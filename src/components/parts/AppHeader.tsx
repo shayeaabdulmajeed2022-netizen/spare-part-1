@@ -40,6 +40,7 @@ export function AppHeader({ title, subtitle, actions = [] }: {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const visibleNav = NAV.filter((n) => can(n.permission));
   const visibleActions = actions.filter((a) => !a.permission || can(a.permission));
+  const translatedTitle = NAV.find((n) => n.to === pathname)?.english ?? title;
   const [dark, setDark] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
@@ -114,12 +115,12 @@ export function AppHeader({ title, subtitle, actions = [] }: {
         <aside className="app-sidebar fixed inset-y-0 start-0 z-50 w-[min(18rem,85vw)] shadow-2xl lg:hidden" aria-label={english ? "Sidebar" : "الشريط الجانبي"}>{sidebar}</aside>
       </>}
       <header className="app-header" dir={english ? "ltr" : "rtl"}>
-        <div className="mx-auto flex min-h-18 max-w-[1600px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-3">
+        <div className="mx-auto grid min-h-18 max-w-[1600px] grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-4 py-2 sm:flex sm:justify-between sm:gap-3 sm:px-6 lg:px-8">
+          <div className="contents sm:flex sm:min-w-0 sm:items-center sm:gap-3">
             <Button variant="ghost" size="icon" className="shrink-0 lg:hidden" onClick={() => setDrawerOpen(true)} aria-label={english ? "Open navigation" : "فتح القائمة"}><Menu /></Button>
-            <div className="min-w-0 py-2"><h1 className="truncate text-lg font-bold text-foreground sm:text-xl">{title}</h1>{subtitle && <p className="hidden truncate text-xs text-muted-foreground sm:block">{subtitle}</p>}</div>
+            <div className="col-span-2 row-start-2 min-w-0 pb-1 sm:col-auto sm:row-auto sm:py-2"><h1 className="truncate text-lg font-bold text-foreground sm:text-xl">{english ? translatedTitle : title}</h1>{subtitle && <p className="hidden truncate text-xs text-muted-foreground sm:block">{english ? "Spare parts management" : subtitle}</p>}</div>
           </div>
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="col-start-2 row-start-1 flex shrink-0 items-center gap-1 sm:col-auto sm:row-auto sm:gap-2">
             <OfflineIndicator />
             {can("notifications_view") && <NotificationBell />}
             {can("materials_view") && <Link to="/visual-search" aria-label={english ? "Visual search" : "البحث المرئي"} title={english ? "Visual search" : "البحث المرئي"} className="inline-flex h-9 w-9 items-center justify-center rounded-md text-primary hover:bg-accent"><Camera className="h-5 w-5" /></Link>}

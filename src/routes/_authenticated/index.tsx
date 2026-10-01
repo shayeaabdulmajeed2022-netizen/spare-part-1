@@ -595,7 +595,7 @@ function MaterialsPage() {
 
 function Stat({ label, value, color = "" }: { label: string; value: number; color?: string }) {
   return (
-    <div className="bg-card p-3 sm:p-6 rounded-xl shadow-sm border border-border">
+    <div className="bg-card p-3 sm:p-5 rounded-md shadow-sm border border-border border-t-2 border-t-primary/50">
       <p className="text-xs sm:text-sm text-muted-foreground mb-1">{label}</p>
       <p className={`text-xl sm:text-3xl font-bold ${color}`}>{value}</p>
     </div>
