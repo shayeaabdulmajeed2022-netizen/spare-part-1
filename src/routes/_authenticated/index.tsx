@@ -18,6 +18,10 @@ export const Route = createFileRoute("/_authenticated/")({
     meta: [
       { title: "إدارة المواد — قطع الغيار" },
       { name: "description", content: "كتالوج المواد والمخزون مع البحث والفلترة وإدارة الصور." },
+      { property: "og:title", content: "إدارة المواد — قطع الغيار" },
+      { property: "og:description", content: "كتالوج المواد والمخزون مع البحث والفلترة وإدارة الصور." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: () => (
@@ -414,6 +418,10 @@ function MaterialsPage() {
 
 
       <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+          <div><h2 className="text-xl font-bold text-foreground">المواد والمخزون</h2><p className="text-sm text-muted-foreground">عرض {filtered.length.toLocaleString()} من {materials.length.toLocaleString()} صنف</p></div>
+          <Link to="/out-of-stock" className="text-sm font-semibold text-primary hover:underline">الأصناف المنتهية ←</Link>
+        </div>
         <div className="relative mb-4">
           <Search className="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
           <input
@@ -421,7 +429,7 @@ function MaterialsPage() {
             placeholder="ابحث عن المواد..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pr-12 pl-4 py-3 sm:py-4 bg-card border border-input rounded-xl focus:outline-none focus:ring-2 focus:ring-ring shadow-sm text-right"
+            className="w-full ps-12 pe-4 py-3 bg-card border border-input rounded-md focus:outline-none focus:ring-2 focus:ring-ring shadow-sm text-start"
           />
         </div>
 
@@ -436,17 +444,17 @@ function MaterialsPage() {
           </select>
         </div>
 
-        <div className="grid grid-cols-3 gap-3 sm:gap-6 mt-4 sm:mt-6">
+        <div className="grid grid-cols-3 gap-2 sm:gap-4 mt-4 sm:mt-6">
           <Stat label="إجمالي" value={materials.length} />
-          <Stat label="متوفرة" value={materials.filter((m) => m.quantity > 0).length} color="text-green-600" />
-          <Stat label="منتهية" value={materials.filter((m) => m.quantity === 0).length} color="text-red-600" />
+          <Stat label="متوفرة" value={materials.filter((m) => m.quantity > 0).length} color="text-success" />
+          <Stat label="منتهية" value={materials.filter((m) => m.quantity === 0).length} color="text-destructive" />
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 mt-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5 mt-6">
           {filtered.map((m) => {
             const matIndents = getMaterialIndents(m.material_number);
             return (
-              <article key={m.id} className="bg-card rounded-xl shadow-sm border border-border overflow-hidden hover:shadow-lg transition">
+              <article key={m.id} className="bg-card rounded-md shadow-sm border border-border overflow-hidden hover:shadow-md transition">
                 {m.images.length > 0 ? (
                   <div className="relative h-48 bg-gradient-to-br from-muted to-muted/40 overflow-hidden border-b border-border">
                     <div className="flex gap-0.5 h-full overflow-x-auto snap-x snap-mandatory">
@@ -456,7 +464,7 @@ function MaterialsPage() {
                         </div>
                       ))}
                     </div>
-                    <div className="absolute top-2 right-2 px-2 py-1 bg-black/50 text-white text-xs rounded-full">{m.images.length} صورة</div>
+                    <div className="absolute top-2 right-2 px-2 py-1 bg-foreground/80 text-background text-xs rounded-md">{m.images.length} صورة</div>
                   </div>
                 ) : (
                   <div className="h-48 bg-gradient-to-br from-muted to-muted/40 flex items-center justify-center border-b border-border">
@@ -472,7 +480,7 @@ function MaterialsPage() {
                         <Link
                           to="/history"
                           search={{ material: m.material_number }}
-                          className="font-mono font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                           className="font-mono font-semibold text-primary hover:underline"
                           title="عرض حركة الصنف"
                         >
                           {m.material_number}
@@ -587,7 +595,7 @@ function MaterialsPage() {
 
 function Stat({ label, value, color = "" }: { label: string; value: number; color?: string }) {
   return (
-    <div className="bg-card p-3 sm:p-6 rounded-xl shadow-sm border border-border">
+    <div className="bg-card p-3 sm:p-5 rounded-md shadow-sm border border-border border-t-2 border-t-primary/50">
       <p className="text-xs sm:text-sm text-muted-foreground mb-1">{label}</p>
       <p className={`text-xl sm:text-3xl font-bold ${color}`}>{value}</p>
     </div>

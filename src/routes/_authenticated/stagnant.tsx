@@ -17,6 +17,9 @@ export const Route = createFileRoute("/_authenticated/stagnant")({
     meta: [
       { title: "الأصناف التي لم تُصرف — تحليل الركود" },
       { name: "description", content: "تحليل الأصناف الراكدة، لوحة معلومات، وخطة صرف 3 و 6 أشهر بناءً على معدلات الاستهلاك." },
+      { property: "og:title", content: "الأصناف التي لم تُصرف — تحليل الركود" },
+      { property: "og:description", content: "تحليل الأصناف الراكدة، لوحة معلومات، وخطة صرف 3 و 6 أشهر بناءً على معدلات الاستهلاك." },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: () => (

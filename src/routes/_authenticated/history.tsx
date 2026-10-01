@@ -14,6 +14,9 @@ export const Route = createFileRoute("/_authenticated/history")({
     meta: [
       { title: "HISTORY — أرشيف حركة الأصناف" },
       { name: "description", content: "استيراد وعرض حركات الأصناف من ملف Excel مع فلترة بالسنة والشهر." },
+      { property: "og:title", content: "HISTORY — أرشيف حركة الأصناف" },
+      { property: "og:description", content: "استيراد وعرض حركات الأصناف من ملف Excel مع فلترة بالسنة والشهر." },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   validateSearch: (s: Record<string, unknown>) => ({

@@ -151,7 +151,7 @@ function VisualSearchPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background" dir="rtl">
+    <div className="min-h-screen bg-background">
       <AppHeader
         title="البحث الذكي بالصورة"
         subtitle="ارفع صورة القطعة أو التقطها — مطابقة الصور ثم قراءة النص (OCR)"

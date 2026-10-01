@@ -15,6 +15,9 @@ export const Route = createFileRoute("/_authenticated/indents")({
     meta: [
       { title: "الإندنتات — قطع الغيار" },
       { name: "description", content: "إدارة طلبات الإندنت مع استيراد Excel ورفع الصور." },
+      { property: "og:title", content: "الإندنتات — قطع الغيار" },
+      { property: "og:description", content: "إدارة طلبات الإندنت مع استيراد Excel ورفع الصور." },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: () => (

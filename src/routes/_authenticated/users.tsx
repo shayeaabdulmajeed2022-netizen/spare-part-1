@@ -149,7 +149,7 @@ function UsersPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background" dir="rtl">
+    <div className="min-h-screen bg-background">
       <AppHeader
         title="إدارة المستخدمين"
         subtitle="الحسابات والصلاحيات"
