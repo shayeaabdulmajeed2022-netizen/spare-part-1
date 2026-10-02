@@ -16,6 +16,7 @@ export const Route = createFileRoute("/_authenticated/history")({
       { name: "description", content: "استيراد وعرض حركات الأصناف من ملف Excel مع فلترة بالسنة والشهر." },
       { property: "og:title", content: "HISTORY — أرشيف حركة الأصناف" },
       { property: "og:description", content: "استيراد وعرض حركات الأصناف من ملف Excel مع فلترة بالسنة والشهر." },
+      { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
   }),

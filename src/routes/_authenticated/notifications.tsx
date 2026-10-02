@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import {
   Bell, Search, Trash2, Check, Download, FileText, TrendingUp, TrendingDown,
@@ -39,7 +39,7 @@ export const Route = createFileRoute("/_authenticated/notifications")({
   }),
 });
 
-function NotificationsRouteError({ error, reset }: { error: Error; reset: () => void }) {
+function NotificationsRouteError({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
   return (
     <div className="min-h-screen bg-background">
@@ -47,7 +47,7 @@ function NotificationsRouteError({ error, reset }: { error: Error; reset: () => 
       <main className="mx-auto flex max-w-xl flex-col items-center px-4 py-20 text-center">
         <WifiOff className="mb-4 h-12 w-12 text-destructive" />
         <h1 className="text-xl font-bold">تعذر تحميل مركز الإشعارات</h1>
-        <p className="mt-2 text-sm text-muted-foreground">{error.message || "حدث خطأ غير متوقع. حاول مرة أخرى."}</p>
+        <p className="mt-2 text-sm text-muted-foreground">{error instanceof Error ? error.message : "حدث خطأ غير متوقع. حاول مرة أخرى."}</p>
         <button
           className="mt-6 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
           onClick={() => { void router.invalidate(); reset(); }}

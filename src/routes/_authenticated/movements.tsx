@@ -15,6 +15,7 @@ export const Route = createFileRoute("/_authenticated/movements")({
       { name: "description", content: "سجل تفصيلي لكل حركات الزيادة والنقصان في كميات المواد." },
       { property: "og:title", content: "أرشيف حركة الأصناف — قطع الغيار" },
       { property: "og:description", content: "سجل تفصيلي لكل حركات الزيادة والنقصان في كميات المواد." },
+      { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
   }),
