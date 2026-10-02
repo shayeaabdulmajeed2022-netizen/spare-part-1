@@ -16,7 +16,14 @@ export const Route = createFileRoute("/_authenticated/auto-images")({
       <AutoImagesPage />
     </PermissionGate>
   ),
-  head: () => ({ meta: [{ title: "اقتراح صور للأصناف" }] }),
+  head: () => ({ meta: [
+    { title: "اقتراح صور للأصناف — قطع الغيار" },
+    { name: "description", content: "اقتراح صور للأصناف بدون صور مع المراجعة والموافقة قبل الحفظ." },
+    { property: "og:title", content: "اقتراح صور للأصناف — قطع الغيار" },
+    { property: "og:description", content: "اقتراح صور للأصناف بدون صور مع المراجعة والموافقة قبل الحفظ." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
 });
 
 type Item = {

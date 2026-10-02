@@ -14,6 +14,7 @@ export const Route = createFileRoute("/_authenticated/out-of-stock")({
       { name: "description", content: "قائمة المواد التي انتهت كميتها مع حالة الإندنت المرتبط بكل صنف." },
       { property: "og:title", content: "أصناف منتهية — قطع الغيار" },
       { property: "og:description", content: "قائمة المواد التي انتهت كميتها مع حالة الإندنت المرتبط بكل صنف." },
+      { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
   }),
