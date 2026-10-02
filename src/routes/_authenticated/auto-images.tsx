@@ -161,8 +161,8 @@ function AutoImagesPage() {
               </>
             )}
           </div>
-          <div className="flex items-center gap-2">
-            <div className="flex items-center rounded-lg border border-border overflow-hidden text-xs font-semibold">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <div className="flex min-w-0 max-w-full items-center rounded-lg border border-border overflow-hidden text-xs font-semibold">
               {([
                 { k: "auto", label: "تلقائي" },
                 { k: "web", label: "🌐 الويب فقط" },
@@ -171,7 +171,7 @@ function AutoImagesPage() {
                 <button
                   key={opt.k}
                   onClick={() => setMode(opt.k)}
-                  className={`px-3 py-2 ${mode === opt.k ? "bg-primary text-primary-foreground" : "bg-muted hover:bg-muted/70"}`}
+                  className={`min-w-0 px-2 py-2 sm:px-3 ${mode === opt.k ? "bg-primary text-primary-foreground" : "bg-muted hover:bg-muted/70"}`}
                 >
                   {opt.label}
                 </button>
@@ -180,14 +180,14 @@ function AutoImagesPage() {
             <button
               disabled={loading || offset === 0}
               onClick={() => loadPage(Math.max(0, offset - PAGE_SIZE))}
-              className="flex items-center gap-1 px-3 py-2 rounded-lg bg-muted hover:bg-muted/70 text-sm font-semibold disabled:opacity-40"
+              className="flex items-center gap-1 px-2 py-2 sm:px-3 rounded-lg bg-muted hover:bg-muted/70 text-sm font-semibold disabled:opacity-40"
             >
               <ChevronRight className="w-4 h-4" /> السابق
             </button>
             <button
               disabled={loading || pageEnd >= total}
               onClick={() => loadPage(offset + PAGE_SIZE)}
-              className="flex items-center gap-1 px-3 py-2 rounded-lg bg-muted hover:bg-muted/70 text-sm font-semibold disabled:opacity-40"
+              className="flex items-center gap-1 px-2 py-2 sm:px-3 rounded-lg bg-muted hover:bg-muted/70 text-sm font-semibold disabled:opacity-40"
             >
               التالي <ChevronLeft className="w-4 h-4" />
             </button>
