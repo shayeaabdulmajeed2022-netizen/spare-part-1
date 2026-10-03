@@ -16,6 +16,8 @@ export type Database = {
     Tables: {
       indents: {
         Row: {
+          actual_qty: number | null
+          baseline_qty: number | null
           code: string | null
           created_at: string
           description: string | null
@@ -24,14 +26,22 @@ export type Database = {
           indent_no: string
           name_of_materials: string | null
           note: string | null
+          notified_qty: number
           ordered_date: string | null
           pr: string | null
           quantity_no: number
           sp: string | null
           status: string | null
+          supplied: boolean
+          supplied_at: string | null
+          supplied_by: string | null
+          supplied_qty: number | null
+          supply_status: string | null
           updated_at: string
         }
         Insert: {
+          actual_qty?: number | null
+          baseline_qty?: number | null
           code?: string | null
           created_at?: string
           description?: string | null
@@ -40,14 +50,22 @@ export type Database = {
           indent_no: string
           name_of_materials?: string | null
           note?: string | null
+          notified_qty?: number
           ordered_date?: string | null
           pr?: string | null
           quantity_no?: number
           sp?: string | null
           status?: string | null
+          supplied?: boolean
+          supplied_at?: string | null
+          supplied_by?: string | null
+          supplied_qty?: number | null
+          supply_status?: string | null
           updated_at?: string
         }
         Update: {
+          actual_qty?: number | null
+          baseline_qty?: number | null
           code?: string | null
           created_at?: string
           description?: string | null
@@ -56,11 +74,17 @@ export type Database = {
           indent_no?: string
           name_of_materials?: string | null
           note?: string | null
+          notified_qty?: number
           ordered_date?: string | null
           pr?: string | null
           quantity_no?: number
           sp?: string | null
           status?: string | null
+          supplied?: boolean
+          supplied_at?: string | null
+          supplied_by?: string | null
+          supplied_qty?: number | null
+          supply_status?: string | null
           updated_at?: string
         }
         Relationships: []
