@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
-import { Search, FileText, Trash2, Upload, Edit, X, Image as ImageIcon, Menu, ChevronDown, Plus, LayoutGrid, List } from "lucide-react";
+import { Search, FileText, Trash2, Upload, Edit, X, Image as ImageIcon, Menu, ChevronDown, Plus, LayoutGrid, List, PackageCheck, Truck, Undo2 } from "lucide-react";
+import { useAuth } from "@/lib/auth-context";
 import { AppHeader } from "@/components/parts/AppHeader";
 import { ProgressOverlay } from "@/components/parts/ProgressOverlay";
 import { supabase } from "@/integrations/supabase/client";
@@ -53,9 +54,25 @@ function formatDate(dateStr: string | null) {
   return isNaN(d.getTime()) ? dateStr : d.toLocaleDateString("en-GB");
 }
 
+type SupplyStatus = "partial" | "complete" | "over";
+const SUPPLY_LABEL: Record<SupplyStatus, string> = { partial: "توريد جزئي", complete: "مكتمل", over: "توريد زائد" };
+const SUPPLY_CLS: Record<SupplyStatus, string> = {
+  partial: "bg-warning/15 text-warning-foreground border-warning/40",
+  complete: "bg-success/15 text-success border-success/40",
+  over: "bg-primary/15 text-primary border-primary/40",
+};
+function statusFor(requested: number, supplied: number): SupplyStatus {
+  if (requested > 0 && supplied > requested) return "over";
+  if (supplied >= requested) return "complete";
+  return "partial";
+}
+
 function IndentsPage() {
+  const { profile } = useAuth();
+  const [tab, setTab] = useState<"active" | "supply">("active");
   const [indents, setIndents] = useState<Indent[]>([]);
   const [materialImages, setMaterialImages] = useState<Record<string, string[]>>({});
+  const [materialInfo, setMaterialInfo] = useState<Record<string, { qty: number; name: string; mfr: string | null }>>({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -72,12 +89,16 @@ function IndentsPage() {
       const [ind, mats] = await Promise.all([listIndents(), listMaterials()]);
       setIndents(ind);
       const map: Record<string, string[]> = {};
+      const info: Record<string, { qty: number; name: string; mfr: string | null }> = {};
       for (const m of mats) {
-        if (m.images && m.images.length > 0 && m.material_number) {
-          map[String(m.material_number).trim()] = m.images;
-        }
+        const key = String(m.material_number ?? "").trim();
+        if (!key) continue;
+        if (m.images && m.images.length > 0) map[key] = m.images;
+        const prev = info[key];
+        info[key] = { qty: (prev?.qty ?? 0) + (m.quantity || 0), name: m.name, mfr: m.manufacturer_number || prev?.mfr || null };
       }
       setMaterialImages(map);
+      setMaterialInfo(info);
     } catch (e: any) {
       toast.error("فشل التحميل: " + e.message);
     } finally {
@@ -85,6 +106,62 @@ function IndentsPage() {
     }
   }
   useEffect(() => { refresh(); }, []);
+
+  // Supply tracking derived live from materials quantity vs baseline at indent creation
+  function supplyOf(i: Indent) {
+    const code = (i.code || "").trim();
+    const current = code ? (materialInfo[code]?.qty ?? 0) : 0;
+    const baseline = i.baseline_qty ?? current;
+    const supplied = Math.max(0, current - baseline);
+    return { current, baseline, supplied, requested: i.quantity_no || 0 };
+  }
+
+  const activeIndents = useMemo(() => indents.filter((i) => !i.supplied), [indents]);
+  const suppliedIndents = useMemo(
+    () => indents.filter((i) => i.supplied).sort((a, b) => (b.supplied_at || "").localeCompare(a.supplied_at || "")),
+    [indents],
+  );
+  const newArrivals = useMemo(
+    () => activeIndents.filter((i) => { const s = supplyOf(i); return s.supplied > 0 && s.supplied > (i.notified_qty ?? 0); }),
+    [activeIndents, materialInfo],
+  );
+
+  async function snoozeArrival(i: Indent) {
+    const s = supplyOf(i);
+    try {
+      await mutateOrQueue({ table: "indents", op: "update", values: { notified_qty: s.supplied }, match: { id: i.id }, label: "تأجيل إشعار توريد" });
+      setIndents((prev) => prev.map((x) => (x.id === i.id ? { ...x, notified_qty: s.supplied } : x)));
+    } catch (e: any) { toast.error(e.message); }
+  }
+
+  async function confirmSupply(i: Indent) {
+    const s = supplyOf(i);
+    if (s.supplied <= 0) { toast.error("لا توجد كمية موردة بعد إنشاء الإندنت"); return; }
+    const status = statusFor(s.requested, s.supplied);
+    const values = {
+      supplied: true,
+      supplied_qty: s.supplied,
+      actual_qty: s.current,
+      supply_status: status,
+      supplied_at: new Date().toISOString(),
+      supplied_by: profile?.full_name || profile?.username || profile?.email || null,
+      notified_qty: s.supplied,
+    };
+    try {
+      const sent = await mutateOrQueue({ table: "indents", op: "update", values, match: { id: i.id }, label: "تأكيد توريد" });
+      setIndents((prev) => prev.map((x) => (x.id === i.id ? { ...x, ...values } : x)));
+      toast.success(`${SUPPLY_LABEL[status]} — ${s.supplied} من ${s.requested}${sent ? "" : " (ستُزامن لاحقاً)"}`);
+    } catch (e: any) { toast.error(e.message); }
+  }
+
+  async function restoreIndent(i: Indent) {
+    if (!confirm("إعادة الإندنت إلى القائمة النشطة؟")) return;
+    const values = { supplied: false, supply_status: null, supplied_at: null, supplied_by: null, supplied_qty: null, actual_qty: null };
+    try {
+      await mutateOrQueue({ table: "indents", op: "update", values, match: { id: i.id }, label: "إرجاع إندنت" });
+      setIndents((prev) => prev.map((x) => (x.id === i.id ? { ...x, ...values } : x)));
+    } catch (e: any) { toast.error(e.message); }
+  }
 
   // Merge: indent.images + matched material images (by code = material_number)
   function imagesFor(i: Indent): string[] {
@@ -108,18 +185,30 @@ function IndentsPage() {
     [indents],
   );
 
-  const filtered = indents.filter((i) => {
-    const q = searchQuery.toLowerCase();
-    const matches =
-      i.indent_no.toLowerCase().includes(q) ||
-      (i.code?.toLowerCase().includes(q) ?? false) ||
-      (i.name_of_materials?.toLowerCase().includes(q) ?? false) ||
-      (i.description?.toLowerCase().includes(q) ?? false);
-    if (!matches) return false;
+  const q = searchQuery.toLowerCase();
+  const matchesQ = (i: Indent) =>
+    i.indent_no.toLowerCase().includes(q) ||
+    (i.code?.toLowerCase().includes(q) ?? false) ||
+    (i.name_of_materials?.toLowerCase().includes(q) ?? false) ||
+    (i.description?.toLowerCase().includes(q) ?? false);
+  const filtered = activeIndents.filter((i) => {
+    if (!matchesQ(i)) return false;
     if (filterStatus && i.status !== filterStatus) return false;
     if (filterSP && i.sp !== filterSP) return false;
     return true;
   });
+  const filteredSupplied = suppliedIndents.filter(matchesQ);
+
+  function SupplyLine({ i }: { i: Indent }) {
+    const s = supplyOf(i);
+    return (
+      <div className="grid grid-cols-3 gap-2 text-center text-xs rounded-lg border border-border bg-muted/40 p-2 mb-3">
+        <div><p className="text-muted-foreground">المطلوب</p><p className="font-bold text-sm">{s.requested}</p></div>
+        <div><p className="text-muted-foreground">الفعلي الآن</p><p className="font-bold text-sm">{i.code ? s.current : "-"}</p></div>
+        <div><p className="text-muted-foreground">المورَّد</p><p className={`font-bold text-sm ${s.supplied > 0 ? "text-success" : ""}`}>{s.supplied}</p></div>
+      </div>
+    );
+  }
 
   async function handleExcelImport(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -240,6 +329,39 @@ function IndentsPage() {
 
 
       <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div className="inline-flex bg-card border border-border rounded-xl p-1 shadow-sm mb-4">
+          <button onClick={() => setTab("active")} className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition ${tab === "active" ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-foreground"}`}>
+            <FileText className="w-4 h-4" /> الإندنتات ({activeIndents.length})
+          </button>
+          <button onClick={() => setTab("supply")} className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition ${tab === "supply" ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-foreground"}`}>
+            <Truck className="w-4 h-4" /> توريد ({suppliedIndents.length})
+          </button>
+        </div>
+
+        {tab === "active" && newArrivals.length > 0 && (
+          <div className="mb-4 rounded-xl border border-success/40 bg-success/10 p-4 space-y-2">
+            <p className="font-bold flex items-center gap-2 text-success"><PackageCheck className="w-5 h-5" /> إشعار توريد جديد</p>
+            {newArrivals.map((i) => {
+              const s = supplyOf(i);
+              const full = s.supplied >= s.requested;
+              return (
+                <div key={i.id} className="flex flex-wrap items-center gap-2 justify-between bg-card rounded-lg border border-border p-2 text-sm">
+                  <span className="min-w-0">
+                    <b>{i.indent_no}</b> — {i.name_of_materials || i.code}:{" "}
+                    {s.supplied > s.requested ? `توريد زائد ${s.supplied} من ${s.requested}` : full ? `تم توريد كامل الطلب (${s.requested})` : `توريد ${s.supplied} من ${s.requested}`}
+                  </span>
+                  <span className="flex gap-2">
+                    <button onClick={() => confirmSupply(i)} className="px-3 py-1.5 rounded-lg bg-success text-primary-foreground font-semibold">تأكيد التوريد</button>
+                    <button onClick={() => snoozeArrival(i)} className="px-3 py-1.5 rounded-lg bg-muted font-semibold">لاحقاً</button>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {tab === "active" ? (
+        <>
         <div className="relative mb-4">
           <Search className="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
           <input
@@ -326,7 +448,13 @@ function IndentsPage() {
                   </div>
                   {i.description && <p className="text-xs text-muted-foreground line-clamp-2 mb-3"><span className="font-semibold">الوصف:</span> {i.description}</p>}
                   {i.note && <p className="text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 rounded-lg p-2 mb-3 line-clamp-2"><span className="font-semibold">ملاحظة:</span> {i.note}</p>}
+                  <SupplyLine i={i} />
                   <div className="flex gap-2">
+                    {supplyOf(i).supplied > 0 && (
+                      <button onClick={() => confirmSupply(i)} className="flex items-center justify-center gap-1 px-3 py-2 bg-success/15 text-success rounded-lg hover:bg-success/25 font-semibold text-sm">
+                        <PackageCheck className="w-4 h-4" /> توريد
+                      </button>
+                    )}
                     <button onClick={() => setEditing(i)} className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-primary text-primary-foreground rounded-lg hover:opacity-90 font-semibold text-sm">
                       <Edit className="w-4 h-4" /> تحرير
                     </button>
@@ -373,7 +501,7 @@ function IndentsPage() {
                       <td className="px-3 py-2 whitespace-nowrap">{i.code || "-"}</td>
                       <td className="px-3 py-2 max-w-[220px] truncate">{i.name_of_materials || "-"}</td>
                       <td className="px-3 py-2 whitespace-nowrap">{formatDate(i.ordered_date)}</td>
-                      <td className="px-3 py-2">{i.quantity_no || "-"}</td>
+                      <td className="px-3 py-2 whitespace-nowrap">{(() => { const s = supplyOf(i); return <span><b>{s.requested}</b> / فعلي {i.code ? s.current : "-"}{s.supplied > 0 && <span className="text-success font-semibold"> · ورد {s.supplied}</span>}</span>; })()}</td>
                       <td className="px-3 py-2">{i.sp || "-"}</td>
                       <td className="px-3 py-2">{i.pr || "-"}</td>
                       <td className="px-3 py-2">
@@ -381,6 +509,7 @@ function IndentsPage() {
                       </td>
                       <td className="px-3 py-2">
                         <div className="flex gap-1">
+                          {supplyOf(i).supplied > 0 && <button onClick={() => confirmSupply(i)} title="تأكيد التوريد" className="p-2 bg-success/15 text-success rounded-lg hover:bg-success/25"><PackageCheck className="w-4 h-4" /></button>}
                           <button onClick={() => setEditing(i)} className="p-2 bg-primary/10 text-primary rounded-lg hover:bg-primary/20"><Edit className="w-4 h-4" /></button>
                           <button onClick={() => handleDelete(i.id)} className="p-2 bg-destructive/10 text-destructive rounded-lg hover:bg-destructive/20"><Trash2 className="w-4 h-4" /></button>
                         </div>
@@ -399,6 +528,60 @@ function IndentsPage() {
             <FileText className="w-16 h-16 text-muted-foreground opacity-30 mx-auto mb-4" />
             <p className="text-muted-foreground text-lg">لا توجد إندنتات</p>
             <p className="text-sm text-muted-foreground mt-2">قم بإضافة إندنت أو استيراد Excel</p>
+          </div>
+        )}
+        </>
+        ) : (
+          <div className="bg-card rounded-xl shadow-sm border border-border overflow-hidden mt-2">
+            <div className="grid grid-cols-3 gap-3 p-4 border-b border-border">
+              <Stat label="توريد جزئي" value={suppliedIndents.filter((i) => i.supply_status === "partial").length} />
+              <Stat label="مكتمل" value={suppliedIndents.filter((i) => i.supply_status === "complete").length} />
+              <Stat label="توريد زائد" value={suppliedIndents.filter((i) => i.supply_status === "over").length} />
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm text-right">
+                <thead className="bg-muted/60 text-xs">
+                  <tr>
+                    {["رقم الإندنت", "الصنف", "الصورة", "Material No.", "Manufacturer No.", "الكمية المطلوبة", "الكمية الموردة", "المتبقي", "الفعلي الآن", "تاريخ التوريد", "المستخدم", "الحالة", ""].map((h) => (
+                      <th key={h} className="px-3 py-3 whitespace-nowrap">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredSupplied.map((i) => {
+                    const code = (i.code || "").trim();
+                    const mat = code ? materialInfo[code] : undefined;
+                    const imgs = imagesFor(i);
+                    const req = i.quantity_no || 0;
+                    const sup = i.supplied_qty ?? 0;
+                    const st = (i.supply_status as SupplyStatus) || statusFor(req, sup);
+                    return (
+                      <tr key={i.id} className="border-t border-border hover:bg-muted/40">
+                        <td className="px-3 py-2 font-bold text-primary whitespace-nowrap">{i.indent_no}</td>
+                        <td className="px-3 py-2 max-w-[220px] truncate">{mat?.name || i.name_of_materials || "-"}</td>
+                        <td className="px-3 py-2">
+                          {imgs.length > 0 ? <img src={imageUrl(imgs[0])} alt="" className="w-12 h-12 object-cover rounded-lg border border-border" loading="lazy" />
+                            : <div className="w-12 h-12 rounded-lg bg-muted flex items-center justify-center"><FileText className="w-5 h-5 text-muted-foreground opacity-50" /></div>}
+                        </td>
+                        <td className="px-3 py-2 whitespace-nowrap" dir="ltr">{i.code || "-"}</td>
+                        <td className="px-3 py-2 whitespace-nowrap" dir="ltr">{mat?.mfr || "-"}</td>
+                        <td className="px-3 py-2 font-semibold">{req}</td>
+                        <td className="px-3 py-2 font-semibold text-success">{sup}</td>
+                        <td className="px-3 py-2 font-semibold">{Math.max(0, req - sup)}</td>
+                        <td className="px-3 py-2">{mat ? mat.qty : (i.actual_qty ?? "-")}</td>
+                        <td className="px-3 py-2 whitespace-nowrap" dir="ltr">{i.supplied_at ? new Date(i.supplied_at).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" }) : "-"}</td>
+                        <td className="px-3 py-2 whitespace-nowrap">{i.supplied_by || "-"}</td>
+                        <td className="px-3 py-2"><span className={`px-2 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap ${SUPPLY_CLS[st]}`}>{SUPPLY_LABEL[st]}</span></td>
+                        <td className="px-3 py-2">
+                          <button onClick={() => restoreIndent(i)} title="إرجاع للإندنتات" className="p-2 bg-muted rounded-lg hover:bg-muted/70"><Undo2 className="w-4 h-4" /></button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            {filteredSupplied.length === 0 && <p className="text-center text-muted-foreground py-12">لا توجد عمليات توريد مؤكدة بعد</p>}
           </div>
         )}
       </main>
