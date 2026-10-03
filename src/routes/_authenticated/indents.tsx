@@ -351,7 +351,7 @@ function IndentsPage() {
                     {s.supplied > s.requested ? `توريد زائد ${s.supplied} من ${s.requested}` : full ? `تم توريد كامل الطلب (${s.requested})` : `توريد ${s.supplied} من ${s.requested}`}
                   </span>
                   <span className="flex gap-2">
-                    <button onClick={() => confirmSupply(i)} className="px-3 py-1.5 rounded-lg bg-success text-success-foreground font-semibold">تأكيد التوريد</button>
+                    <button onClick={() => confirmSupply(i)} className="px-3 py-1.5 rounded-lg bg-success text-primary-foreground font-semibold">تأكيد التوريد</button>
                     <button onClick={() => snoozeArrival(i)} className="px-3 py-1.5 rounded-lg bg-muted font-semibold">لاحقاً</button>
                   </span>
                 </div>
