@@ -38,6 +38,14 @@ export interface Indent {
   status: string | null;
   note: string | null;
   images: string[];
+  baseline_qty?: number | null;
+  notified_qty?: number;
+  supplied?: boolean;
+  supplied_qty?: number | null;
+  actual_qty?: number | null;
+  supply_status?: string | null;
+  supplied_at?: string | null;
+  supplied_by?: string | null;
   created_at: string;
   updated_at: string;
 }

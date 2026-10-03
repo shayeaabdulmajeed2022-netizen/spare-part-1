@@ -53,9 +53,25 @@ function formatDate(dateStr: string | null) {
   return isNaN(d.getTime()) ? dateStr : d.toLocaleDateString("en-GB");
 }
 
+type SupplyStatus = "partial" | "complete" | "over";
+const SUPPLY_LABEL: Record<SupplyStatus, string> = { partial: "توريد جزئي", complete: "مكتمل", over: "توريد زائد" };
+const SUPPLY_CLS: Record<SupplyStatus, string> = {
+  partial: "bg-warning/15 text-warning-foreground border-warning/40",
+  complete: "bg-success/15 text-success border-success/40",
+  over: "bg-primary/15 text-primary border-primary/40",
+};
+function statusFor(requested: number, supplied: number): SupplyStatus {
+  if (requested > 0 && supplied > requested) return "over";
+  if (supplied >= requested) return "complete";
+  return "partial";
+}
+
 function IndentsPage() {
+  const { profile, can } = useAuth();
+  const [tab, setTab] = useState<"active" | "supply">("active");
   const [indents, setIndents] = useState<Indent[]>([]);
   const [materialImages, setMaterialImages] = useState<Record<string, string[]>>({});
+  const [materialInfo, setMaterialInfo] = useState<Record<string, { qty: number; name: string; mfr: string | null }>>({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -72,12 +88,16 @@ function IndentsPage() {
       const [ind, mats] = await Promise.all([listIndents(), listMaterials()]);
       setIndents(ind);
       const map: Record<string, string[]> = {};
+      const info: Record<string, { qty: number; name: string; mfr: string | null }> = {};
       for (const m of mats) {
-        if (m.images && m.images.length > 0 && m.material_number) {
-          map[String(m.material_number).trim()] = m.images;
-        }
+        const key = String(m.material_number ?? "").trim();
+        if (!key) continue;
+        if (m.images && m.images.length > 0) map[key] = m.images;
+        const prev = info[key];
+        info[key] = { qty: (prev?.qty ?? 0) + (m.quantity || 0), name: m.name, mfr: m.manufacturer_number || prev?.mfr || null };
       }
       setMaterialImages(map);
+      setMaterialInfo(info);
     } catch (e: any) {
       toast.error("فشل التحميل: " + e.message);
     } finally {
@@ -85,6 +105,62 @@ function IndentsPage() {
     }
   }
   useEffect(() => { refresh(); }, []);
+
+  // Supply tracking derived live from materials quantity vs baseline at indent creation
+  function supplyOf(i: Indent) {
+    const code = (i.code || "").trim();
+    const current = code ? (materialInfo[code]?.qty ?? 0) : 0;
+    const baseline = i.baseline_qty ?? current;
+    const supplied = Math.max(0, current - baseline);
+    return { current, baseline, supplied, requested: i.quantity_no || 0 };
+  }
+
+  const activeIndents = useMemo(() => indents.filter((i) => !i.supplied), [indents]);
+  const suppliedIndents = useMemo(
+    () => indents.filter((i) => i.supplied).sort((a, b) => (b.supplied_at || "").localeCompare(a.supplied_at || "")),
+    [indents],
+  );
+  const newArrivals = useMemo(
+    () => activeIndents.filter((i) => { const s = supplyOf(i); return s.supplied > 0 && s.supplied > (i.notified_qty ?? 0); }),
+    [activeIndents, materialInfo],
+  );
+
+  async function snoozeArrival(i: Indent) {
+    const s = supplyOf(i);
+    try {
+      await mutateOrQueue({ table: "indents", op: "update", values: { notified_qty: s.supplied }, match: { id: i.id }, label: "تأجيل إشعار توريد" });
+      setIndents((prev) => prev.map((x) => (x.id === i.id ? { ...x, notified_qty: s.supplied } : x)));
+    } catch (e: any) { toast.error(e.message); }
+  }
+
+  async function confirmSupply(i: Indent) {
+    const s = supplyOf(i);
+    if (s.supplied <= 0) { toast.error("لا توجد كمية موردة بعد إنشاء الإندنت"); return; }
+    const status = statusFor(s.requested, s.supplied);
+    const values = {
+      supplied: true,
+      supplied_qty: s.supplied,
+      actual_qty: s.current,
+      supply_status: status,
+      supplied_at: new Date().toISOString(),
+      supplied_by: profile?.full_name || profile?.username || profile?.email || null,
+      notified_qty: s.supplied,
+    };
+    try {
+      const sent = await mutateOrQueue({ table: "indents", op: "update", values, match: { id: i.id }, label: "تأكيد توريد" });
+      setIndents((prev) => prev.map((x) => (x.id === i.id ? { ...x, ...values } : x)));
+      toast.success(`${SUPPLY_LABEL[status]} — ${s.supplied} من ${s.requested}${sent ? "" : " (ستُزامن لاحقاً)"}`);
+    } catch (e: any) { toast.error(e.message); }
+  }
+
+  async function restoreIndent(i: Indent) {
+    if (!confirm("إعادة الإندنت إلى القائمة النشطة؟")) return;
+    const values = { supplied: false, supply_status: null, supplied_at: null, supplied_by: null, supplied_qty: null, actual_qty: null };
+    try {
+      await mutateOrQueue({ table: "indents", op: "update", values, match: { id: i.id }, label: "إرجاع إندنت" });
+      setIndents((prev) => prev.map((x) => (x.id === i.id ? { ...x, ...values } : x)));
+    } catch (e: any) { toast.error(e.message); }
+  }
 
   // Merge: indent.images + matched material images (by code = material_number)
   function imagesFor(i: Indent): string[] {
@@ -108,18 +184,30 @@ function IndentsPage() {
     [indents],
   );
 
-  const filtered = indents.filter((i) => {
-    const q = searchQuery.toLowerCase();
-    const matches =
-      i.indent_no.toLowerCase().includes(q) ||
-      (i.code?.toLowerCase().includes(q) ?? false) ||
-      (i.name_of_materials?.toLowerCase().includes(q) ?? false) ||
-      (i.description?.toLowerCase().includes(q) ?? false);
-    if (!matches) return false;
+  const q = searchQuery.toLowerCase();
+  const matchesQ = (i: Indent) =>
+    i.indent_no.toLowerCase().includes(q) ||
+    (i.code?.toLowerCase().includes(q) ?? false) ||
+    (i.name_of_materials?.toLowerCase().includes(q) ?? false) ||
+    (i.description?.toLowerCase().includes(q) ?? false);
+  const filtered = activeIndents.filter((i) => {
+    if (!matchesQ(i)) return false;
     if (filterStatus && i.status !== filterStatus) return false;
     if (filterSP && i.sp !== filterSP) return false;
     return true;
   });
+  const filteredSupplied = suppliedIndents.filter(matchesQ);
+
+  function SupplyLine({ i }: { i: Indent }) {
+    const s = supplyOf(i);
+    return (
+      <div className="grid grid-cols-3 gap-2 text-center text-xs rounded-lg border border-border bg-muted/40 p-2 mb-3">
+        <div><p className="text-muted-foreground">المطلوب</p><p className="font-bold text-sm">{s.requested}</p></div>
+        <div><p className="text-muted-foreground">الفعلي الآن</p><p className="font-bold text-sm">{i.code ? s.current : "-"}</p></div>
+        <div><p className="text-muted-foreground">المورَّد</p><p className={`font-bold text-sm ${s.supplied > 0 ? "text-success" : ""}`}>{s.supplied}</p></div>
+      </div>
+    );
+  }
 
   async function handleExcelImport(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
