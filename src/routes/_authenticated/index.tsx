@@ -1,3 +1,4 @@
+import { useAuth } from "@/lib/auth-context";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
@@ -56,6 +57,7 @@ function MaterialsPage() {
   const [showBatch, setShowBatch] = useState(false);
   const [batchImages, setBatchImages] = useState<File[]>([]);
   const [progress, setProgress] = useState<{ label: string; current: number; total: number } | null>(null);
+  const { profile } = useAuth();
   const [arrivals, setArrivals] = useState<{ indent: Indent; material_number: string; material_name: string; oldQty: number; newQty: number }[]>([]);
   const [movementStats, setMovementStats] = useState<Map<string, { moving: boolean; avg3y: number; lastDate: string | null }>>(new Map());
 
