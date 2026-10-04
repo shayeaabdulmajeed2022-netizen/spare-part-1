@@ -578,9 +578,19 @@ function MaterialsPage() {
           items={arrivals}
           onClose={() => setArrivals([])}
           onDelete={async (indentId) => {
-            const { error } = await supabase.from("indents").delete().eq("id", indentId);
+            const a = arrivals.find((x) => x.indent.id === indentId);
+            const ind = a?.indent;
+            const base = ind?.baseline_qty ?? a?.oldQty ?? 0;
+            const sup = Math.max(0, (a?.newQty ?? 0) - base);
+            const req = ind?.quantity_no || 0;
+            const status = req > 0 && sup > req ? "over" : sup >= req ? "complete" : "partial";
+            const { error } = await supabase.from("indents").update({
+              supplied: true, supplied_qty: sup, actual_qty: a?.newQty ?? null, supply_status: status,
+              supplied_at: new Date().toISOString(), supplied_by: profile?.full_name || profile?.username || profile?.email || null,
+              notified_qty: Math.min(ind?.notified_qty ?? 0, sup),
+            }).eq("id", indentId);
             if (error) { toast.error(error.message); return; }
-            toast.success("تم حذف الإندنت");
+            toast.success("تم نقل الإندنت إلى التوريد");
             setArrivals((prev) => prev.filter((a) => a.indent.id !== indentId));
             refresh();
           }}
@@ -731,7 +741,7 @@ function ArrivalsModal({ items, onClose, onDelete, onKeep }: {
         <div className="border-b border-border px-6 py-4 flex items-center justify-between sticky top-0 bg-card">
           <div>
             <h2 className="text-xl sm:text-2xl font-bold">قطع وصلت — مراجعة الإندنتات</h2>
-            <p className="text-xs sm:text-sm text-muted-foreground mt-1">زادت الكمية لقطع لها إندنتات مفتوحة. هل تريد حذف الإندنت أو إبقاءه؟</p>
+            <p className="text-xs sm:text-sm text-muted-foreground mt-1">زادت الكمية لقطع لها إندنتات مفتوحة. هل تريد نقل الإندنت إلى التوريد أو إبقاءه؟</p>
           </div>
           <button onClick={onClose} className="p-2 hover:bg-muted rounded-lg"><X className="w-6 h-6" /></button>
         </div>
@@ -760,7 +770,7 @@ function ArrivalsModal({ items, onClose, onDelete, onKeep }: {
               </div>
               <div className="flex gap-2">
                 <button onClick={() => onDelete(a.indent.id)} className="flex-1 px-4 py-2 bg-destructive text-white rounded-lg hover:opacity-90 text-sm font-semibold">
-                  حذف الإندنت (وصلت)
+                  تأكيد التوريد (نقل إلى التوريد)
                 </button>
                 <button onClick={() => onKeep(a.indent.id)} className="flex-1 px-4 py-2 bg-muted text-foreground rounded-lg hover:bg-muted/80 text-sm font-semibold">
                   إبقاء الإندنت
