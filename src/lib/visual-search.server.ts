@@ -169,6 +169,17 @@ export function publicImageUrl(supabaseUrl: string, key: string): string {
 export async function compareWithStoredImages(
   dataUrl: string,
   candidates: { id: number; imageUrl: string }[],
+  batchSize = 8,
+): Promise<Record<number, ImageMatch>> {
+  const batches: { id: number; imageUrl: string }[][] = [];
+  for (let i = 0; i < candidates.length; i += batchSize) batches.push(candidates.slice(i, i + batchSize));
+  const parts = await Promise.all(batches.map((b) => compareBatch(dataUrl, b)));
+  return Object.assign({}, ...parts);
+}
+
+async function compareBatch(
+  dataUrl: string,
+  candidates: { id: number; imageUrl: string }[],
 ): Promise<Record<number, ImageMatch>> {
   if (!candidates.length) return {};
   const content: any[] = [
@@ -177,8 +188,11 @@ export async function compareWithStoredImages(
       text:
         "IMAGE A is a photo of an unknown spare part. The following numbered images are stored catalog photos of known parts.\n" +
         "Decide for each candidate whether it is the SAME part as IMAGE A, judging ONLY by:\n" +
-        "1. overall shape, 2. dimensions/proportions/geometry, 3. distinctive details (terminals, knobs, mounting, housing style), " +
-        "4. printed text/codes visible on the part.\n" +
+        "1. overall shape and silhouette, 2. engineering design and geometry, 3. apparent dimensions and proportions, " +
+        "4. openings, holes and slots, 5. screws, bolts, terminals and connectors, 6. arrangement/layout of components, " +
+        "7. distinctive features (knobs, mounting feet, housing style), 8. visible marks and symbols, 9. printed text (auxiliary only).\n" +
+        "Be robust to: different camera angle, lighting, background, scale inside the frame, distance, partial view of the part, " +
+        "and a stored photo that looks different from the new photo. Text is NOT required — a part with no visible text must still be matched by shape.\n" +
         "CRITICAL RULE: colour differences must be IGNORED. The same part may be photographed black, white, grey or any other colour, " +
         "or under different lighting. Never lower a score because the colour differs, and never raise a score merely because the colour matches.\n" +
         'Return ONLY JSON: {"scores":[{"id":<candidate id>,"shape":<0-100>,"details":<0-100>,"text":<0-100>,"similarity":<0-100 overall, colour-free>,' +
@@ -257,11 +271,12 @@ export function mergeResults(
     const imageScore = image?.score ?? null;
     let combined: number;
     if (imageScore === null) combined = textScore;
-    else if (textScore === 0) combined = imageScore * 0.85;
+    else if (textScore === 0) combined = imageScore; // pure visual match — no text required
     else {
       // Text (OCR / part numbers) is the strongest identity signal, shape confirms it.
-      combined = Math.min(1, textScore * 0.65 + imageScore * 0.45);
-      combined = Math.max(combined, textScore, imageScore * 0.9);
+      // Visual similarity is primary; OCR/text is an auxiliary boost.
+      combined = Math.min(1, imageScore * 0.7 + textScore * 0.4);
+      combined = Math.max(combined, imageScore, textScore * 0.85);
     }
 
     const reasons: string[] = [];
@@ -298,7 +313,7 @@ export function mergeResults(
     const id = Number(idStr);
     if (map.has(id)) continue;
     const item = byId.get(id);
-    if (item && match.score >= 0.35) put(item, 0, match, ["image"]);
+    if (item && match.score >= 0.3) put(item, 0, match, ["image"]);
   }
 
   return Array.from(map.values()).sort((a, b) => b.score - a.score);

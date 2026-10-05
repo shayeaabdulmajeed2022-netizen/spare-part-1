@@ -60,14 +60,23 @@ export const visualSearchMaterials = createServerFn({ method: "POST" })
 
     // 3) Image matching stage — compare against stored photos of the most plausible items.
     //    Candidates come from OCR text first, then from the colour-free shape description.
+    // Visual candidates do NOT depend on text: text hits first, then shape-described
+    // matches, then the rest of the photographed catalog (capped), all compared visually.
     const withImages = items.filter((i) => i.images.length > 0);
-    let imageCandidates = rankByText(withImages, analysis, 6).map((r) => r.item);
-    if (imageCandidates.length < 6 && analysis.shape) {
-      const extra = rankItems(withImages, analysis.shape, analysis.tokens, 10)
-        .map((r) => r.item)
-        .filter((i) => !imageCandidates.some((c) => c.id === i.id));
-      imageCandidates = [...imageCandidates, ...extra].slice(0, 6);
+    const MAX = 48;
+    const picked = new Map<number, VisualCandidate>();
+    for (const r of rankByText(withImages, analysis, 10)) picked.set(r.item.id, r.item);
+    if (analysis.shape) {
+      for (const r of rankItems(withImages, analysis.shape, analysis.tokens, 16)) {
+        if (picked.size >= MAX) break;
+        picked.set(r.item.id, r.item);
+      }
     }
+    for (const i of withImages) {
+      if (picked.size >= MAX) break;
+      picked.set(i.id, i);
+    }
+    const imageCandidates = Array.from(picked.values());
 
     const supabaseUrl = process.env['SUPABASE_URL'] ?? "";
     const imageScores = supabaseUrl

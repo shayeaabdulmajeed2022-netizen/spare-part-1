@@ -265,7 +265,7 @@ function VisualSearchPage() {
             </h3>
             {data.results.length === 0 && (
               <div className="bg-card border border-border rounded-2xl p-8 text-center text-muted-foreground">
-                لم يتم العثور على أصناف مطابقة. جرّب صورة أوضح تُظهر الكتابة على القطعة.
+                لم يتم العثور على أصناف مشابهة. جرّب صورة أوضح للقطعة كاملة.
               </div>
             )}
             <ol className="space-y-3">
@@ -290,6 +290,13 @@ function VisualSearchPage() {
                       <span className="block font-bold text-foreground truncate">{r.name || "بدون اسم"}</span>
                       <span className="block text-xs text-muted-foreground font-mono truncate" dir="ltr">
                         {r.material_number}{r.manufacturer_number ? ` • ${r.manufacturer_number}` : ""}
+                      </span>
+                      {r.description && (
+                        <span className="block text-xs text-muted-foreground line-clamp-2">{r.description}</span>
+                      )}
+                      <span className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs">
+                        <span className="inline-flex items-center gap-1 text-muted-foreground"><MapPin className="w-3 h-3" />{r.location || "—"}</span>
+                        <span className={`inline-flex items-center gap-1 font-semibold ${r.quantity > 0 ? "text-success" : "text-destructive"}`}><Package className="w-3 h-3" />الكمية: {r.quantity}</span>
                       </span>
                       <span className="mt-1 flex flex-wrap gap-1">
                         {r.matchedFields.map((f) => (
