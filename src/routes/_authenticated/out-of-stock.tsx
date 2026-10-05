@@ -6,6 +6,10 @@ import { type Indent, type Material, imageUrl, listIndents, listMaterials } from
 import { exportToExcel } from "@/lib/export-excel";
 import { toast } from "sonner";
 import { PermissionGate } from "@/components/parts/NoAccess";
+import { OrdersTab, type MaterialOrder } from "@/components/parts/OrdersTab";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/lib/auth-context";
+import { ShoppingCart } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/out-of-stock")({
   head: () => ({
@@ -39,6 +43,28 @@ function OutOfStockPage() {
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<"all" | "open" | "none">("all");
+  const [tab, setTab] = useState<"items" | "orders">("items");
+  const [orders, setOrders] = useState<MaterialOrder[]>([]);
+  const { profile } = useAuth();
+  const userName = profile?.full_name || profile?.username || "";
+
+  async function loadOrders() {
+    const { data, error } = await supabase.from("material_orders").select("*").order("created_at", { ascending: false });
+    if (!error) setOrders((data ?? []) as MaterialOrder[]);
+  }
+  useEffect(() => { loadOrders(); }, []);
+  const orderedNos = useMemo(() => new Set(orders.map((o) => o.material_number.trim())), [orders]);
+
+  async function addToOrders(m: Material) {
+    const no = m.material_number.trim();
+    if (orderedNos.has(no)) { toast.info("هذا الصنف موجود بالفعل في الطلبات"); return; }
+    const { error } = await supabase.from("material_orders").insert({ material_number: no, requested_qty: 1, added_by: userName });
+    if (error) {
+      if (error.code === "23505") toast.info("هذا الصنف موجود بالفعل في الطلبات");
+      else toast.error("فشلت الإضافة: " + error.message);
+    } else toast.success("أُضيف إلى الطلبات");
+    loadOrders();
+  }
 
   useEffect(() => {
     (async () => {
@@ -118,6 +144,14 @@ function OutOfStockPage() {
       />
 
       <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div className="mb-5 flex gap-2 border-b border-border">
+          {([["items", `أصناف منتهية (${zero.length})`], ["orders", `الطلبات (${orders.length})`]] as const).map(([k, l]) => (
+            <button key={k} onClick={() => setTab(k)} className={`-mb-px border-b-2 px-4 py-2 text-sm font-semibold ${tab === k ? "border-primary text-primary" : "border-transparent text-muted-foreground"}`}>{l}</button>
+          ))}
+        </div>
+        {tab === "orders" ? (
+          <OrdersTab orders={orders} materials={materials} user={userName} onChange={loadOrders} />
+        ) : (<>
         <div className="relative mb-4">
           <Search className="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
           <input
@@ -179,12 +213,22 @@ function OutOfStockPage() {
                         </div>
                       )}
                     </div>
+                    {orderedNos.has(m.material_number.trim()) ? (
+                      <button onClick={() => { toast.info("هذا الصنف موجود بالفعل في الطلبات"); setTab("orders"); }} className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-success/40 bg-success/10 px-3 py-2 text-sm font-semibold text-success">
+                        <CheckCircle2 className="h-4 w-4" /> موجود في الطلبات
+                      </button>
+                    ) : (
+                      <button onClick={() => addToOrders(m)} className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90">
+                        <ShoppingCart className="h-4 w-4" /> إضافة إلى الطلبات
+                      </button>
+                    )}
                   </div>
                 </article>
               );
             })}
           </div>
         )}
+        </>)}
       </main>
     </div>
   );

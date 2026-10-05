@@ -89,6 +89,42 @@ export type Database = {
         }
         Relationships: []
       }
+      material_orders: {
+        Row: {
+          added_by: string | null
+          confirmed_at: string | null
+          confirmed_by: string | null
+          created_at: string
+          id: number
+          material_number: string
+          requested_qty: number
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          added_by?: string | null
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          created_at?: string
+          id?: number
+          material_number: string
+          requested_qty?: number
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          added_by?: string | null
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          created_at?: string
+          id?: number
+          material_number?: string
+          requested_qty?: number
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       materials: {
         Row: {
           created_at: string

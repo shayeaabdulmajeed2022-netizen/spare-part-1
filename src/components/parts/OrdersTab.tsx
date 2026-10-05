@@ -1,0 +1,161 @@
+import { useMemo, useState } from "react";
+import { CheckCircle2, LayoutGrid, List, Package, RotateCcw, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { type Material, imageUrl } from "@/lib/parts-db";
+
+export type MaterialOrder = {
+  id: number;
+  material_number: string;
+  requested_qty: number;
+  status: string;
+  added_by: string | null;
+  confirmed_by: string | null;
+  confirmed_at: string | null;
+  created_at: string;
+};
+
+const fmt = (d?: string | null) =>
+  d ? new Date(d).toLocaleString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
+
+export function OrdersTab({ orders, materials, user, onChange }: {
+  orders: MaterialOrder[];
+  materials: Material[];
+  user: string;
+  onChange: () => void;
+}) {
+  const [view, setView] = useState<"grid" | "list">("grid");
+  const [filter, setFilter] = useState<"all" | "not_ordered" | "ordered">("all");
+  const byNo = useMemo(() => {
+    const m = new Map<string, Material>();
+    for (const x of materials) m.set(x.material_number.trim(), x);
+    return m;
+  }, [materials]);
+
+  const rows = orders.filter((o) => filter === "all" || o.status === filter);
+  const orderedCount = orders.filter((o) => o.status === "ordered").length;
+
+  async function setStatus(o: MaterialOrder, ordered: boolean) {
+    const { error } = await supabase.from("material_orders").update(
+      ordered
+        ? { status: "ordered", confirmed_by: user, confirmed_at: new Date().toISOString() }
+        : { status: "not_ordered", confirmed_by: null, confirmed_at: null },
+    ).eq("id", o.id);
+    if (error) return toast.error("فشل التحديث: " + error.message);
+    toast.success(ordered ? "تم تأكيد الطلب" : "أُعيدت الحالة إلى «لم يتم الطلب»");
+    onChange();
+  }
+  async function setQty(o: MaterialOrder, q: number) {
+    if (!Number.isFinite(q) || q < 1 || q === o.requested_qty) return;
+    const { error } = await supabase.from("material_orders").update({ requested_qty: q }).eq("id", o.id);
+    if (error) return toast.error(error.message);
+    onChange();
+  }
+  async function remove(o: MaterialOrder) {
+    if (!confirm("إزالة هذا الصنف من الطلبات؟ (لن يُحذف من الأصناف المنتهية)")) return;
+    const { error } = await supabase.from("material_orders").delete().eq("id", o.id);
+    if (error) return toast.error(error.message);
+    onChange();
+  }
+
+  const Badge = ({ o }: { o: MaterialOrder }) => (
+    <span className={`inline-block rounded-full border px-2 py-0.5 text-[11px] font-bold ${o.status === "ordered" ? "bg-success/15 text-success border-success/40" : "bg-warning/15 text-warning-foreground border-warning/40"}`}>
+      {o.status === "ordered" ? "تم الطلب" : "لم يتم الطلب"}
+    </span>
+  );
+  const Action = ({ o }: { o: MaterialOrder }) =>
+    o.status === "ordered" ? (
+      <button onClick={() => setStatus(o, false)} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-xs font-semibold hover:bg-muted">
+        <RotateCcw className="h-3.5 w-3.5" /> إرجاع إلى «لم يتم الطلب»
+      </button>
+    ) : (
+      <button onClick={() => setStatus(o, true)} className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-90">
+        <CheckCircle2 className="h-3.5 w-3.5" /> تأكيد أنه تم الطلب
+      </button>
+    );
+  const QtyInput = ({ o }: { o: MaterialOrder }) => (
+    <input type="number" min={1} defaultValue={o.requested_qty} onBlur={(e) => setQty(o, Number(e.target.value))}
+      className="w-16 rounded border border-input bg-background px-1 py-0.5 text-center text-sm" aria-label="الكمية المطلوبة" />
+  );
+
+  return (
+    <div>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2 text-sm">
+          {([["all", `الكل (${orders.length})`], ["not_ordered", `لم يتم الطلب (${orders.length - orderedCount})`], ["ordered", `تم الطلب (${orderedCount})`]] as const).map(([k, l]) => (
+            <button key={k} onClick={() => setFilter(k)} className={`rounded-lg border px-3 py-1.5 ${filter === k ? "border-primary bg-primary/10 font-bold text-primary" : "border-border bg-card"}`}>{l}</button>
+          ))}
+        </div>
+        <div className="flex rounded-lg border border-border bg-card p-0.5">
+          <button onClick={() => setView("grid")} className={`inline-flex items-center gap-1 rounded-md px-3 py-1.5 text-sm ${view === "grid" ? "bg-primary text-primary-foreground" : ""}`}><LayoutGrid className="h-4 w-4" />شبكة</button>
+          <button onClick={() => setView("list")} className={`inline-flex items-center gap-1 rounded-md px-3 py-1.5 text-sm ${view === "list" ? "bg-primary text-primary-foreground" : ""}`}><List className="h-4 w-4" />قائمة</button>
+        </div>
+      </div>
+
+      {rows.length === 0 ? (
+        <div className="rounded-xl border border-border bg-card p-12 text-center text-muted-foreground">لا توجد طلبات بعد. أضف أصنافاً من تبويب «أصناف منتهية».</div>
+      ) : view === "grid" ? (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {rows.map((o) => {
+            const m = byNo.get(o.material_number.trim());
+            return (
+              <article key={o.id} className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+                <div className="flex h-52 items-center justify-center border-b border-border bg-muted/40">
+                  {m?.images[0] ? <img src={imageUrl(m.images[0])} alt={m.name} className="max-h-full max-w-full object-contain p-2" loading="lazy" /> : <Package className="h-14 w-14 text-muted-foreground opacity-40" />}
+                </div>
+                <div className="space-y-2 p-4 text-sm">
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="line-clamp-2 font-bold">{m?.name ?? o.material_number}</h3>
+                    <Badge o={o} />
+                  </div>
+                  <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+                    <dt className="text-muted-foreground">Material No.</dt><dd className="font-mono" dir="ltr">{o.material_number}</dd>
+                    <dt className="text-muted-foreground">Manufacturer No.</dt><dd className="font-mono" dir="ltr">{m?.manufacturer_number || "—"}</dd>
+                    <dt className="text-muted-foreground">الموقع</dt><dd>{m?.location || "—"}</dd>
+                    <dt className="text-muted-foreground">الكمية الحالية</dt><dd className={`font-bold ${(m?.quantity ?? 0) > 0 ? "text-success" : "text-destructive"}`}>{m?.quantity ?? 0}</dd>
+                    <dt className="text-muted-foreground">الكمية المطلوبة</dt><dd><QtyInput o={o} /></dd>
+                    <dt className="text-muted-foreground">تاريخ الإضافة</dt><dd dir="ltr" className="text-right">{fmt(o.created_at)}</dd>
+                    <dt className="text-muted-foreground">أضافه</dt><dd>{o.added_by || "—"}</dd>
+                    {o.status === "ordered" && (<><dt className="text-muted-foreground">تأكيد الطلب</dt><dd>{o.confirmed_by} <span dir="ltr">{fmt(o.confirmed_at)}</span></dd></>)}
+                  </dl>
+                  {m?.description && <p className="line-clamp-2 text-xs text-muted-foreground">{m.description}</p>}
+                  <div className="flex items-center justify-between gap-2 pt-2">
+                    <Action o={o} />
+                    <button onClick={() => remove(o)} aria-label="إزالة" className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-border bg-card">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/50 text-xs text-muted-foreground">
+              <tr>{["الصنف", "الصورة", "Material No.", "Manufacturer No.", "الكمية الحالية", "الكمية المطلوبة", "الحالة", "تاريخ الطلب", "المستخدم", ""].map((h) => <th key={h} className="whitespace-nowrap px-3 py-2 text-right">{h}</th>)}</tr>
+            </thead>
+            <tbody>
+              {rows.map((o) => {
+                const m = byNo.get(o.material_number.trim());
+                return (
+                  <tr key={o.id} className="border-t border-border">
+                    <td className="max-w-56 px-3 py-2 font-semibold">{m?.name ?? "—"}</td>
+                    <td className="px-3 py-2">{m?.images[0] ? <img src={imageUrl(m.images[0])} alt="" className="h-12 w-12 rounded object-contain" loading="lazy" /> : <Package className="h-6 w-6 text-muted-foreground" />}</td>
+                    <td className="px-3 py-2 font-mono" dir="ltr">{o.material_number}</td>
+                    <td className="px-3 py-2 font-mono" dir="ltr">{m?.manufacturer_number || "—"}</td>
+                    <td className="px-3 py-2 text-center font-bold">{m?.quantity ?? 0}</td>
+                    <td className="px-3 py-2 text-center"><QtyInput o={o} /></td>
+                    <td className="px-3 py-2"><Badge o={o} /></td>
+                    <td className="whitespace-nowrap px-3 py-2" dir="ltr">{fmt(o.created_at)}</td>
+                    <td className="px-3 py-2">{o.added_by || "—"}</td>
+                    <td className="whitespace-nowrap px-3 py-2"><Action o={o} /></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
