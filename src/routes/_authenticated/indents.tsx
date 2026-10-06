@@ -67,12 +67,27 @@ function statusFor(requested: number, supplied: number): SupplyStatus {
   return "partial";
 }
 
+type MatInfo = { qty: number; name: string; mfr: string | null; at: string | null; loc: string | null; desc: string | null };
+
+function NoteEditor({ value, onSave }: { value?: string | null; onSave: (v: string) => void }) {
+  const [v, setV] = useState(value || "");
+  useEffect(() => { setV(value || ""); }, [value]);
+  const dirty = (value || "") !== v;
+  return (
+    <div className="flex gap-1 items-start">
+      <textarea value={v} onChange={(e) => setV(e.target.value)} rows={2} placeholder="ملاحظة (مثال: بانتظار عرض السعر)"
+        className="flex-1 min-w-0 text-xs rounded-lg border border-input bg-background p-1.5 resize-y" />
+      <button disabled={!dirty} onClick={() => onSave(v)} className="px-2 py-1.5 text-xs rounded-lg bg-primary text-primary-foreground font-semibold disabled:opacity-40">حفظ</button>
+    </div>
+  );
+}
+
 function IndentsPage() {
   const { profile } = useAuth();
   const [tab, setTab] = useState<"active" | "supply">("active");
   const [indents, setIndents] = useState<Indent[]>([]);
   const [materialImages, setMaterialImages] = useState<Record<string, string[]>>({});
-  const [materialInfo, setMaterialInfo] = useState<Record<string, { qty: number; name: string; mfr: string | null; at: string | null }>>({});
+  const [materialInfo, setMaterialInfo] = useState<Record<string, MatInfo>>({});
   const [supplyView, setSupplyView] = useState<"grid" | "list">("grid");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -90,13 +105,13 @@ function IndentsPage() {
       const [ind, mats] = await Promise.all([listIndents(), listMaterials()]);
       setIndents(ind);
       const map: Record<string, string[]> = {};
-      const info: Record<string, { qty: number; name: string; mfr: string | null; at: string | null }> = {};
+      const info: Record<string, MatInfo> = {};
       for (const m of mats) {
         const key = String(m.material_number ?? "").trim();
         if (!key) continue;
         if (m.images && m.images.length > 0) map[key] = m.images;
         const prev = info[key];
-        info[key] = { qty: (prev?.qty ?? 0) + (m.quantity || 0), name: m.name, mfr: m.manufacturer_number || prev?.mfr || null, at: [prev?.at, m.updated_at].filter(Boolean).sort().pop() || null };
+        info[key] = { qty: (prev?.qty ?? 0) + (m.quantity || 0), name: m.name, mfr: m.manufacturer_number || prev?.mfr || null, at: [prev?.at, m.updated_at].filter(Boolean).sort().pop() || null, loc: m.location || prev?.loc || null, desc: m.description || prev?.desc || null };
       }
       setMaterialImages(map);
       setMaterialInfo(info);
@@ -156,6 +171,40 @@ function IndentsPage() {
       const sent = await mutateOrQueue({ table: "indents", op: "update", values, match: { id: i.id }, label: "تأكيد توريد" });
       setIndents((prev) => prev.map((x) => (x.id === i.id ? { ...x, ...values } : x)));
       toast.success(`${SUPPLY_LABEL[status]} — ${s.supplied} من ${s.requested}${sent ? "" : " (ستُزامن لاحقاً)"}`);
+    } catch (e: any) { toast.error(e.message); }
+  }
+
+  async function convertToSupply(i: Indent) {
+    if (i.supplied) { toast.info("الإندنت موجود بالفعل في التوريد"); return; }
+    const s = supplyOf(i);
+    const now = new Date().toISOString();
+    const user = profile?.full_name || profile?.username || profile?.email || null;
+    const values = {
+      supplied: true,
+      supplied_qty: s.supplied,
+      actual_qty: s.current,
+      supply_status: statusFor(s.requested, s.supplied),
+      supplied_at: now,
+      supplied_by: user,
+      converted_at: now,
+      converted_by: user,
+      status: "تم التحويل إلى التوريد",
+      notified_qty: Math.min(i.notified_qty ?? 0, s.supplied),
+    };
+    try {
+      const sent = await mutateOrQueue({ table: "indents", op: "update", values, match: { id: i.id }, label: "تحويل إلى التوريد" });
+      setIndents((prev) => prev.map((x) => (x.id === i.id ? { ...x, ...values } : x)));
+      setTab("supply");
+      toast.success(`تم التحويل إلى التوريد${sent ? "" : " (ستُزامن لاحقاً)"}`);
+    } catch (e: any) { toast.error(e.message); }
+  }
+
+  async function saveSupplyNote(i: Indent, note: string) {
+    const v = note.trim() || null;
+    try {
+      await mutateOrQueue({ table: "indents", op: "update", values: { supply_note: v }, match: { id: i.id }, label: "ملاحظة توريد" });
+      setIndents((prev) => prev.map((x) => (x.id === i.id ? { ...x, supply_note: v } : x)));
+      toast.success("تم حفظ الملاحظة");
     } catch (e: any) { toast.error(e.message); }
   }
 
@@ -483,6 +532,9 @@ function IndentsPage() {
                     <button onClick={() => setEditing(i)} className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-primary text-primary-foreground rounded-lg hover:opacity-90 font-semibold text-sm">
                       <Edit className="w-4 h-4" /> تحرير
                     </button>
+                    <button onClick={() => convertToSupply(i)} className="flex-1 flex items-center justify-center gap-1 px-2 py-2 bg-warning/15 text-warning-foreground border border-warning/40 rounded-lg hover:bg-warning/25 font-semibold text-sm whitespace-nowrap">
+                      <Truck className="w-4 h-4" /> تحويل إلى التوريد
+                    </button>
                     <button onClick={() => handleDelete(i.id)} className="px-3 py-2 bg-destructive/10 text-destructive rounded-lg hover:bg-destructive/20 font-semibold text-sm">
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -536,6 +588,7 @@ function IndentsPage() {
                         <div className="flex gap-1">
                           {supplyOf(i).supplied > 0 && <button onClick={() => confirmSupply(i)} title="تأكيد التوريد" className="p-2 bg-success/15 text-success rounded-lg hover:bg-success/25"><PackageCheck className="w-4 h-4" /></button>}
                           <button onClick={() => setEditing(i)} className="p-2 bg-primary/10 text-primary rounded-lg hover:bg-primary/20"><Edit className="w-4 h-4" /></button>
+                          <button onClick={() => convertToSupply(i)} title="تحويل إلى التوريد" className="p-2 bg-warning/15 text-warning-foreground rounded-lg hover:bg-warning/25"><Truck className="w-4 h-4" /></button>
                           <button onClick={() => handleDelete(i.id)} className="p-2 bg-destructive/10 text-destructive rounded-lg hover:bg-destructive/20"><Trash2 className="w-4 h-4" /></button>
                         </div>
                       </td>
