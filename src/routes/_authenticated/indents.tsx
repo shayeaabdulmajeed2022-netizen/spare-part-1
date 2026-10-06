@@ -587,12 +587,15 @@ function IndentsPage() {
                         <div className="flex justify-between gap-2"><p className="font-bold line-clamp-2">{mat?.name || i.name_of_materials || "-"}</p><span className={`h-fit px-2 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap ${SUPPLY_CLS[st]}`}>{SUPPLY_LABEL[st]}</span></div>
                         <p className="text-xs text-muted-foreground">INDENT {i.indent_no}</p>
                         <p className="text-xs" dir="ltr">Material No.: {i.code || "-"} · Mfr No.: {mat?.mfr || "-"}</p>
-                        <div className="grid grid-cols-4 gap-1 text-center text-xs">
-                          {([["المطلوب", req], ["الجديد", fresh], ["الإجمالي", sup], ["المتبقي", Math.max(0, req - sup)]] as const).map(([l, v]) => <div key={l} className="rounded bg-muted/50 p-1"><p className="text-muted-foreground">{l}</p><p className="font-bold">{v}</p></div>)}
+                        {(mat?.desc || i.description) && <p className="text-xs text-muted-foreground line-clamp-2">الوصف: {mat?.desc || i.description}</p>}
+                        <p className="text-xs text-muted-foreground">الموقع: {mat?.loc || "-"}{i.converted_at ? " · تم التحويل إلى التوريد" : ""}</p>
+                        <div className="grid grid-cols-5 gap-1 text-center text-xs">
+                          {([["المطلوب", req], ["الفعلي", mat ? mat.qty : i.actual_qty ?? 0], ["الجديد", fresh], ["الإجمالي", sup], ["المتبقي", Math.max(0, req - sup)]] as const).map(([l, v]) => <div key={l} className="rounded bg-muted/50 p-1"><p className="text-muted-foreground">{l}</p><p className="font-bold">{v}</p></div>)}
                         </div>
+                        <NoteEditor value={i.supply_note} onSave={(v) => saveSupplyNote(i, v)} />
                         <div className="flex justify-between items-center text-xs text-muted-foreground">
-                          <span dir="ltr">{i.supplied_at ? new Date(i.supplied_at).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" }) : "-"}</span>
-                          <span>{i.supplied_by || "-"}</span>
+                          <span dir="ltr">{(i.converted_at || i.supplied_at) ? new Date((i.converted_at || i.supplied_at)!).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" }) : "-"}</span>
+                          <span>{i.converted_by || i.supplied_by || "-"}</span>
                           <button onClick={() => restoreIndent(i)} title="إرجاع للإندنتات" className="p-1.5 bg-muted rounded-lg"><Undo2 className="w-4 h-4" /></button>
                         </div>
                       </div>
@@ -605,7 +608,7 @@ function IndentsPage() {
               <table className="w-full text-sm text-right">
                 <thead className="bg-muted/60 text-xs">
                   <tr>
-                    {["رقم الإندنت", "الصنف", "الصورة", "Material No.", "Manufacturer No.", "الكمية المطلوبة", "التوريد الجديد", "إجمالي المورد", "المتبقي", "الحالة", "التاريخ", "المستخدم", ""].map((h) => (
+                    {["رقم الإندنت", "الصنف", "الصورة", "Material No.", "Manufacturer No.", "الوصف", "الموقع", "الكمية المطلوبة", "الكمية الفعلية", "التوريد الجديد", "إجمالي المورد", "المتبقي", "الحالة", "التاريخ", "المستخدم", "الملاحظة", ""].map((h) => (
                       <th key={h} className="px-3 py-3 whitespace-nowrap">{h}</th>
                     ))}
                   </tr>
@@ -628,13 +631,17 @@ function IndentsPage() {
                         </td>
                         <td className="px-3 py-2 whitespace-nowrap" dir="ltr">{i.code || "-"}</td>
                         <td className="px-3 py-2 whitespace-nowrap" dir="ltr">{mat?.mfr || "-"}</td>
+                        <td className="px-3 py-2 max-w-[200px] truncate" title={mat?.desc || i.description || ""}>{mat?.desc || i.description || "-"}</td>
+                        <td className="px-3 py-2 whitespace-nowrap">{mat?.loc || "-"}</td>
                         <td className="px-3 py-2 font-semibold">{req}</td>
+                        <td className="px-3 py-2 font-semibold">{mat ? mat.qty : i.actual_qty ?? "-"}</td>
                         <td className="px-3 py-2 font-semibold text-success">{Math.max(0, sup - (i.notified_qty ?? 0))}</td>
                         <td className="px-3 py-2 font-semibold">{sup}</td>
                         <td className="px-3 py-2 font-semibold">{Math.max(0, req - sup)}</td>
-                        <td className="px-3 py-2"><span className={`px-2 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap ${SUPPLY_CLS[st]}`}>{SUPPLY_LABEL[st]}</span></td>
-                        <td className="px-3 py-2 whitespace-nowrap" dir="ltr">{i.supplied_at ? new Date(i.supplied_at).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" }) : "-"}</td>
-                        <td className="px-3 py-2 whitespace-nowrap">{i.supplied_by || "-"}</td>
+                        <td className="px-3 py-2"><span className={`px-2 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap ${SUPPLY_CLS[st]}`}>{SUPPLY_LABEL[st]}</span>{i.converted_at && <p className="text-[10px] text-muted-foreground mt-1">تم التحويل إلى التوريد</p>}</td>
+                        <td className="px-3 py-2 whitespace-nowrap" dir="ltr">{(i.converted_at || i.supplied_at) ? new Date((i.converted_at || i.supplied_at)!).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" }) : "-"}</td>
+                        <td className="px-3 py-2 whitespace-nowrap">{i.converted_by || i.supplied_by || "-"}</td>
+                        <td className="px-3 py-2 min-w-[220px]"><NoteEditor value={i.supply_note} onSave={(v) => saveSupplyNote(i, v)} /></td>
                         <td className="px-3 py-2">
                           <button onClick={() => restoreIndent(i)} title="إرجاع للإندنتات" className="p-2 bg-muted rounded-lg hover:bg-muted/70"><Undo2 className="w-4 h-4" /></button>
                         </td>
