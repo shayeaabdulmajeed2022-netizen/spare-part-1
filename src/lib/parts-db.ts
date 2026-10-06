@@ -46,6 +46,9 @@ export interface Indent {
   supply_status?: string | null;
   supplied_at?: string | null;
   supplied_by?: string | null;
+  supply_note?: string | null;
+  converted_at?: string | null;
+  converted_by?: string | null;
   created_at: string;
   updated_at: string;
 }
