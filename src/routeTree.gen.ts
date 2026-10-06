@@ -9,26 +9,26 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
-import { Route as AuthenticatedVisualSearchRouteImport } from './routes/_authenticated/visual-search'
-import { Route as AuthenticatedUsersRouteImport } from './routes/_authenticated/users'
-import { Route as AuthenticatedStagnantRouteImport } from './routes/_authenticated/stagnant'
-import { Route as AuthenticatedOutOfStockRouteImport } from './routes/_authenticated/out-of-stock'
-import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authenticated/notifications'
-import { Route as AuthenticatedMovementsRouteImport } from './routes/_authenticated/movements'
-import { Route as AuthenticatedIndentsRouteImport } from './routes/_authenticated/indents'
-import { Route as AuthenticatedHistoryRouteImport } from './routes/_authenticated/history'
 import { Route as AuthenticatedAutoImagesRouteImport } from './routes/_authenticated/auto-images'
+import { Route as AuthenticatedHistoryRouteImport } from './routes/_authenticated/history'
+import { Route as AuthenticatedIndentsRouteImport } from './routes/_authenticated/indents'
+import { Route as AuthenticatedMovementsRouteImport } from './routes/_authenticated/movements'
+import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authenticated/notifications'
+import { Route as AuthenticatedOutOfStockRouteImport } from './routes/_authenticated/out-of-stock'
+import { Route as AuthenticatedStagnantRouteImport } from './routes/_authenticated/stagnant'
+import { Route as AuthenticatedUsersRouteImport } from './routes/_authenticated/users'
+import { Route as AuthenticatedVisualSearchRouteImport } from './routes/_authenticated/visual-search'
 
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
-  id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
@@ -36,25 +36,24 @@ const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedVisualSearchRoute =
-  AuthenticatedVisualSearchRouteImport.update({
-    id: '/visual-search',
-    path: '/visual-search',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedUsersRoute = AuthenticatedUsersRouteImport.update({
-  id: '/users',
-  path: '/users',
+const AuthenticatedAutoImagesRoute = AuthenticatedAutoImagesRouteImport.update({
+  id: '/auto-images',
+  path: '/auto-images',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedStagnantRoute = AuthenticatedStagnantRouteImport.update({
-  id: '/stagnant',
-  path: '/stagnant',
+const AuthenticatedHistoryRoute = AuthenticatedHistoryRouteImport.update({
+  id: '/history',
+  path: '/history',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedOutOfStockRoute = AuthenticatedOutOfStockRouteImport.update({
-  id: '/out-of-stock',
-  path: '/out-of-stock',
+const AuthenticatedIndentsRoute = AuthenticatedIndentsRouteImport.update({
+  id: '/indents',
+  path: '/indents',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedMovementsRoute = AuthenticatedMovementsRouteImport.update({
+  id: '/movements',
+  path: '/movements',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedNotificationsRoute =
@@ -63,26 +62,27 @@ const AuthenticatedNotificationsRoute =
     path: '/notifications',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedMovementsRoute = AuthenticatedMovementsRouteImport.update({
-  id: '/movements',
-  path: '/movements',
+const AuthenticatedOutOfStockRoute = AuthenticatedOutOfStockRouteImport.update({
+  id: '/out-of-stock',
+  path: '/out-of-stock',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedIndentsRoute = AuthenticatedIndentsRouteImport.update({
-  id: '/indents',
-  path: '/indents',
+const AuthenticatedStagnantRoute = AuthenticatedStagnantRouteImport.update({
+  id: '/stagnant',
+  path: '/stagnant',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedHistoryRoute = AuthenticatedHistoryRouteImport.update({
-  id: '/history',
-  path: '/history',
+const AuthenticatedUsersRoute = AuthenticatedUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedAutoImagesRoute = AuthenticatedAutoImagesRouteImport.update({
-  id: '/auto-images',
-  path: '/auto-images',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
+const AuthenticatedVisualSearchRoute =
+  AuthenticatedVisualSearchRouteImport.update({
+    id: '/visual-search',
+    path: '/visual-search',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
@@ -175,18 +175,18 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/auth': {
-      id: '/auth'
-      path: '/auth'
-      fullPath: '/auth'
-      preLoaderRoute: typeof AuthRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/_authenticated': {
       id: '/_authenticated'
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/': {
@@ -196,53 +196,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/visual-search': {
-      id: '/_authenticated/visual-search'
-      path: '/visual-search'
-      fullPath: '/visual-search'
-      preLoaderRoute: typeof AuthenticatedVisualSearchRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/users': {
-      id: '/_authenticated/users'
-      path: '/users'
-      fullPath: '/users'
-      preLoaderRoute: typeof AuthenticatedUsersRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/stagnant': {
-      id: '/_authenticated/stagnant'
-      path: '/stagnant'
-      fullPath: '/stagnant'
-      preLoaderRoute: typeof AuthenticatedStagnantRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/out-of-stock': {
-      id: '/_authenticated/out-of-stock'
-      path: '/out-of-stock'
-      fullPath: '/out-of-stock'
-      preLoaderRoute: typeof AuthenticatedOutOfStockRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/notifications': {
-      id: '/_authenticated/notifications'
-      path: '/notifications'
-      fullPath: '/notifications'
-      preLoaderRoute: typeof AuthenticatedNotificationsRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/movements': {
-      id: '/_authenticated/movements'
-      path: '/movements'
-      fullPath: '/movements'
-      preLoaderRoute: typeof AuthenticatedMovementsRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/indents': {
-      id: '/_authenticated/indents'
-      path: '/indents'
-      fullPath: '/indents'
-      preLoaderRoute: typeof AuthenticatedIndentsRouteImport
+    '/_authenticated/auto-images': {
+      id: '/_authenticated/auto-images'
+      path: '/auto-images'
+      fullPath: '/auto-images'
+      preLoaderRoute: typeof AuthenticatedAutoImagesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/history': {
@@ -252,11 +210,53 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedHistoryRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/auto-images': {
-      id: '/_authenticated/auto-images'
-      path: '/auto-images'
-      fullPath: '/auto-images'
-      preLoaderRoute: typeof AuthenticatedAutoImagesRouteImport
+    '/_authenticated/indents': {
+      id: '/_authenticated/indents'
+      path: '/indents'
+      fullPath: '/indents'
+      preLoaderRoute: typeof AuthenticatedIndentsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/movements': {
+      id: '/_authenticated/movements'
+      path: '/movements'
+      fullPath: '/movements'
+      preLoaderRoute: typeof AuthenticatedMovementsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/notifications': {
+      id: '/_authenticated/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof AuthenticatedNotificationsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/out-of-stock': {
+      id: '/_authenticated/out-of-stock'
+      path: '/out-of-stock'
+      fullPath: '/out-of-stock'
+      preLoaderRoute: typeof AuthenticatedOutOfStockRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/stagnant': {
+      id: '/_authenticated/stagnant'
+      path: '/stagnant'
+      fullPath: '/stagnant'
+      preLoaderRoute: typeof AuthenticatedStagnantRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/users': {
+      id: '/_authenticated/users'
+      path: '/users'
+      fullPath: '/users'
+      preLoaderRoute: typeof AuthenticatedUsersRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/visual-search': {
+      id: '/_authenticated/visual-search'
+      path: '/visual-search'
+      fullPath: '/visual-search'
+      preLoaderRoute: typeof AuthenticatedVisualSearchRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
   }
