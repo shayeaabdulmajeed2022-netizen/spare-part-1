@@ -67,12 +67,27 @@ function statusFor(requested: number, supplied: number): SupplyStatus {
   return "partial";
 }
 
+type MatInfo = { qty: number; name: string; mfr: string | null; at: string | null; loc: string | null; desc: string | null };
+
+function NoteEditor({ value, onSave }: { value?: string | null; onSave: (v: string) => void }) {
+  const [v, setV] = useState(value || "");
+  useEffect(() => { setV(value || ""); }, [value]);
+  const dirty = (value || "") !== v;
+  return (
+    <div className="flex gap-1 items-start">
+      <textarea value={v} onChange={(e) => setV(e.target.value)} rows={2} placeholder="ملاحظة (مثال: بانتظار عرض السعر)"
+        className="flex-1 min-w-0 text-xs rounded-lg border border-input bg-background p-1.5 resize-y" />
+      <button disabled={!dirty} onClick={() => onSave(v)} className="px-2 py-1.5 text-xs rounded-lg bg-primary text-primary-foreground font-semibold disabled:opacity-40">حفظ</button>
+    </div>
+  );
+}
+
 function IndentsPage() {
   const { profile } = useAuth();
   const [tab, setTab] = useState<"active" | "supply">("active");
   const [indents, setIndents] = useState<Indent[]>([]);
   const [materialImages, setMaterialImages] = useState<Record<string, string[]>>({});
-  const [materialInfo, setMaterialInfo] = useState<Record<string, { qty: number; name: string; mfr: string | null; at: string | null }>>({});
+  const [materialInfo, setMaterialInfo] = useState<Record<string, MatInfo>>({});
   const [supplyView, setSupplyView] = useState<"grid" | "list">("grid");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -90,13 +105,13 @@ function IndentsPage() {
       const [ind, mats] = await Promise.all([listIndents(), listMaterials()]);
       setIndents(ind);
       const map: Record<string, string[]> = {};
-      const info: Record<string, { qty: number; name: string; mfr: string | null; at: string | null }> = {};
+      const info: Record<string, MatInfo> = {};
       for (const m of mats) {
         const key = String(m.material_number ?? "").trim();
         if (!key) continue;
         if (m.images && m.images.length > 0) map[key] = m.images;
         const prev = info[key];
-        info[key] = { qty: (prev?.qty ?? 0) + (m.quantity || 0), name: m.name, mfr: m.manufacturer_number || prev?.mfr || null, at: [prev?.at, m.updated_at].filter(Boolean).sort().pop() || null };
+        info[key] = { qty: (prev?.qty ?? 0) + (m.quantity || 0), name: m.name, mfr: m.manufacturer_number || prev?.mfr || null, at: [prev?.at, m.updated_at].filter(Boolean).sort().pop() || null, loc: m.location || prev?.loc || null, desc: m.description || prev?.desc || null };
       }
       setMaterialImages(map);
       setMaterialInfo(info);
@@ -156,6 +171,40 @@ function IndentsPage() {
       const sent = await mutateOrQueue({ table: "indents", op: "update", values, match: { id: i.id }, label: "تأكيد توريد" });
       setIndents((prev) => prev.map((x) => (x.id === i.id ? { ...x, ...values } : x)));
       toast.success(`${SUPPLY_LABEL[status]} — ${s.supplied} من ${s.requested}${sent ? "" : " (ستُزامن لاحقاً)"}`);
+    } catch (e: any) { toast.error(e.message); }
+  }
+
+  async function convertToSupply(i: Indent) {
+    if (i.supplied) { toast.info("الإندنت موجود بالفعل في التوريد"); return; }
+    const s = supplyOf(i);
+    const now = new Date().toISOString();
+    const user = profile?.full_name || profile?.username || profile?.email || null;
+    const values = {
+      supplied: true,
+      supplied_qty: s.supplied,
+      actual_qty: s.current,
+      supply_status: statusFor(s.requested, s.supplied),
+      supplied_at: now,
+      supplied_by: user,
+      converted_at: now,
+      converted_by: user,
+      status: "تم التحويل إلى التوريد",
+      notified_qty: Math.min(i.notified_qty ?? 0, s.supplied),
+    };
+    try {
+      const sent = await mutateOrQueue({ table: "indents", op: "update", values, match: { id: i.id }, label: "تحويل إلى التوريد" });
+      setIndents((prev) => prev.map((x) => (x.id === i.id ? { ...x, ...values } : x)));
+      setTab("supply");
+      toast.success(`تم التحويل إلى التوريد${sent ? "" : " (ستُزامن لاحقاً)"}`);
+    } catch (e: any) { toast.error(e.message); }
+  }
+
+  async function saveSupplyNote(i: Indent, note: string) {
+    const v = note.trim() || null;
+    try {
+      await mutateOrQueue({ table: "indents", op: "update", values: { supply_note: v }, match: { id: i.id }, label: "ملاحظة توريد" });
+      setIndents((prev) => prev.map((x) => (x.id === i.id ? { ...x, supply_note: v } : x)));
+      toast.success("تم حفظ الملاحظة");
     } catch (e: any) { toast.error(e.message); }
   }
 
@@ -483,6 +532,9 @@ function IndentsPage() {
                     <button onClick={() => setEditing(i)} className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-primary text-primary-foreground rounded-lg hover:opacity-90 font-semibold text-sm">
                       <Edit className="w-4 h-4" /> تحرير
                     </button>
+                    <button onClick={() => convertToSupply(i)} className="flex-1 flex items-center justify-center gap-1 px-2 py-2 bg-warning/15 text-warning-foreground border border-warning/40 rounded-lg hover:bg-warning/25 font-semibold text-sm whitespace-nowrap">
+                      <Truck className="w-4 h-4" /> تحويل إلى التوريد
+                    </button>
                     <button onClick={() => handleDelete(i.id)} className="px-3 py-2 bg-destructive/10 text-destructive rounded-lg hover:bg-destructive/20 font-semibold text-sm">
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -536,6 +588,7 @@ function IndentsPage() {
                         <div className="flex gap-1">
                           {supplyOf(i).supplied > 0 && <button onClick={() => confirmSupply(i)} title="تأكيد التوريد" className="p-2 bg-success/15 text-success rounded-lg hover:bg-success/25"><PackageCheck className="w-4 h-4" /></button>}
                           <button onClick={() => setEditing(i)} className="p-2 bg-primary/10 text-primary rounded-lg hover:bg-primary/20"><Edit className="w-4 h-4" /></button>
+                          <button onClick={() => convertToSupply(i)} title="تحويل إلى التوريد" className="p-2 bg-warning/15 text-warning-foreground rounded-lg hover:bg-warning/25"><Truck className="w-4 h-4" /></button>
                           <button onClick={() => handleDelete(i.id)} className="p-2 bg-destructive/10 text-destructive rounded-lg hover:bg-destructive/20"><Trash2 className="w-4 h-4" /></button>
                         </div>
                       </td>
@@ -587,12 +640,15 @@ function IndentsPage() {
                         <div className="flex justify-between gap-2"><p className="font-bold line-clamp-2">{mat?.name || i.name_of_materials || "-"}</p><span className={`h-fit px-2 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap ${SUPPLY_CLS[st]}`}>{SUPPLY_LABEL[st]}</span></div>
                         <p className="text-xs text-muted-foreground">INDENT {i.indent_no}</p>
                         <p className="text-xs" dir="ltr">Material No.: {i.code || "-"} · Mfr No.: {mat?.mfr || "-"}</p>
-                        <div className="grid grid-cols-4 gap-1 text-center text-xs">
-                          {([["المطلوب", req], ["الجديد", fresh], ["الإجمالي", sup], ["المتبقي", Math.max(0, req - sup)]] as const).map(([l, v]) => <div key={l} className="rounded bg-muted/50 p-1"><p className="text-muted-foreground">{l}</p><p className="font-bold">{v}</p></div>)}
+                        {(mat?.desc || i.description) && <p className="text-xs text-muted-foreground line-clamp-2">الوصف: {mat?.desc || i.description}</p>}
+                        <p className="text-xs text-muted-foreground">الموقع: {mat?.loc || "-"}{i.converted_at ? " · تم التحويل إلى التوريد" : ""}</p>
+                        <div className="grid grid-cols-5 gap-1 text-center text-xs">
+                          {([["المطلوب", req], ["الفعلي", mat ? mat.qty : i.actual_qty ?? 0], ["الجديد", fresh], ["الإجمالي", sup], ["المتبقي", Math.max(0, req - sup)]] as const).map(([l, v]) => <div key={l} className="rounded bg-muted/50 p-1"><p className="text-muted-foreground">{l}</p><p className="font-bold">{v}</p></div>)}
                         </div>
+                        <NoteEditor value={i.supply_note} onSave={(v) => saveSupplyNote(i, v)} />
                         <div className="flex justify-between items-center text-xs text-muted-foreground">
-                          <span dir="ltr">{i.supplied_at ? new Date(i.supplied_at).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" }) : "-"}</span>
-                          <span>{i.supplied_by || "-"}</span>
+                          <span dir="ltr">{(i.converted_at || i.supplied_at) ? new Date((i.converted_at || i.supplied_at)!).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" }) : "-"}</span>
+                          <span>{i.converted_by || i.supplied_by || "-"}</span>
                           <button onClick={() => restoreIndent(i)} title="إرجاع للإندنتات" className="p-1.5 bg-muted rounded-lg"><Undo2 className="w-4 h-4" /></button>
                         </div>
                       </div>
@@ -605,7 +661,7 @@ function IndentsPage() {
               <table className="w-full text-sm text-right">
                 <thead className="bg-muted/60 text-xs">
                   <tr>
-                    {["رقم الإندنت", "الصنف", "الصورة", "Material No.", "Manufacturer No.", "الكمية المطلوبة", "التوريد الجديد", "إجمالي المورد", "المتبقي", "الحالة", "التاريخ", "المستخدم", ""].map((h) => (
+                    {["رقم الإندنت", "الصنف", "الصورة", "Material No.", "Manufacturer No.", "الوصف", "الموقع", "الكمية المطلوبة", "الكمية الفعلية", "التوريد الجديد", "إجمالي المورد", "المتبقي", "الحالة", "التاريخ", "المستخدم", "الملاحظة", ""].map((h) => (
                       <th key={h} className="px-3 py-3 whitespace-nowrap">{h}</th>
                     ))}
                   </tr>
@@ -628,13 +684,17 @@ function IndentsPage() {
                         </td>
                         <td className="px-3 py-2 whitespace-nowrap" dir="ltr">{i.code || "-"}</td>
                         <td className="px-3 py-2 whitespace-nowrap" dir="ltr">{mat?.mfr || "-"}</td>
+                        <td className="px-3 py-2 max-w-[200px] truncate" title={mat?.desc || i.description || ""}>{mat?.desc || i.description || "-"}</td>
+                        <td className="px-3 py-2 whitespace-nowrap">{mat?.loc || "-"}</td>
                         <td className="px-3 py-2 font-semibold">{req}</td>
+                        <td className="px-3 py-2 font-semibold">{mat ? mat.qty : i.actual_qty ?? "-"}</td>
                         <td className="px-3 py-2 font-semibold text-success">{Math.max(0, sup - (i.notified_qty ?? 0))}</td>
                         <td className="px-3 py-2 font-semibold">{sup}</td>
                         <td className="px-3 py-2 font-semibold">{Math.max(0, req - sup)}</td>
-                        <td className="px-3 py-2"><span className={`px-2 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap ${SUPPLY_CLS[st]}`}>{SUPPLY_LABEL[st]}</span></td>
-                        <td className="px-3 py-2 whitespace-nowrap" dir="ltr">{i.supplied_at ? new Date(i.supplied_at).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" }) : "-"}</td>
-                        <td className="px-3 py-2 whitespace-nowrap">{i.supplied_by || "-"}</td>
+                        <td className="px-3 py-2"><span className={`px-2 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap ${SUPPLY_CLS[st]}`}>{SUPPLY_LABEL[st]}</span>{i.converted_at && <p className="text-[10px] text-muted-foreground mt-1">تم التحويل إلى التوريد</p>}</td>
+                        <td className="px-3 py-2 whitespace-nowrap" dir="ltr">{(i.converted_at || i.supplied_at) ? new Date((i.converted_at || i.supplied_at)!).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" }) : "-"}</td>
+                        <td className="px-3 py-2 whitespace-nowrap">{i.converted_by || i.supplied_by || "-"}</td>
+                        <td className="px-3 py-2 min-w-[220px]"><NoteEditor value={i.supply_note} onSave={(v) => saveSupplyNote(i, v)} /></td>
                         <td className="px-3 py-2">
                           <button onClick={() => restoreIndent(i)} title="إرجاع للإندنتات" className="p-2 bg-muted rounded-lg hover:bg-muted/70"><Undo2 className="w-4 h-4" /></button>
                         </td>

@@ -19,6 +19,8 @@ export type Database = {
           actual_qty: number | null
           baseline_qty: number | null
           code: string | null
+          converted_at: string | null
+          converted_by: string | null
           created_at: string
           description: string | null
           id: number
@@ -36,6 +38,7 @@ export type Database = {
           supplied_at: string | null
           supplied_by: string | null
           supplied_qty: number | null
+          supply_note: string | null
           supply_status: string | null
           updated_at: string
         }
@@ -43,6 +46,8 @@ export type Database = {
           actual_qty?: number | null
           baseline_qty?: number | null
           code?: string | null
+          converted_at?: string | null
+          converted_by?: string | null
           created_at?: string
           description?: string | null
           id?: number
@@ -60,6 +65,7 @@ export type Database = {
           supplied_at?: string | null
           supplied_by?: string | null
           supplied_qty?: number | null
+          supply_note?: string | null
           supply_status?: string | null
           updated_at?: string
         }
@@ -67,6 +73,8 @@ export type Database = {
           actual_qty?: number | null
           baseline_qty?: number | null
           code?: string | null
+          converted_at?: string | null
+          converted_by?: string | null
           created_at?: string
           description?: string | null
           id?: number
@@ -84,6 +92,7 @@ export type Database = {
           supplied_at?: string | null
           supplied_by?: string | null
           supplied_qty?: number | null
+          supply_note?: string | null
           supply_status?: string | null
           updated_at?: string
         }

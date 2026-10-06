@@ -1,0 +1,1 @@
+ALTER TABLE public.indents ADD COLUMN IF NOT EXISTS supply_note text, ADD COLUMN IF NOT EXISTS converted_at timestamptz, ADD COLUMN IF NOT EXISTS converted_by text;
