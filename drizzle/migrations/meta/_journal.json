@@ -43,13 +43,6 @@
       "when": 1791261477181,
       "tag": "0005_stagnant_import_year",
       "breakpoints": true
-    },
-    {
-      "idx": 6,
-      "version": "7",
-      "when": 1791345048182,
-      "tag": "0006_stagnant_items_row_hash_unique",
-      "breakpoints": true
     }
   ]
 }
