@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX IF NOT EXISTS stagnant_items_movements_row_hash_key ON public.stagnant_items_movements(row_hash);
