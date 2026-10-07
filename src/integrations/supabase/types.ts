@@ -307,7 +307,6 @@ export type Database = {
           created_at: string
           filename: string
           id: number
-          import_year: number | null
           rows_count: number
           rows_inserted: number
           rows_skipped: number
@@ -316,7 +315,6 @@ export type Database = {
           created_at?: string
           filename: string
           id?: number
-          import_year?: number | null
           rows_count?: number
           rows_inserted?: number
           rows_skipped?: number
@@ -325,7 +323,6 @@ export type Database = {
           created_at?: string
           filename?: string
           id?: number
-          import_year?: number | null
           rows_count?: number
           rows_inserted?: number
           rows_skipped?: number
@@ -338,7 +335,6 @@ export type Database = {
           created_at: string
           id: number
           import_id: number | null
-          import_year: number | null
           material_name: string | null
           material_number: string
           posting_date: string
@@ -350,7 +346,6 @@ export type Database = {
           created_at?: string
           id?: number
           import_id?: number | null
-          import_year?: number | null
           material_name?: string | null
           material_number: string
           posting_date: string
@@ -362,7 +357,6 @@ export type Database = {
           created_at?: string
           id?: number
           import_id?: number | null
-          import_year?: number | null
           material_name?: string | null
           material_number?: string
           posting_date?: string
