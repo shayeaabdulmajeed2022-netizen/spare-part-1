@@ -1,0 +1,2 @@
+ALTER TABLE public.stagnant_items_movements ADD COLUMN IF NOT EXISTS import_year integer;
+CREATE INDEX IF NOT EXISTS idx_stagnant_items_movements_import_year ON public.stagnant_items_movements(import_year);
