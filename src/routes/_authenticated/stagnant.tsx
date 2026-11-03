@@ -250,6 +250,7 @@ function StagnantContent() {
         const { data, error } = await supabase
           .from("stagnant_movements")
           .select("material_number,material_name,posting_date,quantity,amount,row_hash")
+          .gte("posting_date", `${year}-01-01`).lte("posting_date", `${year}-12-31`)
           .range(from, from + size - 1);
         if (error) throw error;
         if (!data || data.length === 0) break;
@@ -338,11 +339,13 @@ function StagnantContent() {
 
       const records: { material_number: string; material_name: string | null; posting_date: string; quantity: number; amount: number; row_hash: string; import_id: number; import_year: number }[] = [];
       let skipped = 0;
+      let otherYears = 0;
       for (const r of rows) {
         const mat = String(r[kMat] ?? "").trim();
         const date = parseExcelDate(r[kDate]);
         const qty = toNumber(r[kQty]);
         if (!mat || !date) { skipped++; continue; }
+        if (!date.startsWith(`${year}-`)) { otherYears++; continue; }
         const amt = kAmt ? toNumber(r[kAmt]) : 0;
         const desc = kDesc ? String(r[kDesc] ?? "").trim() : "";
         const hash = await sha1(`${year}|${mat}|${date}|${qty}|${amt}|${desc}`);
@@ -374,7 +377,7 @@ function StagnantContent() {
         .update({ rows_inserted: inserted, rows_skipped: rows.length - inserted })
         .eq("id", imp.id);
 
-      toast.success(`سنة ${year} — تم الاستيراد: ${inserted} حركة جديدة، ${rows.length - inserted} متجاهلة (تكرار/خطأ)`);
+      toast.success(`سنة ${year} — تم الاستيراد: ${inserted} حركة جديدة، ${otherYears} من سنوات أخرى تم تجاهلها، ${rows.length - inserted - otherYears} متكررة/خاطئة`);
       await refresh();
     } catch (err: any) {
       toast.error("فشل الاستيراد: " + err.message);
