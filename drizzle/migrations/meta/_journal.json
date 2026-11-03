@@ -36,6 +36,13 @@
       "when": 1791260432346,
       "tag": "0004_indent_convert_supply_note",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1793691531416,
+      "tag": "0005_stagnant_import_year",
+      "breakpoints": true
     }
   ]
 }

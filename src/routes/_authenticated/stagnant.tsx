@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import { Lock, Upload, Download, RefreshCw, Search, AlertTriangle, Package, DollarSign, Calendar, TrendingDown, TrendingUp, ShieldCheck, Trash2, History as HistoryIcon, BarChart3, LayoutDashboard, ClipboardList, Activity } from "lucide-react";
 import { AppHeader } from "@/components/parts/AppHeader";
@@ -40,6 +40,7 @@ type Movement = {
   posting_date: string;
   quantity: number;
   amount: number;
+  import_year?: number | null;
 };
 
 type StagnantRow = {
@@ -161,6 +162,17 @@ function StagnantContent() {
   const [moves, setMoves] = useState<Movement[]>([]);
   const [loading, setLoading] = useState(true);
   const [importing, setImporting] = useState(false);
+  const [yearDialog, setYearDialog] = useState<null | "excel" | "history">(null);
+  const [importYear, setImportYear] = useState<string>("");
+  const fileRef = useRef<HTMLInputElement>(null);
+  const yearOptions = useMemo(() => { const c = new Date().getFullYear(); return Array.from({ length: 16 }, (_, i) => c + 1 - i); }, []);
+  function confirmYear() {
+    const y = parseInt(importYear, 10);
+    if (!y) { toast.error("اختر السنة أولاً"); return; }
+    const kind = yearDialog; setYearDialog(null);
+    if (kind === "excel") fileRef.current?.click();
+    else if (kind === "history") handleImportFromHistory(y);
+  }
   const [q, setQ] = useState("");
   const [yearFilter, setYearFilter] = useState<string>("all");
   const [monthFilter, setMonthFilter] = useState<string>("all");
@@ -176,7 +188,7 @@ function StagnantContent() {
       while (true) {
         const { data, error } = await supabase
           .from("stagnant_items_movements")
-          .select("id,material_number,material_name,posting_date,quantity,amount")
+          .select("id,material_number,material_name,posting_date,quantity,amount,import_year")
           .order("posting_date", { ascending: false })
           .range(from, from + size - 1);
         if (error) throw error;
@@ -214,9 +226,11 @@ function StagnantContent() {
     if (y === "all") return;
     if (!confirm(`هل أنت متأكد من حذف جميع حركات سنة ${y}؟ لا يمكن التراجع.`)) return;
     try {
-      const { error } = await supabase.from("stagnant_items_movements").delete()
-        .gte("posting_date", `${y}-01-01`).lte("posting_date", `${y}-12-31`);
+      const { error } = await supabase.from("stagnant_items_movements").delete().eq("import_year", Number(y));
       if (error) throw error;
+      const { error: e2 } = await supabase.from("stagnant_items_movements").delete().is("import_year", null)
+        .gte("posting_date", `${y}-01-01`).lte("posting_date", `${y}-12-31`);
+      if (e2) throw e2;
       toast.success(`تم حذف بيانات سنة ${y}`);
       setYearFilter("all");
       await refresh();
@@ -225,8 +239,8 @@ function StagnantContent() {
     }
   }
 
-  async function handleImportFromHistory() {
-    if (!confirm("سيتم استيراد جميع الحركات من HISTORY كنسخة مستقلة (سيُستبدل المحتوى الحالي). متابعة؟")) return;
+  async function handleImportFromHistory(year: number) {
+    if (!confirm(`سيتم استيراد حركات HISTORY وحفظها تحت سنة ${year} (ستُستبدل بيانات سنة ${year} فقط). متابعة؟`)) return;
     setImporting(true);
     try {
       const all: any[] = [];
@@ -249,10 +263,12 @@ function StagnantContent() {
       }
       const { data: imp } = await supabase
         .from("stagnant_imports")
-        .insert({ filename: `HISTORY-${new Date().toISOString().slice(0,10)}`, rows_count: all.length })
+        .insert({ filename: `HISTORY-${year}`, rows_count: all.length })
         .select().single();
 
-      await supabase.from("stagnant_items_movements").delete().gt("id", 0);
+      await supabase.from("stagnant_items_movements").delete().eq("import_year", year);
+      await supabase.from("stagnant_items_movements").delete().is("import_year", null)
+        .gte("posting_date", `${year}-01-01`).lte("posting_date", `${year}-12-31`);
 
       const records = all.map((r: any, i: number) => ({
         material_number: r.material_number,
@@ -260,8 +276,9 @@ function StagnantContent() {
         posting_date: r.posting_date,
         quantity: r.quantity,
         amount: r.amount,
-        row_hash: `${r.row_hash}-${i}`,
+        row_hash: `${r.row_hash}-${year}-${i}`,
         import_id: imp?.id ?? null,
+        import_year: year,
       }));
 
       let inserted = 0;
@@ -277,7 +294,7 @@ function StagnantContent() {
           .update({ rows_inserted: inserted, rows_skipped: all.length - inserted })
           .eq("id", imp.id);
       }
-      toast.success(`تم استيراد ${inserted} حركة من HISTORY`);
+      toast.success(`تم استيراد ${inserted} حركة من HISTORY تحت سنة ${year}`);
       await refresh();
     } catch (err: any) {
       toast.error("فشل الاستيراد من HISTORY: " + err.message);
@@ -290,6 +307,8 @@ function StagnantContent() {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
+    const year = parseInt(importYear, 10);
+    if (!year) { toast.error("اختر السنة أولاً"); return; }
     setImporting(true);
     try {
       const buf = await file.arrayBuffer();
@@ -300,7 +319,7 @@ function StagnantContent() {
 
       const { data: imp, error: impErr } = await supabase
         .from("stagnant_imports")
-        .insert({ filename: file.name, rows_count: rows.length })
+        .insert({ filename: `${file.name} (${year})`, rows_count: rows.length })
         .select()
         .single();
       if (impErr) throw impErr;
@@ -317,7 +336,7 @@ function StagnantContent() {
         return;
       }
 
-      const records: { material_number: string; material_name: string | null; posting_date: string; quantity: number; amount: number; row_hash: string; import_id: number }[] = [];
+      const records: { material_number: string; material_name: string | null; posting_date: string; quantity: number; amount: number; row_hash: string; import_id: number; import_year: number }[] = [];
       let skipped = 0;
       for (const r of rows) {
         const mat = String(r[kMat] ?? "").trim();
@@ -326,7 +345,7 @@ function StagnantContent() {
         if (!mat || !date) { skipped++; continue; }
         const amt = kAmt ? toNumber(r[kAmt]) : 0;
         const desc = kDesc ? String(r[kDesc] ?? "").trim() : "";
-        const hash = await sha1(`${mat}|${date}|${qty}|${amt}|${desc}`);
+        const hash = await sha1(`${year}|${mat}|${date}|${qty}|${amt}|${desc}`);
         records.push({
           material_number: mat,
           material_name: desc || null,
@@ -335,6 +354,7 @@ function StagnantContent() {
           amount: amt,
           row_hash: hash,
           import_id: imp.id,
+          import_year: year,
         });
       }
 
@@ -354,7 +374,7 @@ function StagnantContent() {
         .update({ rows_inserted: inserted, rows_skipped: rows.length - inserted })
         .eq("id", imp.id);
 
-      toast.success(`تم الاستيراد: ${inserted} حركة جديدة، ${rows.length - inserted} متجاهلة (تكرار/خطأ)`);
+      toast.success(`سنة ${year} — تم الاستيراد: ${inserted} حركة جديدة، ${rows.length - inserted} متجاهلة (تكرار/خطأ)`);
       await refresh();
     } catch (err: any) {
       toast.error("فشل الاستيراد: " + err.message);
@@ -384,7 +404,7 @@ function StagnantContent() {
     for (const [mat, list] of byMat) {
       const byYear = new Map<number, Movement[]>();
       for (const m of list) {
-        const y = new Date(m.posting_date).getUTCFullYear();
+        const y = m.import_year ?? new Date(m.posting_date).getUTCFullYear();
         if (!byYear.has(y)) byYear.set(y, []);
         byYear.get(y)!.push(m);
       }
@@ -634,6 +654,26 @@ function StagnantContent() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
+      <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleImport} />
+      {yearDialog && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4" onClick={() => setYearDialog(null)}>
+          <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-6 shadow-lg" dir="rtl" onClick={(e) => e.stopPropagation()}>
+            <h3 className="mb-1 text-lg font-bold">{yearDialog === "excel" ? "استيراد Excel" : "استيراد من HISTORY"}</h3>
+            <p className="mb-4 text-sm text-muted-foreground">اختر السنة التي ستُحفظ تحتها جميع الأصناف المستوردة.</p>
+            <label className="mb-2 block text-sm font-medium">السنة</label>
+            <select value={importYear} onChange={(e) => setImportYear(e.target.value)} className="mb-5 w-full rounded-xl border border-input bg-background px-4 py-3 text-right">
+              <option value="">— اختر السنة —</option>
+              {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
+            </select>
+            <div className="flex gap-2">
+              <button onClick={confirmYear} disabled={!importYear} className="flex-1 rounded-xl bg-primary px-4 py-3 font-semibold text-primary-foreground disabled:opacity-50">
+                {yearDialog === "excel" ? "متابعة واختيار الملف" : "بدء الاستيراد"}
+              </button>
+              <button onClick={() => setYearDialog(null)} className="rounded-xl border border-input px-4 py-3">إلغاء</button>
+            </div>
+          </div>
+        </div>
+      )}
       <AppHeader
         title="الأصناف التي لم تُصرف"
         subtitle="تقرير شامل، لوحة معلومات، وخطة صرف للمخزون"
@@ -644,13 +684,13 @@ function StagnantContent() {
             permission: "excel_import",
             icon: Upload,
             highlight: true,
-            fileInput: { accept: ".xlsx,.xls,.csv", onChange: handleImport, disabled: importing },
+            onClick: () => { if (!importing) setYearDialog("excel"); },
           },
           {
             label: importing ? "جاري التحميل..." : "استيراد من HISTORY",
             permission: "excel_import",
             icon: HistoryIcon,
-            onClick: handleImportFromHistory,
+            onClick: () => { if (!importing) setYearDialog("history"); },
           },
           { label: "تحديث", icon: RefreshCw, onClick: refresh },
           {
