@@ -57,7 +57,7 @@ function MaterialsPage() {
   const [showBatch, setShowBatch] = useState(false);
   const [batchImages, setBatchImages] = useState<File[]>([]);
   const [progress, setProgress] = useState<{ label: string; current: number; total: number } | null>(null);
-  const { profile } = useAuth();
+  const { profile, can } = useAuth();
   const [arrivals, setArrivals] = useState<{ indent: Indent; material_number: string; material_name: string; oldQty: number; newQty: number }[]>([]);
   const [movementStats, setMovementStats] = useState<Map<string, { moving: boolean; avg3y: number; lastDate: string | null }>>(new Map());
 
@@ -546,9 +546,11 @@ function MaterialsPage() {
                       </div>
                     </div>
                   )}
+                  {can("materials_edit") && (
                   <button onClick={() => { setEditingOldQty(m.quantity); setEditing(m); }} className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-primary text-primary-foreground rounded-lg hover:opacity-90 font-semibold text-sm">
                     <Edit className="w-4 h-4" /> تحرير
                   </button>
+                  )}
                 </div>
               </article>
             );
