@@ -209,6 +209,22 @@ function StagnantContent() {
     }
   }
 
+  async function handleDeleteYear() {
+    const y = yearFilter;
+    if (y === "all") return;
+    if (!confirm(`هل أنت متأكد من حذف جميع حركات سنة ${y}؟ لا يمكن التراجع.`)) return;
+    try {
+      const { error } = await supabase.from("stagnant_items_movements").delete()
+        .gte("posting_date", `${y}-01-01`).lte("posting_date", `${y}-12-31`);
+      if (error) throw error;
+      toast.success(`تم حذف بيانات سنة ${y}`);
+      setYearFilter("all");
+      await refresh();
+    } catch (err: any) {
+      toast.error("فشل الحذف: " + err.message);
+    }
+  }
+
   async function handleImportFromHistory() {
     if (!confirm("سيتم استيراد جميع الحركات من HISTORY كنسخة مستقلة (سيُستبدل المحتوى الحالي). متابعة؟")) return;
     setImporting(true);
@@ -679,6 +695,7 @@ function StagnantContent() {
               else toast.success(`تم تصدير ${out.length} صنف`);
             },
           },
+          ...(yearFilter !== "all" ? [{ label: `حذف سنة ${yearFilter}`, icon: Trash2, onClick: handleDeleteYear, danger: true, permission: "excel_import" as const }] : []),
           { label: "مسح جميع البيانات", icon: Trash2, onClick: handleDeleteAll, danger: true, permission: "excel_import" },
         ]}
       />
@@ -779,7 +796,7 @@ function StagnantContent() {
                         {list.map((r, idx) => (
                           <tr key={`${r.material_number}-${r.year}-${idx}`} className="border-t border-border hover:bg-muted/40">
                             <td className="px-3 py-2.5 font-mono text-xs">{r.material_number}</td>
-                            <td className="px-3 py-2.5 text-xs line-clamp-1 max-w-[220px]">{r.material_name || "-"}</td>
+                            <td className="px-3 py-2.5 text-xs whitespace-normal break-words min-w-[260px]">{r.material_name || "-"}</td>
                             <td className="px-3 py-2.5 text-center font-semibold text-blue-600">{fmtNum(r.suppliedQty)}</td>
                             <td className="px-3 py-2.5 text-center font-semibold text-purple-600">{fmtNum(r.withdrawnQty)}</td>
                             <td className="px-3 py-2.5 text-center font-bold text-cyan-600">{fmtNum(r.remainingQty)}</td>
@@ -957,7 +974,7 @@ function PlanningView({ plans, planStats, fmtNum, fmtMoney, actionClass }: any) 
               {plans.map((p: any, idx: number) => (
                 <tr key={`${p.material_number}-${idx}`} className="border-t border-border hover:bg-muted/40">
                   <td className="px-3 py-2.5 font-mono text-xs">{p.material_number}</td>
-                  <td className="px-3 py-2.5 text-xs line-clamp-1 max-w-[220px]">{p.material_name || "-"}</td>
+                  <td className="px-3 py-2.5 text-xs whitespace-normal break-words min-w-[260px]">{p.material_name || "-"}</td>
                   <td className="px-3 py-2.5 text-center font-bold text-cyan-600">{fmtNum(p.remainingQty)}</td>
                   <td className="px-3 py-2.5 text-center text-xs text-green-600 font-semibold">{fmtMoney(p.remainingValue)}</td>
                   <td className="px-3 py-2.5 text-center text-xs">{fmtNum(p.monthlyRate)}</td>
