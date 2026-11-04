@@ -43,6 +43,13 @@
       "when": 1793691531416,
       "tag": "0005_stagnant_import_year",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1793767910567,
+      "tag": "0006_local_orders",
+      "breakpoints": true
     }
   ]
 }

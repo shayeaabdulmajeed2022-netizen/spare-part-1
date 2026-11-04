@@ -98,6 +98,60 @@ export type Database = {
         }
         Relationships: []
       }
+      local_orders: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: number
+          linked_material_number: string | null
+          manufacturer_part_no: string | null
+          material: string | null
+          notes: string | null
+          purchase_order: string | null
+          purchase_requisition: string | null
+          quantity_requested: number
+          release_date: string | null
+          short_text: string | null
+          total_value: number | null
+          unit_of_measure: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: number
+          linked_material_number?: string | null
+          manufacturer_part_no?: string | null
+          material?: string | null
+          notes?: string | null
+          purchase_order?: string | null
+          purchase_requisition?: string | null
+          quantity_requested?: number
+          release_date?: string | null
+          short_text?: string | null
+          total_value?: number | null
+          unit_of_measure?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: number
+          linked_material_number?: string | null
+          manufacturer_part_no?: string | null
+          material?: string | null
+          notes?: string | null
+          purchase_order?: string | null
+          purchase_requisition?: string | null
+          quantity_requested?: number
+          release_date?: string | null
+          short_text?: string | null
+          total_value?: number | null
+          unit_of_measure?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       material_orders: {
         Row: {
           added_by: string | null
