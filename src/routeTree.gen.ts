@@ -15,6 +15,7 @@ import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedAutoImagesRouteImport } from './routes/_authenticated/auto-images'
 import { Route as AuthenticatedHistoryRouteImport } from './routes/_authenticated/history'
 import { Route as AuthenticatedIndentsRouteImport } from './routes/_authenticated/indents'
+import { Route as AuthenticatedLocalOrdersRouteImport } from './routes/_authenticated/local-orders'
 import { Route as AuthenticatedMovementsRouteImport } from './routes/_authenticated/movements'
 import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authenticated/notifications'
 import { Route as AuthenticatedOutOfStockRouteImport } from './routes/_authenticated/out-of-stock'
@@ -51,6 +52,12 @@ const AuthenticatedIndentsRoute = AuthenticatedIndentsRouteImport.update({
   path: '/indents',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedLocalOrdersRoute =
+  AuthenticatedLocalOrdersRouteImport.update({
+    id: '/local-orders',
+    path: '/local-orders',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedMovementsRoute = AuthenticatedMovementsRouteImport.update({
   id: '/movements',
   path: '/movements',
@@ -90,6 +97,7 @@ export interface FileRoutesByFullPath {
   '/auto-images': typeof AuthenticatedAutoImagesRoute
   '/history': typeof AuthenticatedHistoryRoute
   '/indents': typeof AuthenticatedIndentsRoute
+  '/local-orders': typeof AuthenticatedLocalOrdersRoute
   '/movements': typeof AuthenticatedMovementsRoute
   '/notifications': typeof AuthenticatedNotificationsRoute
   '/out-of-stock': typeof AuthenticatedOutOfStockRoute
@@ -102,6 +110,7 @@ export interface FileRoutesByTo {
   '/auto-images': typeof AuthenticatedAutoImagesRoute
   '/history': typeof AuthenticatedHistoryRoute
   '/indents': typeof AuthenticatedIndentsRoute
+  '/local-orders': typeof AuthenticatedLocalOrdersRoute
   '/movements': typeof AuthenticatedMovementsRoute
   '/notifications': typeof AuthenticatedNotificationsRoute
   '/out-of-stock': typeof AuthenticatedOutOfStockRoute
@@ -117,6 +126,7 @@ export interface FileRoutesById {
   '/_authenticated/auto-images': typeof AuthenticatedAutoImagesRoute
   '/_authenticated/history': typeof AuthenticatedHistoryRoute
   '/_authenticated/indents': typeof AuthenticatedIndentsRoute
+  '/_authenticated/local-orders': typeof AuthenticatedLocalOrdersRoute
   '/_authenticated/movements': typeof AuthenticatedMovementsRoute
   '/_authenticated/notifications': typeof AuthenticatedNotificationsRoute
   '/_authenticated/out-of-stock': typeof AuthenticatedOutOfStockRoute
@@ -133,6 +143,7 @@ export interface FileRouteTypes {
     | '/auto-images'
     | '/history'
     | '/indents'
+    | '/local-orders'
     | '/movements'
     | '/notifications'
     | '/out-of-stock'
@@ -145,6 +156,7 @@ export interface FileRouteTypes {
     | '/auto-images'
     | '/history'
     | '/indents'
+    | '/local-orders'
     | '/movements'
     | '/notifications'
     | '/out-of-stock'
@@ -159,6 +171,7 @@ export interface FileRouteTypes {
     | '/_authenticated/auto-images'
     | '/_authenticated/history'
     | '/_authenticated/indents'
+    | '/_authenticated/local-orders'
     | '/_authenticated/movements'
     | '/_authenticated/notifications'
     | '/_authenticated/out-of-stock'
@@ -217,6 +230,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedIndentsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/local-orders': {
+      id: '/_authenticated/local-orders'
+      path: '/local-orders'
+      fullPath: '/local-orders'
+      preLoaderRoute: typeof AuthenticatedLocalOrdersRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/movements': {
       id: '/_authenticated/movements'
       path: '/movements'
@@ -266,6 +286,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAutoImagesRoute: typeof AuthenticatedAutoImagesRoute
   AuthenticatedHistoryRoute: typeof AuthenticatedHistoryRoute
   AuthenticatedIndentsRoute: typeof AuthenticatedIndentsRoute
+  AuthenticatedLocalOrdersRoute: typeof AuthenticatedLocalOrdersRoute
   AuthenticatedMovementsRoute: typeof AuthenticatedMovementsRoute
   AuthenticatedNotificationsRoute: typeof AuthenticatedNotificationsRoute
   AuthenticatedOutOfStockRoute: typeof AuthenticatedOutOfStockRoute
@@ -279,6 +300,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAutoImagesRoute: AuthenticatedAutoImagesRoute,
   AuthenticatedHistoryRoute: AuthenticatedHistoryRoute,
   AuthenticatedIndentsRoute: AuthenticatedIndentsRoute,
+  AuthenticatedLocalOrdersRoute: AuthenticatedLocalOrdersRoute,
   AuthenticatedMovementsRoute: AuthenticatedMovementsRoute,
   AuthenticatedNotificationsRoute: AuthenticatedNotificationsRoute,
   AuthenticatedOutOfStockRoute: AuthenticatedOutOfStockRoute,
