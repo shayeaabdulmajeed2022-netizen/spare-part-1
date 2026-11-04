@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Package, FileText, Moon, Sun, ChevronDown, Menu, AlertTriangle, History, Sparkles, TrendingDown, Activity, Bell, Users, LogOut, ScanSearch, Camera, X, Globe, MoreHorizontal } from "lucide-react";
+import { Package, FileText, Moon, Sun, ChevronDown, Menu, AlertTriangle, History, Sparkles, TrendingDown, Activity, Bell, Users, LogOut, ScanSearch, Camera, X, Globe, MoreHorizontal, ShoppingBag } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { NotificationBell } from "@/components/parts/NotificationBell";
@@ -11,6 +11,7 @@ const NAV: { to: string; label: string; english: string; icon: React.ComponentTy
   { to: "/", label: "المواد", english: "Materials", icon: Package, permission: "materials_view" },
   { to: "/visual-search", label: "البحث الذكي بالصورة", english: "Visual search", icon: ScanSearch, permission: "materials_view" },
   { to: "/indents", label: "الإندنتات", english: "Indents", icon: FileText, permission: "indents_view" },
+  { to: "/local-orders", label: "الطلبات المحلية", english: "Local orders", icon: ShoppingBag, permission: "indents_view" },
   { to: "/out-of-stock", label: "أصناف منتهية", english: "Out of stock", icon: AlertTriangle, permission: "expired_items_view" },
   { to: "/stagnant", label: "الأصناف التي لم تُصرف", english: "Unissued items", icon: TrendingDown, permission: "unissued_items_view" },
   { to: "/history", label: "HISTORY حركة الأصناف", english: "Item history", icon: Activity, permission: "history_view" },
