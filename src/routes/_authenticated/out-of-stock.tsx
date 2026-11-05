@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { Search, AlertTriangle, Package, Clock, CheckCircle2, Download } from "lucide-react";
 import { AppHeader } from "@/components/parts/AppHeader";
-import { type Indent, type Material, imageUrl, listIndents, listMaterials } from "@/lib/parts-db";
+import { type Indent, type Material, imageUrl, listHistoryMovements, listIndents, listMaterials } from "@/lib/parts-db";
 import { exportToExcel } from "@/lib/export-excel";
 import { toast } from "sonner";
 import { PermissionGate } from "@/components/parts/NoAccess";
@@ -45,6 +45,8 @@ function OutOfStockPage() {
   const [filter, setFilter] = useState<"all" | "open" | "none">("all");
   const [tab, setTab] = useState<"items" | "one" | "orders">("items");
   const [orders, setOrders] = useState<MaterialOrder[]>([]);
+  const [lastOut, setLastOut] = useState<Map<string, string>>(new Map());
+  const [sortDir, setSortDir] = useState<"desc" | "asc">("desc");
   const { profile } = useAuth();
   const userName = profile?.full_name || profile?.username || "";
 
@@ -72,6 +74,17 @@ function OutOfStockPage() {
         const [m, i] = await Promise.all([listMaterials(), listIndents()]);
         setMaterials(m);
         setIndents(i);
+        try {
+          const h = await listHistoryMovements();
+          const map = new Map<string, string>();
+          for (const r of h) {
+            if (r.quantity >= 0) continue;
+            const k = String(r.material_number).trim();
+            const cur = map.get(k);
+            if (!cur || r.posting_date > cur) map.set(k, r.posting_date);
+          }
+          setLastOut(map);
+        } catch { /* history optional */ }
       } catch (e: any) {
         toast.error("فشل التحميل: " + e.message);
       } finally {
@@ -94,6 +107,13 @@ function OutOfStockPage() {
     if (filter === "all") return true;
     const hasOpen = getIndents(m.material_number).some((i) => isOpenStatus(i.status));
     return filter === "open" ? hasOpen : !hasOpen;
+  }).sort((a, b) => {
+    const da = lastOut.get(a.material_number.trim()) ?? "";
+    const db = lastOut.get(b.material_number.trim()) ?? "";
+    if (!da && !db) return 0;
+    if (!da) return 1;
+    if (!db) return -1;
+    return sortDir === "desc" ? db.localeCompare(da) : da.localeCompare(db);
   });
 
   const withOpen = useMemo(
@@ -172,6 +192,12 @@ function OutOfStockPage() {
           <Stat label="بدون طلب" value={zero.length - withOpen} color="text-muted-foreground" active={filter === "none"} onClick={() => setFilter("none")} />
         </div>
 
+        <div className="flex justify-end mb-3">
+          <select value={sortDir} onChange={(e) => setSortDir(e.target.value as "desc" | "asc")} className="rounded-lg border border-border bg-card px-3 py-2 text-sm">
+            <option value="desc">تاريخ السحب: الأحدث أولاً</option>
+            <option value="asc">تاريخ السحب: الأقدم أولاً</option>
+          </select>
+        </div>
         {filtered.length === 0 ? (
           <div className="bg-card border border-border rounded-xl p-12 text-center">
             <CheckCircle2 className="w-12 h-12 mx-auto text-green-500 mb-2" />
@@ -196,6 +222,9 @@ function OutOfStockPage() {
                   <div className="p-4 sm:p-5">
                     <h3 className="text-base font-bold line-clamp-2">{m.name}</h3>
                     <p className="text-xs text-muted-foreground mt-1">رقم: {m.material_number}</p>
+                    <p className="text-xs mt-1 flex items-center gap-1 font-semibold text-foreground/80">
+                      <Clock className="w-3.5 h-3.5" /> آخر سحب: {lastOut.get(m.material_number.trim()) ?? "غير مسجل في HISTORY"}
+                    </p>
 
                     <div className={`mt-3 rounded-xl p-3 border ${hasOpen ? "bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800" : "bg-muted/40 border-border"}`}>
                       <div className="flex items-center gap-2 mb-1">
