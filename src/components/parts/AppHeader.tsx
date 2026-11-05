@@ -9,9 +9,9 @@ import type { PermissionKey } from "@/lib/permissions";
 
 const NAV: { to: string; label: string; english: string; icon: React.ComponentType<{ className?: string }>; permission: PermissionKey }[] = [
   { to: "/", label: "المواد", english: "Materials", icon: Package, permission: "materials_view" },
-  { to: "/visual-search", label: "البحث الذكي بالصورة", english: "Visual search", icon: ScanSearch, permission: "materials_view" },
+  { to: "/visual-search", label: "البحث الذكي بالصورة", english: "Visual search", icon: ScanSearch, permission: "visual_search_view" },
   { to: "/indents", label: "الإندنتات", english: "Indents", icon: FileText, permission: "indents_view" },
-  { to: "/local-orders", label: "الطلبات المحلية", english: "Local orders", icon: ShoppingBag, permission: "indents_view" },
+  { to: "/local-orders", label: "الطلبات المحلية", english: "Local orders", icon: ShoppingBag, permission: "local_orders_view" },
   { to: "/out-of-stock", label: "أصناف منتهية", english: "Out of stock", icon: AlertTriangle, permission: "expired_items_view" },
   { to: "/stagnant", label: "الأصناف التي لم تُصرف", english: "Unissued items", icon: TrendingDown, permission: "unissued_items_view" },
   { to: "/history", label: "HISTORY حركة الأصناف", english: "Item history", icon: Activity, permission: "history_view" },
@@ -124,7 +124,7 @@ export function AppHeader({ title, subtitle, actions = [] }: {
           <div className="col-start-2 row-start-1 flex shrink-0 items-center gap-1 sm:col-auto sm:row-auto sm:gap-2">
             <OfflineIndicator />
             {can("notifications_view") && <NotificationBell />}
-            {can("materials_view") && <Link to="/visual-search" aria-label={english ? "Visual search" : "البحث المرئي"} title={english ? "Visual search" : "البحث المرئي"} className="inline-flex h-9 w-9 items-center justify-center rounded-md text-primary hover:bg-accent"><Camera className="h-5 w-5" /></Link>}
+            {can("visual_search_view") && <Link to="/visual-search" aria-label={english ? "Visual search" : "البحث المرئي"} title={english ? "Visual search" : "البحث المرئي"} className="inline-flex h-9 w-9 items-center justify-center rounded-md text-primary hover:bg-accent"><Camera className="h-5 w-5" /></Link>}
             {visibleActions.length > 0 && <div className="relative" ref={actionsRef}>
               <Button variant="outline" size="sm" className="gap-1 px-2 sm:px-3" onClick={() => setActionsOpen((v) => !v)} aria-expanded={actionsOpen} aria-label={english ? "Page actions" : "إجراءات الصفحة"}>
                 <MoreHorizontal className="h-4 w-4" /><span className="hidden sm:inline">{english ? "Actions" : "إجراءات"}</span><ChevronDown className="h-3 w-3" />

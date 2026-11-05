@@ -50,6 +50,13 @@
       "when": 1793767910567,
       "tag": "0006_local_orders",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1793854622392,
+      "tag": "0007_page_permissions",
+      "breakpoints": true
     }
   ]
 }

@@ -23,7 +23,7 @@ export const Route = createFileRoute("/_authenticated/local-orders")({
     ],
   }),
   component: () => (
-    <PermissionGate permission="indents_view">
+    <PermissionGate permission="local_orders_view">
       <LocalOrdersPage />
     </PermissionGate>
   ),

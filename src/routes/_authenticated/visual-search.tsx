@@ -21,7 +21,7 @@ export const Route = createFileRoute("/_authenticated/visual-search")({
     ],
   }),
   component: () => (
-    <PermissionGate permission="materials_view">
+    <PermissionGate permission="visual_search_view">
       <VisualSearchPage />
     </PermissionGate>
   ),
