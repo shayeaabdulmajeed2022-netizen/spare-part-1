@@ -160,6 +160,7 @@ export type Database = {
           created_at: string
           id: number
           material_number: string
+          notes: string | null
           requested_qty: number
           status: string
           updated_at: string
@@ -171,6 +172,7 @@ export type Database = {
           created_at?: string
           id?: number
           material_number: string
+          notes?: string | null
           requested_qty?: number
           status?: string
           updated_at?: string
@@ -182,6 +184,7 @@ export type Database = {
           created_at?: string
           id?: number
           material_number?: string
+          notes?: string | null
           requested_qty?: number
           status?: string
           updated_at?: string

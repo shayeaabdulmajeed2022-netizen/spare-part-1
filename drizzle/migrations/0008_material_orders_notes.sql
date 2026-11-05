@@ -1,0 +1,1 @@
+ALTER TABLE public.material_orders ADD COLUMN IF NOT EXISTS notes text;

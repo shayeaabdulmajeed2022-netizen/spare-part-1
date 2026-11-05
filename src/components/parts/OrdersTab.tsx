@@ -13,7 +13,32 @@ export type MaterialOrder = {
   confirmed_by: string | null;
   confirmed_at: string | null;
   created_at: string;
+  notes?: string | null;
 };
+
+function OrderNote({ o, onSave }: { o: MaterialOrder; onSave: (v: string | null) => void }) {
+  const [edit, setEdit] = useState(false);
+  const [val, setVal] = useState(o.notes ?? "");
+  if (edit) return (
+    <div className="space-y-1">
+      <textarea value={val} onChange={(e) => setVal(e.target.value)} rows={2} placeholder="اكتب ملاحظة..."
+        className="w-full rounded-md border border-input bg-background p-2 text-xs" />
+      <div className="flex gap-2 text-xs">
+        <button className="rounded bg-primary px-2 py-1 font-semibold text-primary-foreground" onClick={() => { onSave(val.trim() || null); setEdit(false); }}>حفظ</button>
+        <button className="rounded border border-border px-2 py-1" onClick={() => { setVal(o.notes ?? ""); setEdit(false); }}>إلغاء</button>
+      </div>
+    </div>
+  );
+  return (
+    <div className="rounded-md bg-muted/60 p-2 text-xs">
+      <p className="whitespace-pre-wrap">{o.notes || <span className="text-muted-foreground">لا توجد ملاحظة</span>}</p>
+      <div className="mt-1 flex gap-3">
+        <button className="text-primary" onClick={() => { setVal(o.notes ?? ""); setEdit(true); }}>{o.notes ? "تعديل" : "إضافة ملاحظة"}</button>
+        {o.notes && <button className="text-destructive" onClick={() => confirm("حذف الملاحظة؟") && onSave(null)}>حذف</button>}
+      </div>
+    </div>
+  );
+}
 
 const fmt = (d?: string | null) =>
   d ? new Date(d).toLocaleString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
@@ -49,6 +74,12 @@ export function OrdersTab({ orders, materials, user, onChange }: {
     if (!Number.isFinite(q) || q < 1 || q === o.requested_qty) return;
     const { error } = await supabase.from("material_orders").update({ requested_qty: q }).eq("id", o.id);
     if (error) return toast.error(error.message);
+    onChange();
+  }
+  async function saveNote(o: MaterialOrder, notes: string | null) {
+    const { error } = await supabase.from("material_orders").update({ notes }).eq("id", o.id);
+    if (error) return toast.error(error.message);
+    toast.success(notes ? "تم حفظ الملاحظة" : "تم حذف الملاحظة");
     onChange();
   }
   async function remove(o: MaterialOrder) {
@@ -119,6 +150,7 @@ export function OrdersTab({ orders, materials, user, onChange }: {
                     {o.status === "ordered" && (<><dt className="text-muted-foreground">تأكيد الطلب</dt><dd>{o.confirmed_by} <span dir="ltr">{fmt(o.confirmed_at)}</span></dd></>)}
                   </dl>
                   {m?.description && <p className="line-clamp-2 text-xs text-muted-foreground">{m.description}</p>}
+                  <OrderNote o={o} onSave={(v) => saveNote(o, v)} />
                   <div className="flex items-center justify-between gap-2 pt-2">
                     <Action o={o} />
                     <button onClick={() => remove(o)} aria-label="إزالة" className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
@@ -132,7 +164,7 @@ export function OrdersTab({ orders, materials, user, onChange }: {
         <div className="overflow-x-auto rounded-xl border border-border bg-card">
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-xs text-muted-foreground">
-              <tr>{["الصنف", "الصورة", "Material No.", "Manufacturer No.", "الكمية الحالية", "الكمية المطلوبة", "الحالة", "تاريخ الطلب", "المستخدم", ""].map((h) => <th key={h} className="whitespace-nowrap px-3 py-2 text-right">{h}</th>)}</tr>
+              <tr>{["الصنف", "الصورة", "Material No.", "Manufacturer No.", "الكمية الحالية", "الكمية المطلوبة", "الحالة", "تاريخ الطلب", "المستخدم", "ملاحظات", ""].map((h) => <th key={h} className="whitespace-nowrap px-3 py-2 text-right">{h}</th>)}</tr>
             </thead>
             <tbody>
               {rows.map((o) => {
@@ -148,6 +180,7 @@ export function OrdersTab({ orders, materials, user, onChange }: {
                     <td className="px-3 py-2"><Badge o={o} /></td>
                     <td className="whitespace-nowrap px-3 py-2" dir="ltr">{fmt(o.created_at)}</td>
                     <td className="px-3 py-2">{o.added_by || "—"}</td>
+                    <td className="min-w-[200px] px-3 py-2"><OrderNote o={o} onSave={(v) => saveNote(o, v)} /></td>
                     <td className="whitespace-nowrap px-3 py-2"><Action o={o} /></td>
                   </tr>
                 );
