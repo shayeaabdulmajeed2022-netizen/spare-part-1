@@ -43,7 +43,7 @@ function OutOfStockPage() {
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<"all" | "open" | "none">("all");
-  const [tab, setTab] = useState<"items" | "orders">("items");
+  const [tab, setTab] = useState<"items" | "one" | "orders">("items");
   const [orders, setOrders] = useState<MaterialOrder[]>([]);
   const { profile } = useAuth();
   const userName = profile?.full_name || profile?.username || "";
@@ -83,7 +83,10 @@ function OutOfStockPage() {
   const getIndents = (mn: string) =>
     indents.filter((i) => i.code === mn || (i.name_of_materials?.toLowerCase().includes(mn.toLowerCase()) ?? false));
 
-  const zero = useMemo(() => materials.filter((m) => (m.quantity ?? 0) === 0), [materials]);
+  const qtyTarget = tab === "one" ? 1 : 0;
+  const zero = useMemo(() => materials.filter((m) => (m.quantity ?? 0) === qtyTarget), [materials, qtyTarget]);
+  const zeroCount = useMemo(() => materials.filter((m) => (m.quantity ?? 0) === 0).length, [materials]);
+  const oneCount = useMemo(() => materials.filter((m) => (m.quantity ?? 0) === 1).length, [materials]);
   const filtered = zero.filter((m) => {
     const s = q.toLowerCase();
     const matchSearch = !s || m.name.toLowerCase().includes(s) || m.material_number.toLowerCase().includes(s);
@@ -135,7 +138,7 @@ function OutOfStockPage() {
                   "أرقام الإندنت": mi.map((i) => i.indent_no).join(", "),
                 };
               });
-              const name = filter === "open" ? "منتهية-طلب-مفتوح" : filter === "none" ? "منتهية-بدون-طلب" : "منتهية";
+              const name = (tab === "one" ? "كمية-واحد-" : "") + (filter === "open" ? "منتهية-طلب-مفتوح" : filter === "none" ? "منتهية-بدون-طلب" : "منتهية");
               if (!exportToExcel(rows, name)) toast.error("لا توجد بيانات");
               else toast.success(`تم تصدير ${rows.length} صنف`);
             },
@@ -145,7 +148,7 @@ function OutOfStockPage() {
 
       <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
         <div className="mb-5 flex gap-2 border-b border-border">
-          {([["items", `أصناف منتهية (${zero.length})`], ["orders", `الطلبات (${orders.length})`]] as const).map(([k, l]) => (
+          {([["items", `أصناف منتهية (${zeroCount})`], ["one", `كميتها واحد (${oneCount})`], ["orders", `الطلبات (${orders.length})`]] as const).map(([k, l]) => (
             <button key={k} onClick={() => setTab(k)} className={`-mb-px border-b-2 px-4 py-2 text-sm font-semibold ${tab === k ? "border-primary text-primary" : "border-transparent text-muted-foreground"}`}>{l}</button>
           ))}
         </div>
@@ -164,7 +167,7 @@ function OutOfStockPage() {
         </div>
 
         <div className="grid grid-cols-3 gap-3 sm:gap-6 mb-6">
-          <Stat label="المنتهية" value={zero.length} color="text-red-600" active={filter === "all"} onClick={() => setFilter("all")} />
+          <Stat label={tab === "one" ? "كميتها واحد" : "المنتهية"} value={zero.length} color="text-red-600" active={filter === "all"} onClick={() => setFilter("all")} />
           <Stat label="لها طلب مفتوح" value={withOpen} color="text-amber-600" active={filter === "open"} onClick={() => setFilter("open")} />
           <Stat label="بدون طلب" value={zero.length - withOpen} color="text-muted-foreground" active={filter === "none"} onClick={() => setFilter("none")} />
         </div>
@@ -172,7 +175,7 @@ function OutOfStockPage() {
         {filtered.length === 0 ? (
           <div className="bg-card border border-border rounded-xl p-12 text-center">
             <CheckCircle2 className="w-12 h-12 mx-auto text-green-500 mb-2" />
-            <p className="text-muted-foreground">لا توجد أصناف منتهية</p>
+            <p className="text-muted-foreground">{tab === "one" ? "لا توجد أصناف كميتها واحد" : "لا توجد أصناف منتهية"}</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
@@ -188,7 +191,7 @@ function OutOfStockPage() {
                     ) : (
                       <Package className="w-12 h-12 text-muted-foreground opacity-40" />
                     )}
-                    <span className="absolute top-2 right-2 px-2 py-1 rounded-full text-[10px] font-bold bg-red-600 text-white shadow">منتهية</span>
+                    <span className="absolute top-2 right-2 px-2 py-1 rounded-full text-[10px] font-bold bg-red-600 text-white shadow">{tab === "one" ? "كمية 1" : "منتهية"}</span>
                   </div>
                   <div className="p-4 sm:p-5">
                     <h3 className="text-base font-bold line-clamp-2">{m.name}</h3>
