@@ -8,6 +8,8 @@ export const PERMISSION_KEYS = [
   "indents_create",
   "indents_edit",
   "indents_delete",
+  "visual_search_view",
+  "local_orders_view",
   "expired_items_view",
   "unissued_items_view",
   "history_view",
@@ -32,6 +34,8 @@ export const PERMISSION_LABELS: Record<PermissionKey, string> = {
   indents_create: "إضافة إندنت",
   indents_edit: "تعديل إندنت",
   indents_delete: "حذف إندنت",
+  visual_search_view: "البحث الذكي بالصورة",
+  local_orders_view: "الطلبات المحلية",
   expired_items_view: "الأصناف المنتهية",
   unissued_items_view: "الأصناف التي لم تُصرف",
   history_view: "HISTORY حركة الأصناف",
@@ -46,8 +50,8 @@ export const PERMISSION_LABELS: Record<PermissionKey, string> = {
 };
 
 export const PERMISSION_GROUPS: { title: string; keys: PermissionKey[] }[] = [
-  { title: "المخزون", keys: ["materials_view", "materials_create", "materials_edit", "materials_delete"] },
-  { title: "الإندنتات", keys: ["indents_view", "indents_create", "indents_edit", "indents_delete"] },
+  { title: "المخزون", keys: ["materials_view", "materials_create", "materials_edit", "materials_delete", "visual_search_view"] },
+  { title: "الإندنتات", keys: ["indents_view", "indents_create", "indents_edit", "indents_delete", "local_orders_view"] },
   { title: "الحركة", keys: ["history_view", "movement_archive_view"] },
   { title: "التقارير", keys: ["expired_items_view", "unissued_items_view"] },
   { title: "الإشعارات", keys: ["notifications_view"] },
