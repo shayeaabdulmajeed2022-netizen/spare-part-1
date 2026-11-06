@@ -13,11 +13,17 @@ import {
 
 export const visualSearchMaterials = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { dataUrl: string }) => {
+  .inputValidator((d: { dataUrl: string; hints?: { id: number; sim: number }[] }) => {
     const dataUrl = String(d?.dataUrl ?? "");
     if (!dataUrl.startsWith("data:image/")) throw new Error("صورة غير صالحة");
     if (dataUrl.length > 8_000_000) throw new Error("حجم الصورة كبير جدًا");
-    return { dataUrl };
+    const hints = Array.isArray(d?.hints)
+      ? d.hints
+          .map((h) => ({ id: Number(h?.id), sim: Math.max(0, Math.min(1, Number(h?.sim))) }))
+          .filter((h) => Number.isFinite(h.id) && Number.isFinite(h.sim))
+          .slice(0, 60)
+      : [];
+    return { dataUrl, hints };
   })
   .handler(async ({ data, context }): Promise<{
     ocrText: string;
@@ -63,8 +69,14 @@ export const visualSearchMaterials = createServerFn({ method: "POST" })
     // Visual candidates do NOT depend on text: text hits first, then shape-described
     // matches, then the rest of the photographed catalog (capped), all compared visually.
     const withImages = items.filter((i) => i.images.length > 0);
-    const MAX = 96;
+    const MAX = 64;
     const picked = new Map<number, VisualCandidate>();
+    // Fingerprint pre-screen over ALL photographed items (computed on the device).
+    const hintSim = new Map(data.hints.map((h) => [h.id, h.sim]));
+    for (const h of data.hints.slice(0, 32)) {
+      const it = byId.get(h.id);
+      if (it && it.images.length) picked.set(it.id, it);
+    }
     for (const r of rankByText(withImages, analysis, 10)) picked.set(r.item.id, r.item);
     if (analysis.shape) {
       for (const r of rankItems(withImages, analysis.shape, analysis.tokens, 16)) {
@@ -109,6 +121,16 @@ export const visualSearchMaterials = createServerFn({ method: "POST" })
             ? m
             : { score: Math.max(m.score, (prev.score + m.score) / 2), reasons: m.reasons.length ? m.reasons : prev.reasons };
         }
+      }
+    }
+
+    // 3c) Near-identical photo (e.g. an image taken from inside the app) → certain match.
+    for (const [id, sim] of hintSim) {
+      if (sim < 0.9) continue;
+      const boosted = Math.min(1, 0.85 + (sim - 0.9) * 1.5);
+      const prev = imageScores[id];
+      if (!prev || prev.score < boosted) {
+        imageScores[id] = { score: boosted, reasons: ["Near-identical to stored catalog photo", ...(prev?.reasons ?? [])].slice(0, 4) };
       }
     }
 

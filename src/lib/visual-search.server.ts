@@ -173,8 +173,13 @@ export async function compareWithStoredImages(
 ): Promise<Record<number, ImageMatch>> {
   const batches: { id: number; imageUrl: string }[][] = [];
   for (let i = 0; i < candidates.length; i += batchSize) batches.push(candidates.slice(i, i + batchSize));
-  const parts = await Promise.all(batches.map((b) => compareBatch(dataUrl, b)));
-  return Object.assign({}, ...parts);
+  // Limit concurrency (3 at a time) to avoid gateway rate limits that silently empty results.
+  const out: Record<number, ImageMatch> = {};
+  for (let i = 0; i < batches.length; i += 3) {
+    const parts = await Promise.all(batches.slice(i, i + 3).map((b) => compareBatch(dataUrl, b)));
+    Object.assign(out, ...parts);
+  }
+  return out;
 }
 
 async function compareBatch(
@@ -209,11 +214,15 @@ async function compareBatch(
   }
 
   try {
-    const raw = await callGateway({
-      model: VISION_MODEL,
-      reasoning_effort: "none",
-      messages: [{ role: "user", content }],
-    });
+    const body = { model: VISION_MODEL, reasoning_effort: "none", messages: [{ role: "user", content }] };
+    let raw: string;
+    try {
+      raw = await callGateway(body);
+    } catch (e: any) {
+      if (!/حد الطلبات|\(5\d\d\)/.test(String(e?.message))) throw e;
+      await new Promise((r) => setTimeout(r, 2000 + Math.random() * 1000));
+      raw = await callGateway(body);
+    }
     const parsed = parseJson<{
       scores?: { id?: number; shape?: number; details?: number; text?: number; similarity?: number; reasons?: unknown }[];
     }>(raw, {});

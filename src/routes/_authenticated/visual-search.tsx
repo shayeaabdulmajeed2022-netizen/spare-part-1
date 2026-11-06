@@ -7,7 +7,7 @@ import { AppHeader } from "@/components/parts/AppHeader";
 import { PermissionGate } from "@/components/parts/NoAccess";
 import { imageUrl } from "@/lib/parts-db";
 import { visualSearchMaterials } from "@/lib/visual-search.functions";
-import { offlineImageSearch, offlineTextSearch } from "@/lib/offline-visual-search";
+import { hashCandidates, offlineImageSearch, offlineTextSearch } from "@/lib/offline-visual-search";
 
 export const Route = createFileRoute("/_authenticated/visual-search")({
   head: () => ({
@@ -110,7 +110,13 @@ function VisualSearchPage() {
       }
       timers.push(setTimeout(() => setStage("جاري قراءة النص..."), 2500));
       timers.push(setTimeout(() => setStage("جاري البحث في قطع الغيار..."), 6000));
-      const res = await run({ data: { dataUrl: small } });
+      setStage("جاري مقارنة الصورة مع كل صور الأصناف...");
+      const hints = await Promise.race([
+        hashCandidates(small, 40).catch(() => []),
+        new Promise<{ id: number; sim: number }[]>((r) => setTimeout(() => r([]), 25000)),
+      ]);
+      setStage("جاري المطابقة الدقيقة للشكل...");
+      const res = await run({ data: { dataUrl: small, hints } });
       setData(res);
       if (!res.results.length) toast.info("لم يتم العثور على أصناف مشابهة");
     } catch (e: any) {
