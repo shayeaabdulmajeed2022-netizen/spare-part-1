@@ -96,11 +96,12 @@ export const visualSearchMaterials = createServerFn({ method: "POST" })
         .slice(0, 8)
         .map(([id]) => byId.get(Number(id)))
         .filter((c): c is VisualCandidate => !!c);
-      const extra = top.flatMap((c) =>
-        c.images.slice(0, 3).map((img) => ({ id: c.id, imageUrl: publicImageUrl(supabaseUrl, img) })),
-      ).filter((c) => !!c.imageUrl);
-      if (extra.length) {
-        const refined = await compareWithStoredImages(data.dataUrl, extra, 4);
+      const groups = top
+        .map((c) => c.images.slice(0, 3).map((img) => ({ id: c.id, imageUrl: publicImageUrl(supabaseUrl, img) })).filter((x) => !!x.imageUrl))
+        .filter((g) => g.length);
+      if (groups.length) {
+        const parts = await Promise.all(groups.map((g) => compareWithStoredImages(data.dataUrl, g, 3)));
+        const refined: Record<number, { score: number; reasons: string[] }> = Object.assign({}, ...parts);
         for (const [idStr, m] of Object.entries(refined)) {
           const id = Number(idStr);
           const prev = imageScores[id];
