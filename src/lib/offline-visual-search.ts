@@ -96,6 +96,54 @@ function toResult(m: Material, score: number, matchedFields: string[], reason: s
   };
 }
 
+const HASH_CACHE_KEY = "vs-hash-cache-v1";
+function loadHashCache(): Record<string, string> {
+  try { return JSON.parse(localStorage.getItem(HASH_CACHE_KEY) || "{}"); } catch { return {}; }
+}
+function saveHashCache(c: Record<string, string>) {
+  try { localStorage.setItem(HASH_CACHE_KEY, JSON.stringify(c)); } catch { /* quota */ }
+}
+const bitsToStr = (b: Uint8Array) => Array.from(b).join("");
+const strToBits = (s: string) => Uint8Array.from(s, (ch) => (ch === "1" ? 1 : 0));
+
+/**
+ * فرز أولي سريع لكل صور الأصناف (بصمة بصرية) — يُستخدم لترشيح أقرب الأصناف
+ * قبل المقارنة الدقيقة بالذكاء الاصطناعي، حتى لا يُستبعد أي صنف مصوَّر.
+ * البصمات تُحفظ على الجهاز فتصبح عمليات البحث التالية فورية.
+ */
+export async function hashCandidates(dataUrl: string, limit = 40): Promise<{ id: number; sim: number }[]> {
+  const target = await hashFromSrc(dataUrl);
+  if (!target) return [];
+  const materials = (await loadMaterials()).filter((m) => (m.images?.length ?? 0) > 0);
+  const cache = loadHashCache();
+  const jobs: { id: number; key: string }[] = [];
+  for (const m of materials) for (const key of (m.images ?? []).slice(0, 3)) jobs.push({ id: m.id, key });
+  const best = new Map<number, number>();
+  let i = 0;
+  const worker = async () => {
+    while (i < jobs.length) {
+      const j = jobs[i++]!;
+      let bits: Uint8Array | null = cache[j.key] ? strToBits(cache[j.key]!) : null;
+      if (!bits) {
+        bits = await hashFromSrc(imageUrl(j.key));
+        if (bits) cache[j.key] = bitsToStr(bits);
+      }
+      if (!bits) continue;
+      // also compare against the inverted hash so a black part matches a white photo
+      const s = similarity(target, bits);
+      const inv = 1 - s;
+      const v = Math.max(s, inv * 0.9);
+      if (v > (best.get(j.id) ?? 0)) best.set(j.id, v);
+    }
+  };
+  await Promise.all(Array.from({ length: 16 }, worker));
+  saveHashCache(cache);
+  return Array.from(best.entries())
+    .map(([id, sim]) => ({ id, sim }))
+    .sort((a, b) => b.sim - a.sim)
+    .slice(0, limit);
+}
+
 /** مطابقة الصورة بالصور المحفوظة محلياً (تعمل بدون إنترنت عبر ذاكرة التطبيق). */
 export async function offlineImageSearch(dataUrl: string, limit = 5): Promise<OfflineResult[]> {
   const target = await hashFromSrc(dataUrl);
