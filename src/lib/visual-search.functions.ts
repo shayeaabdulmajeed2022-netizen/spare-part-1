@@ -63,7 +63,7 @@ export const visualSearchMaterials = createServerFn({ method: "POST" })
     // Visual candidates do NOT depend on text: text hits first, then shape-described
     // matches, then the rest of the photographed catalog (capped), all compared visually.
     const withImages = items.filter((i) => i.images.length > 0);
-    const MAX = 48;
+    const MAX = 96;
     const picked = new Map<number, VisualCandidate>();
     for (const r of rankByText(withImages, analysis, 10)) picked.set(r.item.id, r.item);
     if (analysis.shape) {
@@ -87,6 +87,30 @@ export const visualSearchMaterials = createServerFn({ method: "POST" })
             .filter((c) => !!c.imageUrl),
         )
       : {};
+
+    // 3b) Precision pass: re-check the strongest visual candidates against ALL their
+    //     stored photos (other angles/colours) and keep the best evidence per item.
+    if (supabaseUrl) {
+      const top = Object.entries(imageScores)
+        .sort((a, b) => b[1].score - a[1].score)
+        .slice(0, 8)
+        .map(([id]) => byId.get(Number(id)))
+        .filter((c): c is VisualCandidate => !!c);
+      const groups = top
+        .map((c) => c.images.slice(0, 3).map((img) => ({ id: c.id, imageUrl: publicImageUrl(supabaseUrl, img) })).filter((x) => !!x.imageUrl))
+        .filter((g) => g.length);
+      if (groups.length) {
+        const parts = await Promise.all(groups.map((g) => compareWithStoredImages(data.dataUrl, g, 3)));
+        const refined: Record<number, { score: number; reasons: string[] }> = Object.assign({}, ...parts);
+        for (const [idStr, m] of Object.entries(refined)) {
+          const id = Number(idStr);
+          const prev = imageScores[id];
+          imageScores[id] = !prev
+            ? m
+            : { score: Math.max(m.score, (prev.score + m.score) / 2), reasons: m.reasons.length ? m.reasons : prev.reasons };
+        }
+      }
+    }
 
     // 4) OCR-driven textual ranking + 5) merge of image + text signals.
     const textRanked = rankByText(items, analysis, 15);

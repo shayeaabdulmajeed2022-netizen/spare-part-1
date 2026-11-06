@@ -195,6 +195,9 @@ async function compareBatch(
         "and a stored photo that looks different from the new photo. Text is NOT required — a part with no visible text must still be matched by shape.\n" +
         "CRITICAL RULE: colour differences must be IGNORED. The same part may be photographed black, white, grey or any other colour, " +
         "or under different lighting. Never lower a score because the colour differs, and never raise a score merely because the colour matches.\n" +
+        "SIZE RULE: the part may appear larger or smaller, closer or farther, cropped or rotated — compare proportions and structure, never absolute size in the frame. " +
+        "A candidate may be shown in several photos (same id repeated = different views of the same part); score it by its best-matching view.\n" +
+        "Scoring scale: 90-100 = certainly the same part model; 70-89 = very likely same/equivalent model; 45-69 = same type of part with similar design; below 45 = different part. Be strict and discriminative between similar-looking candidates.\n" +
         'Return ONLY JSON: {"scores":[{"id":<candidate id>,"shape":<0-100>,"details":<0-100>,"text":<0-100>,"similarity":<0-100 overall, colour-free>,' +
         '"reasons":["short English reasons, e.g. same body shape, same terminal layout, text GVP-16 matches, colour difference ignored"]}]}',
     },
