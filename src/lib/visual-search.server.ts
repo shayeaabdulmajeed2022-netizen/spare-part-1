@@ -214,11 +214,15 @@ async function compareBatch(
   }
 
   try {
-    const raw = await callGateway({
-      model: VISION_MODEL,
-      reasoning_effort: "none",
-      messages: [{ role: "user", content }],
-    });
+    const body = { model: VISION_MODEL, reasoning_effort: "none", messages: [{ role: "user", content }] };
+    let raw: string;
+    try {
+      raw = await callGateway(body);
+    } catch (e: any) {
+      if (!/حد الطلبات|\(5\d\d\)/.test(String(e?.message))) throw e;
+      await new Promise((r) => setTimeout(r, 2000 + Math.random() * 1000));
+      raw = await callGateway(body);
+    }
     const parsed = parseJson<{
       scores?: { id?: number; shape?: number; details?: number; text?: number; similarity?: number; reasons?: unknown }[];
     }>(raw, {});
