@@ -7,7 +7,8 @@ import { AppHeader } from "@/components/parts/AppHeader";
 import { PermissionGate } from "@/components/parts/NoAccess";
 import { imageUrl } from "@/lib/parts-db";
 import { visualSearchMaterials } from "@/lib/visual-search.functions";
-import { hashCandidates, offlineImageSearch, offlineTextSearch } from "@/lib/offline-visual-search";
+import { offlineImageSearch, offlineTextSearch } from "@/lib/offline-visual-search";
+import { prepareVisualIndex } from "@/lib/visual-index.functions";
 
 export const Route = createFileRoute("/_authenticated/visual-search")({
   head: () => ({
@@ -50,6 +51,7 @@ const FIELD_LABELS: Record<string, string> = {
 
 function VisualSearchPage() {
   const run = useServerFn(visualSearchMaterials);
+  const prepareIndex = useServerFn(prepareVisualIndex);
   const [preview, setPreview] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [stage, setStage] = useState("");
@@ -108,15 +110,17 @@ function VisualSearchPage() {
         if (!results.length) toast.info("لا توجد صور مشابهة محفوظة — جرّب البحث بالنص أدناه");
         return;
       }
-      timers.push(setTimeout(() => setStage("جاري قراءة النص..."), 2500));
-      timers.push(setTimeout(() => setStage("جاري البحث في قطع الغيار..."), 6000));
-      setStage("جاري مقارنة الصورة مع كل صور الأصناف...");
-      const hints = await Promise.race([
-        hashCandidates(small, 40).catch(() => []),
-        new Promise<{ id: number; sim: number }[]>((r) => setTimeout(() => r([]), 25000)),
-      ]);
+      setStage("جاري تجهيز فهرس صور المواد...");
+      let ready = false;
+      for (let batch = 0; batch < 100; batch++) {
+        const progress = await prepareIndex();
+        setStage(`جاري فهرسة الصور: ${progress.completed} / ${progress.total}`);
+        if (progress.ready) { ready = true; break; }
+        await new Promise((resolve) => setTimeout(resolve, progress.busy ? 3000 : 1000));
+      }
+      if (!ready) throw new Error("حُفظ تقدم فهرسة الصور؛ ارفع الصورة مجددًا لاستكمال الصور المتبقية");
       setStage("جاري المطابقة الدقيقة للشكل...");
-      const res = await run({ data: { dataUrl: small, hints } });
+      const res = await run({ data: { dataUrl: small } });
       setData(res);
       if (!res.results.length) toast.info("لم يتم العثور على أصناف مشابهة");
     } catch (e: any) {
@@ -293,12 +297,12 @@ function VisualSearchPage() {
                       )}
                     </span>
                     <span className="flex-1 min-w-0">
-                      <span className="block font-bold text-foreground truncate">{r.name || "بدون اسم"}</span>
+                      <span className="block font-bold text-foreground whitespace-normal break-words">{r.name || "بدون اسم"}</span>
                       <span className="block text-xs text-muted-foreground font-mono truncate" dir="ltr">
                         {r.material_number}{r.manufacturer_number ? ` • ${r.manufacturer_number}` : ""}
                       </span>
                       {r.description && (
-                        <span className="block text-xs text-muted-foreground line-clamp-2">{r.description}</span>
+                        <span className="block text-xs text-muted-foreground whitespace-normal break-words">{r.description}</span>
                       )}
                       <span className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs">
                         <span className="inline-flex items-center gap-1 text-muted-foreground"><MapPin className="w-3 h-3" />{r.location || "—"}</span>
@@ -323,7 +327,7 @@ function VisualSearchPage() {
                       )}
                     </span>
                     <span className="w-20 sm:w-24 shrink-0 text-center">
-                      <span className="block text-lg font-extrabold text-foreground">{pct(r.score)}</span>
+                      <span className="block text-lg font-extrabold text-foreground">{pct(r.imageScore ?? r.score)}</span>
                       <span className="mt-1 block h-1.5 w-full rounded-full bg-muted overflow-hidden">
                         <span className={`block h-full ${scoreColor(r.score)}`} style={{ width: pct(r.score) }} />
                       </span>

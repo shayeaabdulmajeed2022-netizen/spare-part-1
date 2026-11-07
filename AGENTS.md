@@ -1,3 +1,5 @@
 # Project architecture
 
 - Keep the shared application navigation in `AppHeader` and global visual roles in `src/styles.css`; this keeps every inventory screen consistent without changing stock, permissions, or offline behavior.
+- Maintain per-attached-image embeddings in a durable vector index; explicit image searches incrementally refresh missing images under a database lease, while a material-image trigger prunes removed images. This covers all existing image write paths without coupling inventory edits to AI availability.
+- Keep OCR/text ranking isolated from image-content retrieval; visual reranking uses the existing vision model and never treats client hashes or cosine distance as calibrated confidence.
