@@ -419,7 +419,7 @@ th{background:#f1f5f9}tr:nth-child(even) td{background:#fafafa}</style></head><b
                     <div className="flex-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${TYPE_COLOR[n.type]}`}>{TYPE_LABEL[n.type]}</span>
-                        <Link to="/" search={{ q: n.material_number } as never} className="font-bold text-sm hover:underline">
+                        <Link to="/" search={{ q: n.material_number }} className="font-bold text-sm hover:underline">
                           {n.material_name?.trim() || meta?.name || n.material_number}
                         </Link>
                         {!n.read && <span className="w-2 h-2 rounded-full bg-primary" />}

@@ -15,6 +15,8 @@ import { toast } from "sonner";
 import { PermissionGate } from "@/components/parts/NoAccess";
 
 export const Route = createFileRoute("/_authenticated/")({
+  validateSearch: (s: Record<string, unknown>): { q?: string } =>
+    typeof s.q === "string" && s.q ? { q: s.q } : {},
   head: () => ({
     meta: [
       { title: "إدارة المواد — قطع الغيار" },
@@ -49,7 +51,9 @@ function MaterialsPage() {
   const [indents, setIndents] = useState<Indent[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
+  const { q: initialQ } = Route.useSearch();
+  const [searchQuery, setSearchQuery] = useState(initialQ ?? "");
+  useEffect(() => { if (initialQ !== undefined) setSearchQuery(initialQ); }, [initialQ]);
   const [filterIndentNo, setFilterIndentNo] = useState("");
   const [filterSP, setFilterSP] = useState("");
   const [editing, setEditing] = useState<Material | null>(null);
