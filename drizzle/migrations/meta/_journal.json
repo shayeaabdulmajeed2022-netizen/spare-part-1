@@ -71,6 +71,13 @@
       "when": 1794026093221,
       "tag": "0009_material_image_embeddings",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1794026199847,
+      "tag": "0010_visual_index_processing_state",
+      "breakpoints": true
     }
   ]
 }

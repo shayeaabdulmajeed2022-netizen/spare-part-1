@@ -567,11 +567,42 @@ export type Database = {
         }
         Relationships: []
       }
+      visual_index_state: {
+        Row: {
+          id: number
+          lease_token: string | null
+          lease_until: string | null
+          pause_kind: string | null
+          pause_message: string | null
+          paused: boolean
+          updated_at: string
+        }
+        Insert: {
+          id?: number
+          lease_token?: string | null
+          lease_until?: string | null
+          pause_kind?: string | null
+          pause_message?: string | null
+          paused?: boolean
+          updated_at?: string
+        }
+        Update: {
+          id?: number
+          lease_token?: string | null
+          lease_until?: string | null
+          pause_kind?: string | null
+          pause_message?: string | null
+          paused?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      acquire_visual_index_lease: { Args: { token: string }; Returns: boolean }
       can_read_inventory: { Args: { _user_id: string }; Returns: boolean }
       ensure_profile: {
         Args: { _username: string }
