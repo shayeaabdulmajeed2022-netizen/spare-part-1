@@ -152,7 +152,7 @@ export function NotificationBell() {
                       </div>
                     </div>
                     <Link
-                      to="/notifications"
+                      to="/"
                       search={{ q: n.material_number }}
                       onClick={() => { setOpen(false); if (!n.read) toggleRead(n); }}
                       className="flex-1 min-w-0"
