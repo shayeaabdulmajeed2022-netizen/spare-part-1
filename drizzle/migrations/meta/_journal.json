@@ -64,6 +64,13 @@
       "when": 1793854718163,
       "tag": "0008_material_orders_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1794026093221,
+      "tag": "0009_material_image_embeddings",
+      "breakpoints": true
     }
   ]
 }

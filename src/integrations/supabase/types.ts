@@ -152,6 +152,41 @@ export type Database = {
         }
         Relationships: []
       }
+      material_image_embeddings: {
+        Row: {
+          created_at: string
+          embedding: string
+          id: number
+          image_key: string
+          material_id: number
+          model: string
+        }
+        Insert: {
+          created_at?: string
+          embedding: string
+          id?: number
+          image_key: string
+          material_id: number
+          model?: string
+        }
+        Update: {
+          created_at?: string
+          embedding?: string
+          id?: number
+          image_key?: string
+          material_id?: number
+          model?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "material_image_embeddings_material_id_fkey"
+            columns: ["material_id"]
+            isOneToOne: false
+            referencedRelation: "materials"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       material_orders: {
         Row: {
           added_by: string | null
@@ -565,6 +600,14 @@ export type Database = {
         Returns: boolean
       }
       is_super_admin: { Args: { _user_id: string }; Returns: boolean }
+      match_material_images: {
+        Args: { match_count?: number; query_embedding: string }
+        Returns: {
+          image_key: string
+          material_id: number
+          similarity: number
+        }[]
+      }
       needs_bootstrap: { Args: never; Returns: boolean }
     }
     Enums: {
