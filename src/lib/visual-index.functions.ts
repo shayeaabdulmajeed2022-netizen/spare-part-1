@@ -41,8 +41,8 @@ export const prepareVisualIndex = createServerFn({ method: "POST" })
       const pending = attached.filter((row) => !indexed.has(JSON.stringify([row.material_id, row.image_key])));
       const work = pending.slice(0, 24);
       const base = process.env["SUPABASE_URL"] ?? "";
-      for (let offset = 0; offset < work.length; offset += 4) {
-        const batch = work.slice(offset, offset + 4);
+      for (let offset = 0; offset < work.length; offset += 8) {
+        const batch = work.slice(offset, offset + 8);
         const vectors = await embedImages(batch.map((row) => publicImageUrl(base, row.image_key)), db);
         // Recheck attachment after provider work so concurrent removal cannot resurrect a stale image.
         const { data: current, error: readError } = await db.from("materials").select("id,images").in("id", batch.map((row) => row.material_id));
