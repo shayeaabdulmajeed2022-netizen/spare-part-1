@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { rankItems } from "@/lib/ocr-match";
+import { embedImages } from "./visual-embedding.server";
+import { topVisualResults } from "./visual-embedding";
 import {
   analyzeImage,
   compareWithStoredImages,
@@ -33,13 +34,16 @@ export const visualSearchMaterials = createServerFn({ method: "POST" })
   }> => {
     const { supabase } = context;
 
+    const { data: allowed, error: permissionError } = await supabase.rpc("has_permission", { _user_id: context.userId, _permission: "visual_search_view" });
+    if (permissionError || !allowed) throw new Error("لا تملك صلاحية البحث بالصورة");
+
     // 1) Read the photo: OCR text + visual description.
     const analysis = await analyzeImage(data.dataUrl);
 
     // 2) Load the catalog (RLS applies — read-only, no inventory side effects).
     const items: VisualCandidate[] = [];
     const pageSize = 1000;
-    for (let from = 0; from < 20000; from += pageSize) {
+    for (let from = 0; ; from += pageSize) {
       const { data: rows, error } = await supabase
         .from("materials")
         .select("id, name, material_number, manufacturer_number, description, location, quantity, images")
@@ -64,38 +68,26 @@ export const visualSearchMaterials = createServerFn({ method: "POST" })
 
     const byId = new Map(items.map((i) => [i.id, i]));
 
-    // 3) Image matching stage — compare against stored photos of the most plausible items.
-    //    Candidates come from OCR text first, then from the colour-free shape description.
-    // Visual candidates do NOT depend on text: text hits first, then shape-described
-    // matches, then the rest of the photographed catalog (capped), all compared visually.
-    const withImages = items.filter((i) => i.images.length > 0);
-    const MAX = 64;
-    const picked = new Map<number, VisualCandidate>();
-    // Fingerprint pre-screen over ALL photographed items (computed on the device).
-    const hintSim = new Map(data.hints.map((h) => [h.id, h.sim]));
-    for (const h of data.hints.slice(0, 32)) {
-      const it = byId.get(h.id);
-      if (it && it.images.length) picked.set(it.id, it);
+    // Retrieve by image content across the entire persistent index, not names or OCR.
+    const [queryVector] = await embedImages([data.dataUrl], supabase);
+    const { data: nearest, error: matchError } = await supabase.rpc("match_material_images", {
+      query_embedding: JSON.stringify(queryVector), match_count: 100,
+    });
+    if (matchError) throw new Error(matchError.message);
+    const picked = new Map<number, { id: number; image_key: string }>();
+    for (const hit of nearest ?? []) {
+      const material = byId.get(hit.material_id);
+      if (!material || !material.images.includes(hit.image_key) || picked.has(hit.material_id)) continue;
+      picked.set(hit.material_id, { id: hit.material_id, image_key: hit.image_key });
+      if (picked.size >= 16) break;
     }
-    for (const r of rankByText(withImages, analysis, 10)) picked.set(r.item.id, r.item);
-    if (analysis.shape) {
-      for (const r of rankItems(withImages, analysis.shape, analysis.tokens, 16)) {
-        if (picked.size >= MAX) break;
-        picked.set(r.item.id, r.item);
-      }
-    }
-    for (const i of withImages) {
-      if (picked.size >= MAX) break;
-      picked.set(i.id, i);
-    }
-    const imageCandidates = Array.from(picked.values());
 
     const supabaseUrl = process.env['SUPABASE_URL'] ?? "";
     const imageScores = supabaseUrl
       ? await compareWithStoredImages(
           data.dataUrl,
-          imageCandidates
-            .map((c) => ({ id: c.id, imageUrl: publicImageUrl(supabaseUrl, c.images[0] ?? "") }))
+          Array.from(picked.values())
+            .map((c) => ({ id: c.id, imageUrl: publicImageUrl(supabaseUrl, c.image_key) }))
             .filter((c) => !!c.imageUrl),
         )
       : {};
@@ -112,7 +104,8 @@ export const visualSearchMaterials = createServerFn({ method: "POST" })
         .map((c) => c.images.slice(0, 3).map((img) => ({ id: c.id, imageUrl: publicImageUrl(supabaseUrl, img) })).filter((x) => !!x.imageUrl))
         .filter((g) => g.length);
       if (groups.length) {
-        const parts = await Promise.all(groups.map((g) => compareWithStoredImages(data.dataUrl, g, 3)));
+        const parts = [];
+        for (const group of groups) parts.push(await compareWithStoredImages(data.dataUrl, group, 3));
         const refined: Record<number, { score: number; reasons: string[] }> = Object.assign({}, ...parts);
         for (const [idStr, m] of Object.entries(refined)) {
           const id = Number(idStr);
@@ -124,19 +117,9 @@ export const visualSearchMaterials = createServerFn({ method: "POST" })
       }
     }
 
-    // 3c) Near-identical photo (e.g. an image taken from inside the app) → certain match.
-    for (const [id, sim] of hintSim) {
-      if (sim < 0.9) continue;
-      const boosted = Math.min(1, 0.85 + (sim - 0.9) * 1.5);
-      const prev = imageScores[id];
-      if (!prev || prev.score < boosted) {
-        imageScores[id] = { score: boosted, reasons: ["Near-identical to stored catalog photo", ...(prev?.reasons ?? [])].slice(0, 4) };
-      }
-    }
-
     // 4) OCR-driven textual ranking + 5) merge of image + text signals.
     const textRanked = rankByText(items, analysis, 15);
-    const results = mergeResults(textRanked, imageScores, byId).slice(0, 5);
+    const results = topVisualResults(mergeResults(textRanked, imageScores, byId));
 
     // 5) Attach last stock movement for the returned items (read-only).
     if (results.length) {

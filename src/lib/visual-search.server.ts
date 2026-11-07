@@ -242,8 +242,9 @@ async function compareBatch(
       const parts: { v: number; w: number }[] = [];
       if (shape !== null) parts.push({ v: shape, w: 0.45 });
       if (details !== null) parts.push({ v: details, w: 0.25 });
-      if (text !== null) parts.push({ v: text, w: 0.15 });
-      if (overall !== null) parts.push({ v: overall, w: 0.15 });
+      // OCR remains in rankByText, not in visual confidence: unreadable text
+      // must not penalize geometry or a different photograph of the same part.
+      if (overall !== null) parts.push({ v: overall, w: 0.3 });
       const wsum = parts.reduce((a, p) => a + p.w, 0) || 1;
       const value = parts.reduce((a, p) => a + p.v * p.w, 0) / wsum;
       out[id] = {
@@ -252,8 +253,8 @@ async function compareBatch(
       };
     }
     return out;
-  } catch {
-    return {}; // image comparison is best-effort; the OCR path still works
+  } catch (error) {
+    throw error; // Never silently report a service failure as "no similar images".
   }
 }
 
