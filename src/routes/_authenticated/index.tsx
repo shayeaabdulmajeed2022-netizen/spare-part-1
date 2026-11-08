@@ -11,6 +11,7 @@ import { warmImageCache } from "@/lib/pwa";
 import { exportToExcel } from "@/lib/export-excel";
 import { QUEUE_FLUSHED_EVENT, mutateOrQueue } from "@/lib/offline-queue";
 import { toast } from "sonner";
+import { SapSyncControls } from "@/components/parts/SapSync";
 
 import { PermissionGate } from "@/components/parts/NoAccess";
 
@@ -428,6 +429,7 @@ function MaterialsPage() {
           <div><h2 className="text-xl font-bold text-foreground">المواد والمخزون</h2><p className="text-sm text-muted-foreground">عرض {filtered.length.toLocaleString()} من {materials.length.toLocaleString()} صنف</p></div>
           <Link to="/out-of-stock" className="text-sm font-semibold text-primary hover:underline">الأصناف المنتهية ←</Link>
         </div>
+        {profile?.is_super_admin && <SapSyncControls onSynced={refresh} />}
         <div className="relative mb-4">
           <Search className="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
           <input
