@@ -373,6 +373,108 @@ export type Database = {
         }
         Relationships: []
       }
+      sap_integration_settings: {
+        Row: {
+          api_endpoint: string | null
+          auth_method: string
+          base_url: string | null
+          id: number
+          mock_mode: boolean
+          plant: string | null
+          sap_client: string | null
+          secret: string | null
+          storage_location: string | null
+          system_id: string | null
+          timeout_ms: number
+          updated_at: string
+          updated_by: string | null
+          username: string | null
+        }
+        Insert: {
+          api_endpoint?: string | null
+          auth_method?: string
+          base_url?: string | null
+          id?: number
+          mock_mode?: boolean
+          plant?: string | null
+          sap_client?: string | null
+          secret?: string | null
+          storage_location?: string | null
+          system_id?: string | null
+          timeout_ms?: number
+          updated_at?: string
+          updated_by?: string | null
+          username?: string | null
+        }
+        Update: {
+          api_endpoint?: string | null
+          auth_method?: string
+          base_url?: string | null
+          id?: number
+          mock_mode?: boolean
+          plant?: string | null
+          sap_client?: string | null
+          secret?: string | null
+          storage_location?: string | null
+          system_id?: string | null
+          timeout_ms?: number
+          updated_at?: string
+          updated_by?: string | null
+          username?: string | null
+        }
+        Relationships: []
+      }
+      sap_sync_logs: {
+        Row: {
+          changes_diff: Json
+          created_at: string
+          duration_ms: number
+          failed_count: number
+          id: string
+          message: string | null
+          mock: boolean
+          new_count: number
+          status: string
+          total: number
+          unchanged_count: number
+          updated_count: number
+          user_id: string | null
+          user_name: string | null
+        }
+        Insert: {
+          changes_diff?: Json
+          created_at?: string
+          duration_ms?: number
+          failed_count?: number
+          id?: string
+          message?: string | null
+          mock?: boolean
+          new_count?: number
+          status: string
+          total?: number
+          unchanged_count?: number
+          updated_count?: number
+          user_id?: string | null
+          user_name?: string | null
+        }
+        Update: {
+          changes_diff?: Json
+          created_at?: string
+          duration_ms?: number
+          failed_count?: number
+          id?: string
+          message?: string | null
+          mock?: boolean
+          new_count?: number
+          status?: string
+          total?: number
+          unchanged_count?: number
+          updated_count?: number
+          user_id?: string | null
+          user_name?: string | null
+        }
+        Relationships: []
+      }
       stagnant_access_logs: {
         Row: {
           created_at: string
