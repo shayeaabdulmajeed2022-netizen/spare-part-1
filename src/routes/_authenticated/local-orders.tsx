@@ -148,7 +148,7 @@ function LocalOrdersPage() {
     setBusy(true);
     const res = editing.id
       ? await mutateOrQueue({ table: "local_orders", op: "update", values: payload, match: { id: editing.id } }).then(() => ({ error: null as any }), (e: any) => ({ error: e }))
-      : await (supabase as any).from("local_orders").insert({ ...payload, created_by: profile?.username ?? null });
+      : await mutateOrQueue({ table: "local_orders", op: "insert", values: { ...payload, created_by: profile?.username ?? null, created_at: new Date().toISOString() } }).then(() => ({ error: null as any }), (e: any) => ({ error: e }));
     setBusy(false);
     if (res.error) return toast.error(res.error.message);
     toast.success("تم الحفظ"); setEditing(null); load();
