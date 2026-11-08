@@ -3,6 +3,7 @@ import { CheckCircle2, LayoutGrid, List, Package, RotateCcw, Trash2 } from "luci
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { type Material, imageUrl } from "@/lib/parts-db";
+import { mutateOrQueue } from "@/lib/offline-queue";
 
 export type MaterialOrder = {
   id: number;
@@ -61,30 +62,26 @@ export function OrdersTab({ orders, materials, user, onChange }: {
   const orderedCount = orders.filter((o) => o.status === "ordered").length;
 
   async function setStatus(o: MaterialOrder, ordered: boolean) {
-    const { error } = await supabase.from("material_orders").update(
-      ordered
-        ? { status: "ordered", confirmed_by: user, confirmed_at: new Date().toISOString() }
-        : { status: "not_ordered", confirmed_by: null, confirmed_at: null },
-    ).eq("id", o.id);
+    const { error } = await mutateOrQueue({ table: "material_orders", op: "update", values: ordered ? { status: "ordered", confirmed_by: user, confirmed_at: new Date().toISOString() } : { status: "not_ordered", confirmed_by: null, confirmed_at: null }, match: { id: o.id } }).then(() => ({ error: null as any }), (e: any) => ({ error: e }));
     if (error) return toast.error("فشل التحديث: " + error.message);
     toast.success(ordered ? "تم تأكيد الطلب" : "أُعيدت الحالة إلى «لم يتم الطلب»");
     onChange();
   }
   async function setQty(o: MaterialOrder, q: number) {
     if (!Number.isFinite(q) || q < 1 || q === o.requested_qty) return;
-    const { error } = await supabase.from("material_orders").update({ requested_qty: q }).eq("id", o.id);
+    const { error } = await mutateOrQueue({ table: "material_orders", op: "update", values: { requested_qty: q }, match: { id: o.id } }).then(() => ({ error: null as any }), (e: any) => ({ error: e }));
     if (error) return toast.error(error.message);
     onChange();
   }
   async function saveNote(o: MaterialOrder, notes: string | null) {
-    const { error } = await supabase.from("material_orders").update({ notes }).eq("id", o.id);
+    const { error } = await mutateOrQueue({ table: "material_orders", op: "update", values: { notes }, match: { id: o.id } }).then(() => ({ error: null as any }), (e: any) => ({ error: e }));
     if (error) return toast.error(error.message);
     toast.success(notes ? "تم حفظ الملاحظة" : "تم حذف الملاحظة");
     onChange();
   }
   async function remove(o: MaterialOrder) {
     if (!confirm("إزالة هذا الصنف من الطلبات؟ (لن يُحذف من الأصناف المنتهية)")) return;
-    const { error } = await supabase.from("material_orders").delete().eq("id", o.id);
+    const { error } = await mutateOrQueue({ table: "material_orders", op: "delete", match: { id: o.id } }).then(() => ({ error: null as any }), (e: any) => ({ error: e }));
     if (error) return toast.error(error.message);
     onChange();
   }

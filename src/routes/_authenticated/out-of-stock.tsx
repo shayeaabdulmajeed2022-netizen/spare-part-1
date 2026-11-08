@@ -2,7 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { Search, AlertTriangle, Package, Clock, CheckCircle2, Download } from "lucide-react";
 import { AppHeader } from "@/components/parts/AppHeader";
-import { type Indent, type Material, imageUrl, listHistoryMovements, listIndents, listMaterials } from "@/lib/parts-db";
+import { mutateOrQueue } from "@/lib/offline-queue";
+import { cachedRead, type Indent, type Material, imageUrl, listHistoryMovements, listIndents, listMaterials } from "@/lib/parts-db";
 import { exportToExcel } from "@/lib/export-excel";
 import { toast } from "sonner";
 import { PermissionGate } from "@/components/parts/NoAccess";
@@ -51,8 +52,14 @@ function OutOfStockPage() {
   const userName = profile?.full_name || profile?.username || "";
 
   async function loadOrders() {
-    const { data, error } = await supabase.from("material_orders").select("*").order("created_at", { ascending: false });
-    if (!error) setOrders((data ?? []) as MaterialOrder[]);
+    try {
+      const rows = await cachedRead<MaterialOrder>("material_orders", async () => {
+        const { data, error } = await supabase.from("material_orders").select("*").order("created_at", { ascending: false });
+        if (error) throw error;
+        return (data ?? []) as MaterialOrder[];
+      });
+      setOrders(rows);
+    } catch {}
   }
   useEffect(() => { loadOrders(); }, []);
   const orderedNos = useMemo(() => new Set(orders.map((o) => o.material_number.trim())), [orders]);
@@ -60,7 +67,7 @@ function OutOfStockPage() {
   async function addToOrders(m: Material) {
     const no = m.material_number.trim();
     if (orderedNos.has(no)) { toast.info("هذا الصنف موجود بالفعل في الطلبات"); return; }
-    const { error } = await supabase.from("material_orders").insert({ material_number: no, requested_qty: 1, added_by: userName });
+    const { error } = await mutateOrQueue({ table: "material_orders", op: "insert", values: { material_number: no, requested_qty: 1, added_by: userName, status: "not_ordered", created_at: new Date().toISOString() } }).then(() => ({ error: null as any }), (e: any) => ({ error: e }));
     if (error) {
       if (error.code === "23505") toast.info("هذا الصنف موجود بالفعل في الطلبات");
       else toast.error("فشلت الإضافة: " + error.message);

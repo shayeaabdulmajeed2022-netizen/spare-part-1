@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { exportToExcel } from "@/lib/export-excel";
-import { type Material, imageUrl, listMaterials } from "@/lib/parts-db";
+import { cachedRead, type Material, imageUrl, listMaterials } from "@/lib/parts-db";
+import { mutateOrQueue } from "@/lib/offline-queue";
 
 export const Route = createFileRoute("/_authenticated/local-orders")({
   head: () => ({
@@ -79,6 +80,10 @@ const dupKey = (r: { purchase_order: string | null; purchase_requisition: string
 const emptyDraft: Draft = { purchase_order: "", purchase_requisition: "", material: "", linked_material_number: null, quantity_requested: 1, unit_of_measure: "", short_text: "", manufacturer_part_no: "", total_value: null, release_date: null, notes: "" };
 
 async function fetchOrders(): Promise<LocalOrder[]> {
+  return cachedRead<LocalOrder>("local_orders", fetchOrdersRemote);
+}
+
+async function fetchOrdersRemote(): Promise<LocalOrder[]> {
   const all: LocalOrder[] = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await (supabase as any).from("local_orders").select("*").order("id", { ascending: false }).range(from, from + 999);
@@ -142,8 +147,8 @@ function LocalOrdersPage() {
     const payload = { ...d, material: clean(d.material), purchase_order: clean(d.purchase_order), purchase_requisition: clean(d.purchase_requisition), quantity_requested: toNum(d.quantity_requested), total_value: d.total_value === null || (d.total_value as any) === "" ? null : toNum(d.total_value), release_date: d.release_date || null };
     setBusy(true);
     const res = editing.id
-      ? await (supabase as any).from("local_orders").update(payload).eq("id", editing.id)
-      : await (supabase as any).from("local_orders").insert({ ...payload, created_by: profile?.username ?? null });
+      ? await mutateOrQueue({ table: "local_orders", op: "update", values: payload, match: { id: editing.id } }).then(() => ({ error: null as any }), (e: any) => ({ error: e }))
+      : await mutateOrQueue({ table: "local_orders", op: "insert", values: { ...payload, created_by: profile?.username ?? null, created_at: new Date().toISOString() } }).then(() => ({ error: null as any }), (e: any) => ({ error: e }));
     setBusy(false);
     if (res.error) return toast.error(res.error.message);
     toast.success("تم الحفظ"); setEditing(null); load();
@@ -151,20 +156,20 @@ function LocalOrdersPage() {
 
   const remove = async (o: LocalOrder) => {
     if (!confirm(`حذف الطلب ${o.purchase_order ?? o.id}؟`)) return;
-    const { error } = await (supabase as any).from("local_orders").delete().eq("id", o.id);
+    const { error } = await mutateOrQueue({ table: "local_orders", op: "delete", match: { id: o.id } }).then(() => ({ error: null as any }), (e: any) => ({ error: e }));
     if (error) return toast.error(error.message);
     toast.success("تم الحذف"); setOrders((p) => p.filter((x) => x.id !== o.id));
   };
 
   const saveNote = async (o: LocalOrder, notes: string | null) => {
-    const { error } = await (supabase as any).from("local_orders").update({ notes }).eq("id", o.id);
+    const { error } = await mutateOrQueue({ table: "local_orders", op: "update", values: { notes }, match: { id: o.id } }).then(() => ({ error: null as any }), (e: any) => ({ error: e }));
     if (error) return toast.error(error.message);
     setOrders((p) => p.map((x) => (x.id === o.id ? { ...x, notes } : x)));
     toast.success(notes ? "تم حفظ الملاحظة" : "تم حذف الملاحظة");
   };
 
   const link = async (o: LocalOrder, num: string | null) => {
-    const { error } = await (supabase as any).from("local_orders").update({ linked_material_number: num }).eq("id", o.id);
+    const { error } = await mutateOrQueue({ table: "local_orders", op: "update", values: { linked_material_number: num }, match: { id: o.id } }).then(() => ({ error: null as any }), (e: any) => ({ error: e }));
     if (error) return toast.error(error.message);
     setOrders((p) => p.map((x) => (x.id === o.id ? { ...x, linked_material_number: num } : x)));
     setLinking(null); toast.success(num ? "تم الربط" : "تم إلغاء الربط");
