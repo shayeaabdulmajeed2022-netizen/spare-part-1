@@ -78,6 +78,13 @@
       "when": 1794026199847,
       "tag": "0010_visual_index_processing_state",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1794111474046,
+      "tag": "0011_sap_integration",
+      "breakpoints": true
     }
   ]
 }
