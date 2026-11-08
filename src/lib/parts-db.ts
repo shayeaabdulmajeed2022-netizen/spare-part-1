@@ -142,6 +142,9 @@ async function withCache<T>(name: string, loader: () => Promise<T[]>): Promise<T
   }
 }
 
+/** قراءة أي جدول مع نسخة محلية دائمة للعمل بدون إنترنت. */
+export const cachedRead = withCache;
+
 export async function listMaterials(): Promise<Material[]> {
   return withCache("materials", async () => {
     const rows = await fetchAll("materials");

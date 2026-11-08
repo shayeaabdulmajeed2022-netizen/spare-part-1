@@ -4,6 +4,7 @@ import * as XLSX from "xlsx";
 import { Lock, Upload, Download, RefreshCw, Search, AlertTriangle, Package, DollarSign, Calendar, TrendingDown, TrendingUp, ShieldCheck, Trash2, History as HistoryIcon, BarChart3, LayoutDashboard, ClipboardList, Activity } from "lucide-react";
 import { AppHeader } from "@/components/parts/AppHeader";
 import { supabase } from "@/integrations/supabase/client";
+import { cachedRead } from "@/lib/parts-db";
 import { exportToExcel } from "@/lib/export-excel";
 import { toast } from "sonner";
 import { PermissionGate } from "@/components/parts/NoAccess";
@@ -182,6 +183,7 @@ function StagnantContent() {
   async function refresh() {
     setLoading(true);
     try {
+      const all = await cachedRead<Movement>("stagnant_items_movements", async () => {
       const all: Movement[] = [];
       let from = 0;
       const size = 1000;
@@ -197,6 +199,8 @@ function StagnantContent() {
         if (data.length < size) break;
         from += size;
       }
+      return all;
+      });
       setMoves(all);
     } catch (e: any) {
       toast.error("فشل التحميل: " + e.message);
