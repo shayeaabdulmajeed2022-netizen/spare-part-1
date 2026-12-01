@@ -24,7 +24,7 @@ export type Database = {
           created_at: string
           description: string | null
           id: number
-          images: Json
+          images: NonNullable<Json>
           indent_no: string
           name_of_materials: string | null
           note: string | null
@@ -42,6 +42,7 @@ export type Database = {
           supply_status: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           actual_qty?: number | null
           baseline_qty?: number | null
@@ -51,7 +52,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           id?: number
-          images?: Json
+          images?: NonNullable<Json>
           indent_no: string
           name_of_materials?: string | null
           note?: string | null
@@ -78,7 +79,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           id?: number
-          images?: Json
+          images?: NonNullable<Json>
           indent_no?: string
           name_of_materials?: string | null
           note?: string | null
@@ -116,6 +117,7 @@ export type Database = {
           unit_of_measure: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -161,6 +163,7 @@ export type Database = {
           material_id: number
           model: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           embedding: string
@@ -200,6 +203,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           added_by?: string | null
           confirmed_at?: string | null
@@ -231,7 +235,7 @@ export type Database = {
           created_at: string
           description: string | null
           id: number
-          images: Json
+          images: NonNullable<Json>
           location: string | null
           manufacturer_number: string | null
           material_number: string
@@ -239,11 +243,12 @@ export type Database = {
           quantity: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
           id?: number
-          images?: Json
+          images?: NonNullable<Json>
           location?: string | null
           manufacturer_number?: string | null
           material_number: string
@@ -255,7 +260,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           id?: number
-          images?: Json
+          images?: NonNullable<Json>
           location?: string | null
           manufacturer_number?: string | null
           material_number?: string
@@ -281,6 +286,7 @@ export type Database = {
           title: string
           type: string
         }
+        ComputedFields: never
         Insert: {
           actor?: string | null
           body?: string | null
@@ -323,6 +329,7 @@ export type Database = {
           quantity: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: number
@@ -353,6 +360,7 @@ export type Database = {
           updated_at: string
           username: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email?: string | null
@@ -390,6 +398,7 @@ export type Database = {
           updated_by: string | null
           username: string | null
         }
+        ComputedFields: never
         Insert: {
           api_endpoint?: string | null
           auth_method?: string
@@ -426,7 +435,7 @@ export type Database = {
       }
       sap_sync_logs: {
         Row: {
-          changes_diff: Json
+          changes_diff: NonNullable<Json>
           created_at: string
           duration_ms: number
           failed_count: number
@@ -441,8 +450,9 @@ export type Database = {
           user_id: string | null
           user_name: string | null
         }
+        ComputedFields: never
         Insert: {
-          changes_diff?: Json
+          changes_diff?: NonNullable<Json>
           created_at?: string
           duration_ms?: number
           failed_count?: number
@@ -458,7 +468,7 @@ export type Database = {
           user_name?: string | null
         }
         Update: {
-          changes_diff?: Json
+          changes_diff?: NonNullable<Json>
           created_at?: string
           duration_ms?: number
           failed_count?: number
@@ -482,6 +492,7 @@ export type Database = {
           note: string | null
           success: boolean
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: number
@@ -506,6 +517,7 @@ export type Database = {
           rows_inserted: number
           rows_skipped: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           filename: string
@@ -539,6 +551,7 @@ export type Database = {
           quantity: number
           row_hash: string
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           created_at?: string
@@ -577,6 +590,7 @@ export type Database = {
           quantity: number
           row_hash: string
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           created_at?: string
@@ -622,6 +636,7 @@ export type Database = {
           reason: string | null
           reference: string | null
         }
+        ComputedFields: never
         Insert: {
           change: number
           created_at?: string
@@ -655,6 +670,7 @@ export type Database = {
           permission: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -679,6 +695,7 @@ export type Database = {
           paused: boolean
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           id?: number
           lease_token?: string | null
@@ -741,7 +758,7 @@ export type Database = {
           similarity: number
         }[]
       }
-      needs_bootstrap: { Args: never; Returns: boolean }
+      needs_bootstrap: { Args: Record<PropertyKey, never>; Returns: boolean }
     }
     Enums: {
       [_ in never]: never
