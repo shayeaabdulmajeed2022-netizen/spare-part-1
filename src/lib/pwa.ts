@@ -12,8 +12,10 @@ function isRefusedContext(): boolean {
   } catch {
     return true;
   }
-  const h = window.location.hostname;
-  if (h.startsWith("id-preview--") || h.startsWith("preview--")) return true;
+  const h = window.location.hostname.toLowerCase();
+  const label = h.split(".")[0] ?? "";
+  if (/(?:\.lovable\.app|\.gpt-eng\.com|\.gptengineer\.run)$/.test(h) &&
+      (/^(?:id-preview|preview)(?:-[a-z0-9]+)?--.+$/.test(label) || /^project--.+-dev$/.test(label))) return true;
   if (h === "lovableproject.com" || h.endsWith(".lovableproject.com")) return true;
   if (h === "lovableproject-dev.com" || h.endsWith(".lovableproject-dev.com")) return true;
   if (h === "beta.lovable.dev" || h.endsWith(".beta.lovable.dev")) return true;
@@ -37,9 +39,33 @@ export function registerAppServiceWorker() {
     void unregisterAppSw();
     return;
   }
-  const go = () => { void navigator.serviceWorker.register(SW_URL, { scope: "/" }).catch(() => {}); };
+  const go = () => {
+    void requireOfflineWorker().then(async (registration) => {
+      if (window.location.pathname.startsWith("/~oauth")) return;
+      const cache = await caches.open(`workbox-runtime-${registration.scope}`);
+      if (!(await cache.match(window.location.pathname))) {
+        const response = await fetch(window.location.pathname, { headers: { Accept: "text/html" }, credentials: "same-origin" });
+        if (response.ok && response.headers.get("content-type")?.includes("text/html") && new URL(response.url).pathname === window.location.pathname) {
+          await cache.put(window.location.pathname, response);
+        }
+      }
+    }).catch(() => {});
+  };
   if (document.readyState === "complete") go();
   else window.addEventListener("load", go, { once: true });
+}
+
+export async function requireOfflineWorker(): Promise<ServiceWorkerRegistration> {
+  if (isRefusedContext()) throw new Error("التحميل الشامل بدون إنترنت متاح في النسخة المنشورة فقط، وليس المعاينة");
+  if (!("serviceWorker" in navigator) || !("caches" in window)) throw new Error("هذا المتصفح لا يدعم حفظ التطبيق بدون إنترنت");
+  await navigator.serviceWorker.register(SW_URL, { scope: "/" });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("تعذر تجهيز التطبيق؛ تأكد من نشر آخر نسخة ثم أعد المحاولة")), 30000); }),
+    ]);
+  } finally { if (timer) clearTimeout(timer); }
 }
 
 /**
@@ -49,7 +75,21 @@ export function registerAppServiceWorker() {
 export function warmImageCache(urls: string[]) {
   if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
   if (!urls.length || (typeof navigator.onLine === "boolean" && !navigator.onLine)) return;
-  void navigator.serviceWorker.ready
-    .then((reg) => reg.active?.postMessage({ type: "CACHE_IMAGES", urls: Array.from(new Set(urls)).slice(0, 5000) }))
-    .catch(() => {});
+  if (isRefusedContext()) return;
+  void (async () => {
+    const cache = await caches.open("material-images");
+    const pending = [...new Set(urls)];
+    const worker = async () => {
+      while (pending.length) {
+        const url = pending.shift();
+        if (!url) continue;
+        try {
+          if (await cache.match(url)) continue;
+          const response = await fetch(url, { mode: "cors" });
+          if (response.ok && response.headers.get("content-type")?.startsWith("image/")) await cache.put(url, response);
+        } catch { /* Explicit bulk preparation reports image failures. */ }
+      }
+    };
+    await Promise.all([worker(), worker(), worker(), worker()]);
+  })().catch(() => {});
 }

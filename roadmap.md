@@ -1,5 +1,9 @@
-# Interface refresh
+# Bulk offline preparation
+- [x] Add permission-aware full data/image/page download with verified storage, progress, retry and cancellation.
+- [x] Test runner persistence/failures and authenticated mobile/desktop controls; preview guard verified.
+- [ ] Verify full download followed by offline reopening on the published release — blocked until these changes are published; preview disables service workers.
 
+# Interface refresh
 - [x] Establish shared professional color, type, controls, and navigation styles.
 - [x] Adapt navigation and inventory screens to phone, tablet, and desktop widths.
 - [x] Verify Arabic layout, English direction switch, dark theme, and authenticated pages.

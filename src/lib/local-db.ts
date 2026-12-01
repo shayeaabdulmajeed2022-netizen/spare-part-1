@@ -86,6 +86,17 @@ export async function setTable(table: TableName | string, rows: unknown[]): Prom
   await touchLastSync();
 }
 
+/** Bulk preparation must surface quota/storage failures rather than claim success. */
+export async function setTableVerified(table: string, rows: unknown[]): Promise<void> {
+  if (!store) throw new Error("التخزين المحلي غير متاح على هذا الجهاز");
+  const snapshot = { at: Date.now(), rows } satisfies Snapshot<unknown>;
+  await set(tableKey(table), snapshot, store);
+  const saved = await get<Snapshot<unknown>>(tableKey(table), store);
+  if (saved?.at !== snapshot.at || saved.rows.length !== rows.length) {
+    throw new Error("تعذر التحقق من حفظ البيانات على الجهاز");
+  }
+}
+
 /** عدّل صفوف جدول محلياً (للتحديث المتفائل أثناء انقطاع الاتصال). */
 export async function patchTable<T extends Record<string, any>>(
   table: TableName | string,

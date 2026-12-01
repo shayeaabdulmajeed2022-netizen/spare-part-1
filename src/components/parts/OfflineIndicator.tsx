@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Wifi, WifiOff, CloudUpload, RefreshCw } from "lucide-react";
 import { useSyncState, flushQueue } from "@/lib/offline-queue";
+import { OfflinePreparation } from "@/components/parts/OfflinePreparation";
+import { Button } from "@/components/ui/button";
 
 function formatSync(at: number | null): string {
   if (!at) return "لا توجد مزامنة بعد";
@@ -30,6 +32,7 @@ export function OfflineIndicator() {
 
   return (
     <span className="inline-flex shrink-0 items-center gap-1.5" title={title}>
+      <OfflinePreparation online={online} />
       <span
         className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] font-bold ${
           online
@@ -46,7 +49,7 @@ export function OfflineIndicator() {
       </span>
 
       {pending > 0 && (
-        <button
+        <Button
           type="button"
           onClick={() => void flushQueue()}
           disabled={syncing || !online}
@@ -55,7 +58,7 @@ export function OfflineIndicator() {
         >
           {syncing ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <CloudUpload className="h-3.5 w-3.5" />}
           <span>{pending}</span>
-        </button>
+        </Button>
       )}
     </span>
   );
