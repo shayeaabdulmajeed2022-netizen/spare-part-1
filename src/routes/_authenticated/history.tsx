@@ -8,6 +8,7 @@ import { listHistoryMovements } from "@/lib/parts-db";
 import { exportToExcel } from "@/lib/export-excel";
 import { toast } from "sonner";
 import { PermissionGate } from "@/components/parts/NoAccess";
+import { planHistoryImport, type HistoryImportRow, type StoredHistoryRow } from "@/lib/history-import";
 
 export const Route = createFileRoute("/_authenticated/history")({
   head: () => ({
@@ -73,12 +74,6 @@ function findKey(row: Record<string, any>, candidates: string[]): string | undef
   return undefined;
 }
 
-async function sha1(s: string): Promise<string> {
-  const buf = new TextEncoder().encode(s);
-  const hash = await crypto.subtle.digest("SHA-1", buf);
-  return Array.from(new Uint8Array(hash)).map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
 function HistoryPage() {
   const search = useSearch({ from: "/_authenticated/history" });
   const [movements, setMovements] = useState<Movement[]>([]);
@@ -113,20 +108,24 @@ function HistoryPage() {
     try {
       const buf = await file.arrayBuffer();
       const wb = XLSX.read(buf, { type: "array", cellDates: false });
-      const ws = wb.Sheets[wb.SheetNames[0]];
+      const sheetName = wb.SheetNames[0];
+      const ws = sheetName ? wb.Sheets[sheetName] : undefined;
+      if (!ws) throw new Error("لا توجد ورقة بيانات في الملف");
       const rows = XLSX.utils.sheet_to_json<Record<string, any>>(ws, { defval: "" });
       if (!rows.length) throw new Error("الملف فارغ");
       const sample = rows[0];
+      if (!sample) throw new Error("الملف فارغ");
       const kMat = findKey(sample, ["Material", "رقم المادة", "المادة"]);
       const kDesc = findKey(sample, ["Material Description", "الوصف", "Description"]);
       const kDate = findKey(sample, ["Date", "Posting Date", "التاريخ"]);
       const kQty = findKey(sample, ["Quantity", "الكمية", "Qty"]);
       const kAmt = findKey(sample, ["Amt.in Loc.Cur.", "Amount", "المبلغ", "AmtinLocCur"]);
+      const kDoc = findKey(sample, ["Material Document", "Document Number", "رقم المستند"]);
+      const kDocYear = findKey(sample, ["Material Document Year", "Document Year", "سنة المستند"]);
+      const kDocItem = findKey(sample, ["Material Document Item", "Document Item", "رقم بند المستند"]);
       if (!kMat || !kDate || !kQty) throw new Error("لم يتم العثور على الأعمدة المطلوبة");
 
-      const parsed: any[] = [];
-      let idx = 0;
-      const stamp = Date.now();
+      const parsed: HistoryImportRow[] = [];
       for (const r of rows) {
         const mat = String(r[kMat] ?? "").trim();
         const date = parseExcelDate(r[kDate]);
@@ -134,23 +133,39 @@ function HistoryPage() {
         if (!mat || !date) continue;
         const desc = kDesc ? String(r[kDesc] ?? "").trim() : "";
         const amt = kAmt ? toNumber(r[kAmt]) : 0;
-        // Include row index + timestamp so duplicate dates/qty are preserved
-        const hash = await sha1([mat, date, qty, amt, desc, idx, stamp].join("|"));
-        idx++;
         parsed.push({
           material_number: mat, material_name: desc || null,
-          posting_date: date, quantity: qty, amount: amt, row_hash: hash,
+          posting_date: date, quantity: qty, amount: amt,
+          ...(kDoc ? { document_number: String(r[kDoc] ?? "").trim() } : {}),
+          ...(kDocYear ? { document_year: String(r[kDocYear] ?? "").trim() } : {}),
+          ...(kDocItem ? { document_item: String(r[kDocItem] ?? "").trim() } : {}),
         });
       }
-      // Log import
-      try { await supabase.from("stagnant_imports").insert({ filename: file.name, rows_processed: parsed.length } as any); } catch {}
-      // Insert in chunks (keep duplicates)
+      if (!parsed.length) throw new Error("لا توجد حركات صحيحة للاستيراد");
+      // Always reconcile against live, paginated data, not an offline or truncated snapshot.
+      const existing: StoredHistoryRow[] = [];
+      for (let offset = 0; ; offset += 1000) {
+        const { data, error } = await supabase.from("stagnant_movements")
+          .select("id, material_number, material_name, posting_date, quantity, amount, row_hash")
+          .order("id").range(offset, offset + 999);
+        if (error) throw error;
+        existing.push(...(data ?? []));
+        if (!data || data.length < 1000) break;
+      }
+      const plan = await planHistoryImport(parsed, existing);
+      const writes = [...plan.updated, ...plan.added];
       const chunk = 500;
-      for (let i = 0; i < parsed.length; i += chunk) {
-        const { error } = await supabase.from("stagnant_movements").insert(parsed.slice(i, i + chunk) as any);
+      for (let i = 0; i < writes.length; i += chunk) {
+        const { error } = await supabase.from("stagnant_movements")
+          .upsert(writes.slice(i, i + chunk), { onConflict: "row_hash" });
         if (error) throw error;
       }
-      toast.success(`تم استيراد ${parsed.length} حركة`);
+      const { error: logError } = await supabase.from("stagnant_imports").insert({
+        filename: file.name, rows_count: rows.length, rows_inserted: plan.added.length,
+        rows_skipped: plan.unchanged + plan.duplicates + rows.length - parsed.length,
+      });
+      if (logError) toast.warning("تم حفظ الحركات، لكن تعذر تسجيل ملخص الاستيراد");
+      toast.success(`تمت إضافة ${plan.added.length} حركة جديدة، وتحديث ${plan.updated.length}، وتجاهل ${plan.unchanged + plan.duplicates} متكررة دون حذف البيانات القديمة`);
       await load();
     } catch (err: any) {
       toast.error("فشل الاستيراد: " + err.message);

@@ -1,3 +1,6 @@
+# HISTORY incremental import
+- [ ] Reconcile Excel imports with existing movements, preserve historical rows, and verify repeat imports and updates.
+
 # Material card prices
 - [x] Show latest-receipt unit price with independent user permission; calculation tests and authenticated desktop/mobile cards and permission catalog verified.
 
