@@ -12,6 +12,8 @@ import { exportToExcel } from "@/lib/export-excel";
 import { QUEUE_FLUSHED_EVENT, mutateOrQueue } from "@/lib/offline-queue";
 import { toast } from "sonner";
 import { SapSyncControls } from "@/components/parts/SapSync";
+import { useMaterialPrices } from "@/hooks/use-material-prices";
+import { canViewMaterialPrices, receiptUnitPrice } from "@/lib/material-prices";
 
 import { PermissionGate } from "@/components/parts/NoAccess";
 
@@ -53,8 +55,8 @@ function MaterialsPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const { q: initialQ } = Route.useSearch();
-  const [searchQuery, setSearchQuery] = useState(initialQ ?? "");
-  useEffect(() => { if (initialQ !== undefined) setSearchQuery(initialQ); }, [initialQ]);
+  const [searchQuery, setSearchQuery] = useState(String(initialQ ?? ""));
+  useEffect(() => { if (initialQ !== undefined) setSearchQuery(String(initialQ)); }, [initialQ]);
   const [filterIndentNo, setFilterIndentNo] = useState("");
   const [filterSP, setFilterSP] = useState("");
   const [editing, setEditing] = useState<Material | null>(null);
@@ -62,7 +64,10 @@ function MaterialsPage() {
   const [showBatch, setShowBatch] = useState(false);
   const [batchImages, setBatchImages] = useState<File[]>([]);
   const [progress, setProgress] = useState<{ label: string; current: number; total: number } | null>(null);
-  const { profile, can } = useAuth();
+  const { profile, can, user } = useAuth();
+  const showPrices = canViewMaterialPrices(can);
+  const priceState = useMaterialPrices(user?.id, showPrices, materials);
+  const supplyPrices = useMemo(() => new Map((priceState?.rows ?? []).map((row) => [row.material_number, row])), [priceState?.rows]);
   const [arrivals, setArrivals] = useState<{ indent: Indent; material_number: string; material_name: string; oldQty: number; newQty: number }[]>([]);
   const [movementStats, setMovementStats] = useState<Map<string, { moving: boolean; avg3y: number; lastDate: string | null }>>(new Map());
 
@@ -461,6 +466,8 @@ function MaterialsPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5 mt-6">
           {filtered.map((m) => {
             const matIndents = getMaterialIndents(m.material_number);
+            const receipt = supplyPrices.get(m.material_number);
+            const unitPrice = receipt ? receiptUnitPrice(receipt) : null;
             return (
               <article key={m.id} className="bg-card rounded-md shadow-sm border border-border overflow-hidden hover:shadow-md transition">
                 {m.images.length > 0 ? (
@@ -515,6 +522,21 @@ function MaterialsPage() {
                     {m.manufacturer_number && <p className="text-muted-foreground"><span className="font-semibold">رقم مصنعي:</span> {m.manufacturer_number}</p>}
                     {m.location && <p className="text-muted-foreground"><span className="font-semibold">موقع:</span> {m.location}</p>}
                     {m.description && <p className="text-muted-foreground line-clamp-2"><span className="font-semibold">وصف:</span> {m.description}</p>}
+                    {showPrices && (
+                      <div className="mt-3 border-t border-border pt-3">
+                        <p className="flex flex-wrap items-baseline justify-between gap-2">
+                          <span className="font-semibold text-muted-foreground">سعر الحبة</span>
+                          <span className="font-bold text-primary tabular-nums">
+                            {priceState?.status === "ready"
+                              ? unitPrice === null ? "غير متوفر" : unitPrice.toLocaleString("ar-SA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                              : priceState?.status === "error" ? "تعذر تحميل السعر" : "جاري التحميل…"}
+                          </span>
+                        </p>
+                        {priceState?.status === "ready" && receipt && unitPrice !== null && (
+                          <p className="mt-1 text-xs text-muted-foreground">آخر توريد: <time dateTime={receipt.supply_date}>{formatDate(receipt.supply_date)}</time></p>
+                        )}
+                      </div>
+                    )}
                   </div>
                   {matIndents.length > 0 && (
                     <div className="mb-3">

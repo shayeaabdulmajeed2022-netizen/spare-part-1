@@ -1,3 +1,6 @@
+# Material card prices
+- [x] Show latest-receipt unit price with independent user permission; calculation tests and authenticated desktop/mobile cards and permission catalog verified.
+
 # Bulk offline preparation
 - [x] Add permission-aware full data/image/page download with verified storage, progress, retry and cancellation.
 - [x] Test runner persistence/failures and authenticated mobile/desktop controls; preview guard verified.

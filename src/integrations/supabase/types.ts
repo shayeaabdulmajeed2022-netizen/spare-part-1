@@ -750,6 +750,15 @@ export type Database = {
         Returns: boolean
       }
       is_super_admin: { Args: { _user_id: string }; Returns: boolean }
+      latest_material_supply_prices: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          amount: number
+          material_number: string
+          quantity: number
+          supply_date: string
+        }[]
+      }
       match_material_images: {
         Args: { match_count?: number; query_embedding: string }
         Returns: {

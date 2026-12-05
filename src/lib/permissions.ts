@@ -1,6 +1,7 @@
 /** Central permission catalog — add new keys here and they flow to UI + admin screen. */
 export const PERMISSION_KEYS = [
   "materials_view",
+  "materials_prices_view",
   "materials_create",
   "materials_edit",
   "materials_delete",
@@ -27,6 +28,7 @@ export type PermissionKey = (typeof PERMISSION_KEYS)[number];
 
 export const PERMISSION_LABELS: Record<PermissionKey, string> = {
   materials_view: "عرض المواد",
+  materials_prices_view: "عرض أسعار الأصناف",
   materials_create: "إضافة مادة",
   materials_edit: "تعديل مادة",
   materials_delete: "حذف مادة",
@@ -50,7 +52,7 @@ export const PERMISSION_LABELS: Record<PermissionKey, string> = {
 };
 
 export const PERMISSION_GROUPS: { title: string; keys: PermissionKey[] }[] = [
-  { title: "المخزون", keys: ["materials_view", "materials_create", "materials_edit", "materials_delete", "visual_search_view"] },
+  { title: "المخزون", keys: ["materials_view", "materials_prices_view", "materials_create", "materials_edit", "materials_delete", "visual_search_view"] },
   { title: "الإندنتات", keys: ["indents_view", "indents_create", "indents_edit", "indents_delete", "local_orders_view"] },
   { title: "الحركة", keys: ["history_view", "movement_archive_view"] },
   { title: "التقارير", keys: ["expired_items_view", "unissued_items_view"] },

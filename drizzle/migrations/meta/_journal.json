@@ -85,6 +85,13 @@
       "when": 1794111474046,
       "tag": "0011_sap_integration",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796446666016,
+      "tag": "0012_material_latest_supply_prices",
+      "breakpoints": true
     }
   ]
 }
