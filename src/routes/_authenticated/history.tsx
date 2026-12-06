@@ -8,7 +8,9 @@ import { listHistoryMovements } from "@/lib/parts-db";
 import { exportToExcel } from "@/lib/export-excel";
 import { toast } from "sonner";
 import { PermissionGate } from "@/components/parts/NoAccess";
-import { planHistoryImport, type HistoryImportRow, type StoredHistoryRow } from "@/lib/history-import";
+import { planHistoryImport, type StoredHistoryRow } from "@/lib/history-import";
+
+import { parseHistoryWorkbook, type HistoryImportIssue } from "@/lib/history-excel";
 
 export const Route = createFileRoute("/_authenticated/history")({
   head: () => ({
@@ -40,45 +42,12 @@ type Movement = {
   amount: number;
 };
 
-function parseExcelDate(v: any): string | null {
-  if (v == null || v === "") return null;
-  if (typeof v === "number") {
-    const d = new Date(Date.UTC(1899, 11, 30) + v * 86400000);
-    return isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
-  }
-  const s = String(v).trim();
-  const m = s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})$/);
-  if (m) {
-    let [_, d, mo, y] = m;
-    if (y.length === 2) y = "20" + y;
-    return `${y.padStart(4, "0")}-${mo.padStart(2, "0")}-${d.padStart(2, "0")}`;
-  }
-  const d2 = new Date(s);
-  return isNaN(d2.getTime()) ? null : d2.toISOString().slice(0, 10);
-}
-
-function toNumber(v: any): number {
-  if (v == null || v === "") return 0;
-  if (typeof v === "number") return v;
-  const s = String(v).replace(/,/g, "").replace(/\s/g, "").replace(/[^\d.\-]/g, "");
-  const n = parseFloat(s);
-  return isNaN(n) ? 0 : n;
-}
-
-function findKey(row: Record<string, any>, candidates: string[]): string | undefined {
-  const keys = Object.keys(row);
-  for (const c of candidates) {
-    const k = keys.find((k) => k.toLowerCase().replace(/[\s._]/g, "") === c.toLowerCase().replace(/[\s._]/g, ""));
-    if (k) return k;
-  }
-  return undefined;
-}
-
 function HistoryPage() {
   const search = useSearch({ from: "/_authenticated/history" });
   const [movements, setMovements] = useState<Movement[]>([]);
   const [loading, setLoading] = useState(true);
   const [importing, setImporting] = useState(false);
+  const [importIssues, setImportIssues] = useState<HistoryImportIssue[]>([]);
   const [query, setQuery] = useState(search.material ?? "");
   const [yearFilter, setYearFilter] = useState<string>("all");
   const [monthFilter, setMonthFilter] = useState<string>("all");
@@ -108,40 +77,10 @@ function HistoryPage() {
     try {
       const buf = await file.arrayBuffer();
       const wb = XLSX.read(buf, { type: "array", cellDates: false });
-      const sheetName = wb.SheetNames[0];
-      const ws = sheetName ? wb.Sheets[sheetName] : undefined;
-      if (!ws) throw new Error("لا توجد ورقة بيانات في الملف");
-      const rows = XLSX.utils.sheet_to_json<Record<string, any>>(ws, { defval: "" });
-      if (!rows.length) throw new Error("الملف فارغ");
-      const sample = rows[0];
-      if (!sample) throw new Error("الملف فارغ");
-      const kMat = findKey(sample, ["Material", "رقم المادة", "المادة"]);
-      const kDesc = findKey(sample, ["Material Description", "الوصف", "Description"]);
-      const kDate = findKey(sample, ["Date", "Posting Date", "التاريخ"]);
-      const kQty = findKey(sample, ["Quantity", "الكمية", "Qty"]);
-      const kAmt = findKey(sample, ["Amt.in Loc.Cur.", "Amount", "المبلغ", "AmtinLocCur"]);
-      const kDoc = findKey(sample, ["Material Document", "Document Number", "رقم المستند"]);
-      const kDocYear = findKey(sample, ["Material Document Year", "Document Year", "سنة المستند"]);
-      const kDocItem = findKey(sample, ["Material Document Item", "Document Item", "رقم بند المستند"]);
-      if (!kMat || !kDate || !kQty) throw new Error("لم يتم العثور على الأعمدة المطلوبة");
-
-      const parsed: HistoryImportRow[] = [];
-      for (const r of rows) {
-        const mat = String(r[kMat] ?? "").trim();
-        const date = parseExcelDate(r[kDate]);
-        const qty = toNumber(r[kQty]);
-        if (!mat || !date) continue;
-        const desc = kDesc ? String(r[kDesc] ?? "").trim() : "";
-        const amt = kAmt ? toNumber(r[kAmt]) : 0;
-        parsed.push({
-          material_number: mat, material_name: desc || null,
-          posting_date: date, quantity: qty, amount: amt,
-          ...(kDoc ? { document_number: String(r[kDoc] ?? "").trim() } : {}),
-          ...(kDocYear ? { document_year: String(r[kDocYear] ?? "").trim() } : {}),
-          ...(kDocItem ? { document_item: String(r[kDocItem] ?? "").trim() } : {}),
-        });
-      }
-      if (!parsed.length) throw new Error("لا توجد حركات صحيحة للاستيراد");
+      const result = parseHistoryWorkbook(wb);
+      setImportIssues(result.issues);
+      const parsed = result.rows;
+      if (!parsed.length) throw new Error("لا توجد حركات صحيحة للاستيراد؛ راجع تقرير الصفوف المستبعدة");
       // Always reconcile against live, paginated data, not an offline or truncated snapshot.
       const existing: StoredHistoryRow[] = [];
       for (let offset = 0; ; offset += 1000) {
@@ -169,11 +108,12 @@ function HistoryPage() {
         if (error) throw error;
       }
       const { error: logError } = await supabase.from("stagnant_imports").insert({
-        filename: file.name, rows_count: rows.length, rows_inserted: plan.added.length,
-        rows_skipped: plan.unchanged + plan.duplicates + rows.length - parsed.length,
+        filename: file.name, rows_count: result.total, rows_inserted: plan.added.length,
+        rows_skipped: plan.unchanged + plan.duplicates + result.total - parsed.length,
       });
       if (logError) toast.warning("تم حفظ الحركات، لكن تعذر تسجيل ملخص الاستيراد");
       toast.success(`تمت إضافة ${plan.added.length} حركة جديدة، وتحديث ${plan.updated.length}، وتجاهل ${plan.unchanged + plan.duplicates} متكررة دون حذف البيانات القديمة`);
+      if (result.issues.length) toast.warning(`توجد ${result.issues.length} ملاحظة؛ راجع تقرير الاستيراد ولا تعتبر الملف مستورداً بالكامل`);
       await load();
     } catch (err: any) {
       toast.error("فشل الاستيراد: " + err.message);
@@ -265,6 +205,17 @@ function HistoryPage() {
         ]}
       />
       <main className="max-w-[1600px] mx-auto p-4 sm:p-6">
+        {importIssues.length > 0 && (
+          <section aria-label="تقرير الاستيراد" className="mb-4 rounded-xl border border-border bg-card p-4">
+            <h2 className="font-bold">صفوف وأوراق لم يتم استيرادها ({importIssues.length})</h2>
+            <p className="my-2 text-sm text-muted-foreground">راجع هذه البيانات في الملف ثم أعد الاستيراد. البيانات القديمة محفوظة.</p>
+            <button className="rounded-lg border border-input px-3 py-2 text-sm" onClick={() => exportToExcel(importIssues.map(issue => ({ "الورقة": issue.sheet, "رقم الصف": issue.row || "ورقة كاملة", "السبب": issue.reason })), "history-import-issues")}>تنزيل تقرير الصفوف المستبعدة</button>
+            <ul className="mt-3 max-h-48 space-y-2 overflow-y-auto text-sm">
+              {importIssues.slice(0, 100).map((issue, index) => <li key={index}>{issue.sheet} — {issue.row ? `الصف ${issue.row}` : "الورقة كاملة"}: {issue.reason}</li>)}
+            </ul>
+            {importIssues.length > 100 && <p className="mt-2 text-sm text-muted-foreground">يظهر أول 100 تنبيه؛ التقرير يتضمن جميع التنبيهات.</p>}
+          </section>
+        )}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {/* Item list */}
           <section className="lg:col-span-1 bg-card border border-border rounded-xl p-4">

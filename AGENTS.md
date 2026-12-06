@@ -5,4 +5,5 @@
 - Keep OCR/text ranking isolated from image-content retrieval; visual reranking uses the existing vision model and never treats client hashes or cosine distance as calibrated confidence.
 - Use generated Workbox workers and the guarded PWA wrapper; bulk preparation writes verified existing table snapshots and shared page/image caches, so offline downloads preserve inventory logic and pending operations.
 - Read material receipt prices through a database permission-gated RPC and keep its offline snapshot user-scoped; do not rely on card visibility as the access boundary or alter inventory/history writes.
-- Reconcile HISTORY imports with live paginated rows and reuse legacy hashes; use complete document/year/item identity for corrections, otherwise exact movement content, to preserve distinct movements and all old rows.
+- Reconcile HISTORY imports with live paginated rows and reuse legacy hashes; use complete document/year/item identity for corrections, otherwise match content occurrence counts one-to-one, to preserve identical movements across repeat imports and all old rows.
+- Parse HISTORY workbooks in `history-excel.ts` across sheets with detected headers; expand only explicit merged cells and report rejected rows instead of guessing missing identities or silently coercing invalid values.

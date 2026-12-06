@@ -1,3 +1,7 @@
+# Complete HISTORY imports
+- [ ] Preserve repeated same-content movements, parse all data sheets and merged cells, report rejected rows; verify parser and browser reimport.
+- [ ] Compare the user’s actual incomplete file — waiting for upload.
+
 # HISTORY incremental import
 - [x] Reconcile Excel imports with existing movements, preserve historical rows, and verify repeat imports and document-based corrections through authenticated XLSX imports and reload; 12 focused tests passed.
 

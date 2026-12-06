@@ -26,25 +26,31 @@ export async function planHistoryImport(incoming: HistoryImportRow[], existing: 
   const byHash = new Map(existing.map(row => [row.row_hash, row]));
   const byId = new Map(existing.map(row => [row.id, row]));
   const claimed = new Map<number, string>();
-  const byContent = new Map<string, StoredHistoryRow>();
+  const byContent = new Map<string, StoredHistoryRow[]>();
+  const occurrences = new Map<string, number>();
   for (const row of existing) {
-    if (!byContent.has(fingerprint(row))) byContent.set(fingerprint(row), row);
+    const content = fingerprint(row);
+    const group = byContent.get(content) ?? [];
+    group.push(row);
+    byContent.set(content, group);
   }
   const writes = new Map<string, HistoryWrite>();
   let duplicates = 0;
   for (const row of incoming) {
     const content = fingerprint(row);
     const hasDocumentIdentity = Boolean(row.document_number && row.document_year && row.document_item);
+    const ordinal = (occurrences.get(content) ?? 0) + 1;
+    if (!hasDocumentIdentity) occurrences.set(content, ordinal);
     const digest = await stableHash(hasDocumentIdentity
       ? JSON.stringify(["history-document-v1", row.material_number.trim(), row.document_number, row.document_year, row.document_item])
-      : `history-content-v1:${content}`);
+      : ordinal === 1 ? `history-content-v1:${content}` : `history-content-v2:${content}:${ordinal}`);
     const hash = hasDocumentIdentity ? `doc:${digest}` : digest;
     // Reuse legacy hashes on exact matches: upgrading imports must not duplicate old records.
-    const candidate = byContent.get(content);
-    const contentMatch = candidate && (!claimed.has(candidate.id) || claimed.get(candidate.id) === hash) ? candidate : undefined;
-    const stored = byHash.get(hash) ?? (contentMatch?.row_hash.startsWith("doc:") ? undefined : contentMatch);
+    const contentMatch = byContent.get(content)?.find(candidate => !claimed.has(candidate.id) && (!hasDocumentIdentity || !candidate.row_hash.startsWith("doc:")));
+    const exact = byHash.get(hash);
+    const stored = exact && (!claimed.has(exact.id) || claimed.get(exact.id) === hash) ? exact : contentMatch;
     const key = hasDocumentIdentity ? hash : stored?.row_hash ?? hash;
-    if (stored && hasDocumentIdentity) claimed.set(stored.id, hash);
+    if (stored) claimed.set(stored.id, hash);
     if (writes.has(key)) duplicates++;
     const previous = writes.get(key);
     writes.set(key, {
