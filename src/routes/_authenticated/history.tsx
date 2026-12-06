@@ -153,7 +153,15 @@ function HistoryPage() {
         if (!data || data.length < 1000) break;
       }
       const plan = await planHistoryImport(parsed, existing);
-      const writes = [...plan.updated, ...plan.added];
+      for (const row of plan.updated) {
+        if (row.id === undefined) throw new Error("تعذر تحديد الحركة المطلوب تحديثها");
+        const { id, ...changes } = row;
+        const { data, error } = await supabase.from("stagnant_movements")
+          .update(changes).eq("id", id).select("id");
+        if (error) throw error;
+        if (!data?.length) throw new Error("لم يتم حفظ تحديث الحركة؛ تحقق من الصلاحيات");
+      }
+      const writes = plan.added;
       const chunk = 500;
       for (let i = 0; i < writes.length; i += chunk) {
         const { error } = await supabase.from("stagnant_movements")

@@ -13,7 +13,7 @@ describe("incremental HISTORY Excel import", () => {
   });
   it("updates an existing name without replacing its identity", async () => {
     const plan = await planHistoryImport([{ ...receipt, material_name: "Full pump name" }], [{ ...receipt, id: 1, row_hash: "legacy" }]);
-    expect(plan.updated).toEqual([{ ...receipt, material_name: "Full pump name", row_hash: "legacy" }]);
+    expect(plan.updated).toEqual([{ ...receipt, material_name: "Full pump name", row_hash: "legacy", id: 1 }]);
     expect(plan.added).toHaveLength(0);
   });
   it("adds new movements and leaves absent historical movements untouched", async () => {
@@ -37,6 +37,25 @@ describe("incremental HISTORY Excel import", () => {
   it("keeps distinct same-day movements when there is no document identity", async () => {
     const plan = await planHistoryImport([receipt, { ...receipt, quantity: -2, amount: -40 }], []);
     expect(plan.added).toHaveLength(2);
+  });
+  it("adopts document identity on legacy rows so later corrections do not duplicate them", async () => {
+    const documented = { ...receipt, document_number: "50001", document_year: "2026", document_item: "1" };
+    const first = await planHistoryImport([documented], [{ ...receipt, id: 1, row_hash: "legacy" }]);
+    expect(first.added).toHaveLength(0);
+    const adopted = first.updated[0];
+    if (!adopted) throw new Error("Missing document identity update");
+    const second = await planHistoryImport([{ ...documented, amount: 200 }], [{ ...adopted, id: 1 }]);
+    expect(second.added).toHaveLength(0);
+    expect(second.updated[0]?.amount).toBe(200);
+  });
+  it("keeps different documented movements even when their contents match", async () => {
+    const documented = { ...receipt, document_number: "50001", document_year: "2026", document_item: "1" };
+    const first = await planHistoryImport([documented], []);
+    const stored = first.added[0];
+    if (!stored) throw new Error("Missing initial document");
+    const second = await planHistoryImport([{ ...documented, document_number: "50002" }], [{ ...stored, id: 1 }]);
+    expect(second.added).toHaveLength(1);
+    expect(second.updated).toHaveLength(0);
   });
   it("does not erase existing names when Excel cells are blank", async () => {
     const plan = await planHistoryImport([{ ...receipt, material_name: null }], [{ ...receipt, id: 1, row_hash: "legacy" }]);

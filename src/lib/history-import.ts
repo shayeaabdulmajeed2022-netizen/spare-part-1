@@ -10,7 +10,7 @@ export type HistoryImportRow = {
 };
 
 export type StoredHistoryRow = HistoryImportRow & { id: number; row_hash: string };
-type HistoryWrite = Omit<HistoryImportRow, "document_number" | "document_year" | "document_item"> & { row_hash: string };
+type HistoryWrite = Omit<HistoryImportRow, "document_number" | "document_year" | "document_item"> & { row_hash: string; id?: number };
 
 function fingerprint(row: HistoryImportRow) {
   return JSON.stringify([row.material_number.trim(), row.posting_date, row.quantity, row.amount]);
@@ -24,6 +24,8 @@ async function stableHash(value: string) {
 /** Document + year + line identify corrections; without these, never merge distinct same-day movements. */
 export async function planHistoryImport(incoming: HistoryImportRow[], existing: StoredHistoryRow[]) {
   const byHash = new Map(existing.map(row => [row.row_hash, row]));
+  const byId = new Map(existing.map(row => [row.id, row]));
+  const claimed = new Map<number, string>();
   const byContent = new Map<string, StoredHistoryRow>();
   for (const row of existing) {
     if (!byContent.has(fingerprint(row))) byContent.set(fingerprint(row), row);
@@ -33,12 +35,16 @@ export async function planHistoryImport(incoming: HistoryImportRow[], existing: 
   for (const row of incoming) {
     const content = fingerprint(row);
     const hasDocumentIdentity = Boolean(row.document_number && row.document_year && row.document_item);
-    const hash = await stableHash(hasDocumentIdentity
+    const digest = await stableHash(hasDocumentIdentity
       ? JSON.stringify(["history-document-v1", row.material_number.trim(), row.document_number, row.document_year, row.document_item])
       : `history-content-v1:${content}`);
+    const hash = hasDocumentIdentity ? `doc:${digest}` : digest;
     // Reuse legacy hashes on exact matches: upgrading imports must not duplicate old records.
-    const stored = byHash.get(hash) ?? byContent.get(content);
-    const key = stored?.row_hash ?? hash;
+    const candidate = byContent.get(content);
+    const contentMatch = candidate && (!claimed.has(candidate.id) || claimed.get(candidate.id) === hash) ? candidate : undefined;
+    const stored = byHash.get(hash) ?? (contentMatch?.row_hash.startsWith("doc:") ? undefined : contentMatch);
+    const key = hasDocumentIdentity ? hash : stored?.row_hash ?? hash;
+    if (stored && hasDocumentIdentity) claimed.set(stored.id, hash);
     if (writes.has(key)) duplicates++;
     const previous = writes.get(key);
     writes.set(key, {
@@ -48,15 +54,16 @@ export async function planHistoryImport(incoming: HistoryImportRow[], existing: 
       quantity: row.quantity,
       amount: row.amount,
       row_hash: key,
+      ...(stored ? { id: stored.id } : previous?.id !== undefined ? { id: previous.id } : {}),
     });
   }
   const added: HistoryWrite[] = [];
   const updated: HistoryWrite[] = [];
   let unchanged = 0;
   for (const row of writes.values()) {
-    const stored = byHash.get(row.row_hash);
+    const stored = byHash.get(row.row_hash) ?? (row.id === undefined ? undefined : byId.get(row.id));
     if (!stored) added.push(row);
-    else if (fingerprint(stored) !== fingerprint(row) || stored.material_name !== row.material_name) updated.push(row);
+    else if (fingerprint(stored) !== fingerprint(row) || stored.material_name !== row.material_name || stored.row_hash !== row.row_hash) updated.push(row);
     else unchanged++;
   }
   return { added, updated, unchanged, duplicates };
