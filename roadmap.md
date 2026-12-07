@@ -1,5 +1,5 @@
 # Complete HISTORY imports
-- [ ] Preserve repeated same-content movements, parse all data sheets and merged cells, report rejected rows; verify parser and browser reimport.
+- [x] Preserve repeated same-content movements, parse all data sheets and merged cells, report rejected rows; 33 tests passed and authenticated browser XLSX reimport/report download verified with intercepted data writes (no live test rows).
 - [ ] Compare the user’s actual incomplete file — waiting for upload.
 
 # HISTORY incremental import

@@ -187,6 +187,7 @@ export async function listHistoryMovements(): Promise<HistoryMovement[]> {
         .from("stagnant_movements")
         .select("id, material_number, material_name, posting_date, quantity, amount")
         .order("posting_date", { ascending: false })
+        .order("id", { ascending: false })
         .range(from, from + pageSize - 1);
       if (error) throw error;
       const rows = (data ?? []) as HistoryMovement[];

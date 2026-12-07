@@ -4,12 +4,12 @@ import { planHistoryImport, type HistoryImportRow } from "./history-import";
 const receipt: HistoryImportRow = { material_number: "130001", material_name: "Pump", posting_date: "2026-12-05", quantity: 5, amount: 100 };
 
 describe("incremental HISTORY Excel import", () => {
-  it("does not duplicate a reimport, including existing legacy hashes", async () => {
+  it("preserves identical movements and reuses an existing legacy hash", async () => {
     const plan = await planHistoryImport([receipt, receipt], [{ ...receipt, id: 1, row_hash: "old-timestamp-hash" }]);
-    expect(plan.added).toHaveLength(0);
+    expect(plan.added).toHaveLength(1);
     expect(plan.updated).toHaveLength(0);
     expect(plan.unchanged).toBe(1);
-    expect(plan.duplicates).toBe(1);
+    expect(plan.duplicates).toBe(0);
   });
   it("updates an existing name without replacing its identity", async () => {
     const plan = await planHistoryImport([{ ...receipt, material_name: "Full pump name" }], [{ ...receipt, id: 1, row_hash: "legacy" }]);
@@ -67,5 +67,32 @@ describe("incremental HISTORY Excel import", () => {
     const second = await planHistoryImport([receipt], []);
     expect(first.added[0]?.row_hash).toBe(second.added[0]?.row_hash);
     expect(first.added[0]?.row_hash.length).toBe(64);
+  });
+});
+
+describe("HISTORY occurrence reconciliation", () => {
+  it("keeps three identical lines and adds nothing when reimported in different order", async () => {
+    const other = { ...receipt, quantity: -2, amount: -40 };
+    const first = await planHistoryImport([receipt, receipt, other, receipt], []);
+    expect(first.added).toHaveLength(4);
+    expect(new Set(first.added.map(r => r.row_hash)).size).toBe(4);
+    const second = await planHistoryImport([other, receipt, receipt, receipt], first.added.map((r, index) => ({ ...r, id: index + 1 })));
+    expect(second.added).toHaveLength(0);
+    expect(second.updated).toHaveLength(0);
+    expect(second.unchanged).toBe(4);
+  });
+  it("does not collapse multiple legacy rows or delete absent occurrences", async () => {
+    const existing = [1, 2, 3].map(id => ({ ...receipt, id, row_hash: `legacy-${id}` }));
+    const plan = await planHistoryImport([receipt, receipt], existing);
+    expect(plan.added).toHaveLength(0);
+    expect(plan.unchanged).toBe(2);
+    expect(plan.updated).toHaveLength(0);
+    expect(Object.keys(plan)).not.toContain("deleted");
+  });
+  it("treats a repeated complete document as one movement", async () => {
+    const row = { ...receipt, document_number: "50001", document_year: "2026", document_item: "1" };
+    const plan = await planHistoryImport([row, row], []);
+    expect(plan.added).toHaveLength(1);
+    expect(plan.duplicates).toBe(1);
   });
 });
