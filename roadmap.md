@@ -1,3 +1,8 @@
+# Department workspaces
+- [x] Review current user administration, live access policies, cross-table identifiers, and offline storage before changing existing electricity-department data.
+- [ ] Implement complete independent department workspaces and responsible-user administration — waiting for the user's choice: empty data or a copy of electricity-department data. No department creation or data transfer has been applied.
+- [ ] Verify department isolation across inventory, history, prices, visual search, imports, and offline queues after the choice is supplied.
+
 # Complete HISTORY imports
 - [x] Preserve repeated same-content movements, parse all data sheets and merged cells, report rejected rows; 33 tests passed and authenticated browser XLSX reimport/report download verified with intercepted data writes (no live test rows).
 - [ ] Compare the user’s actual incomplete file — waiting for upload.
