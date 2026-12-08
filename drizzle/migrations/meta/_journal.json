@@ -92,6 +92,13 @@
       "when": 1796446666016,
       "tag": "0012_material_latest_supply_prices",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796703116185,
+      "tag": "0013_independent_department_workspaces",
+      "breakpoints": true
     }
   ]
 }

@@ -14,6 +14,150 @@ export type Database = {
   }
   public: {
     Tables: {
+      department_members: {
+        Row: {
+          department_id: string
+          role: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          department_id: string
+          role?: string
+          user_id: string
+        }
+        Update: {
+          department_id?: string
+          role?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "department_members_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "department_members_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      department_preferences: {
+        Row: {
+          department_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          department_id: string
+          user_id: string
+        }
+        Update: {
+          department_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "department_preferences_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "department_preferences_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      department_sap_settings: {
+        Row: {
+          api_endpoint: string | null
+          auth_method: string
+          base_url: string | null
+          department_id: string
+          mock_mode: boolean
+          plant: string | null
+          sap_client: string | null
+          secret: string | null
+          storage_location: string | null
+          system_id: string | null
+          timeout_ms: number
+          updated_at: string
+          updated_by: string | null
+          username: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          api_endpoint?: string | null
+          auth_method?: string
+          base_url?: string | null
+          department_id: string
+          mock_mode?: boolean
+          plant?: string | null
+          sap_client?: string | null
+          secret?: string | null
+          storage_location?: string | null
+          system_id?: string | null
+          timeout_ms?: number
+          updated_at?: string
+          updated_by?: string | null
+          username?: string | null
+        }
+        Update: {
+          api_endpoint?: string | null
+          auth_method?: string
+          base_url?: string | null
+          department_id?: string
+          mock_mode?: boolean
+          plant?: string | null
+          sap_client?: string | null
+          secret?: string | null
+          storage_location?: string | null
+          system_id?: string | null
+          timeout_ms?: number
+          updated_at?: string
+          updated_by?: string | null
+          username?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "department_sap_settings_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: true
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      departments: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
       indents: {
         Row: {
           actual_qty: number | null
@@ -22,6 +166,7 @@ export type Database = {
           converted_at: string | null
           converted_by: string | null
           created_at: string
+          department_id: string | null
           description: string | null
           id: number
           images: NonNullable<Json>
@@ -50,6 +195,7 @@ export type Database = {
           converted_at?: string | null
           converted_by?: string | null
           created_at?: string
+          department_id?: string | null
           description?: string | null
           id?: number
           images?: NonNullable<Json>
@@ -77,6 +223,7 @@ export type Database = {
           converted_at?: string | null
           converted_by?: string | null
           created_at?: string
+          department_id?: string | null
           description?: string | null
           id?: number
           images?: NonNullable<Json>
@@ -97,12 +244,21 @@ export type Database = {
           supply_status?: string | null
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "indents_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       local_orders: {
         Row: {
           created_at: string
           created_by: string | null
+          department_id: string | null
           id: number
           linked_material_number: string | null
           manufacturer_part_no: string | null
@@ -121,6 +277,7 @@ export type Database = {
         Insert: {
           created_at?: string
           created_by?: string | null
+          department_id?: string | null
           id?: number
           linked_material_number?: string | null
           manufacturer_part_no?: string | null
@@ -138,6 +295,7 @@ export type Database = {
         Update: {
           created_at?: string
           created_by?: string | null
+          department_id?: string | null
           id?: number
           linked_material_number?: string | null
           manufacturer_part_no?: string | null
@@ -152,11 +310,20 @@ export type Database = {
           unit_of_measure?: string | null
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "local_orders_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       material_image_embeddings: {
         Row: {
           created_at: string
+          department_id: string | null
           embedding: string
           id: number
           image_key: string
@@ -166,6 +333,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          department_id?: string | null
           embedding: string
           id?: number
           image_key: string
@@ -174,6 +342,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          department_id?: string | null
           embedding?: string
           id?: number
           image_key?: string
@@ -181,6 +350,13 @@ export type Database = {
           model?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "material_image_embeddings_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "material_image_embeddings_material_id_fkey"
             columns: ["material_id"]
@@ -196,6 +372,7 @@ export type Database = {
           confirmed_at: string | null
           confirmed_by: string | null
           created_at: string
+          department_id: string | null
           id: number
           material_number: string
           notes: string | null
@@ -209,6 +386,7 @@ export type Database = {
           confirmed_at?: string | null
           confirmed_by?: string | null
           created_at?: string
+          department_id?: string | null
           id?: number
           material_number: string
           notes?: string | null
@@ -221,6 +399,7 @@ export type Database = {
           confirmed_at?: string | null
           confirmed_by?: string | null
           created_at?: string
+          department_id?: string | null
           id?: number
           material_number?: string
           notes?: string | null
@@ -228,11 +407,20 @@ export type Database = {
           status?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "material_orders_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       materials: {
         Row: {
           created_at: string
+          department_id: string | null
           description: string | null
           id: number
           images: NonNullable<Json>
@@ -246,6 +434,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          department_id?: string | null
           description?: string | null
           id?: number
           images?: NonNullable<Json>
@@ -258,6 +447,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          department_id?: string | null
           description?: string | null
           id?: number
           images?: NonNullable<Json>
@@ -268,7 +458,15 @@ export type Database = {
           quantity?: number
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "materials_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       notifications: {
         Row: {
@@ -276,6 +474,7 @@ export type Database = {
           body: string | null
           change: number
           created_at: string
+          department_id: string | null
           id: number
           material_id: number | null
           material_name: string | null
@@ -292,6 +491,7 @@ export type Database = {
           body?: string | null
           change?: number
           created_at?: string
+          department_id?: string | null
           id?: number
           material_id?: number | null
           material_name?: string | null
@@ -307,6 +507,7 @@ export type Database = {
           body?: string | null
           change?: number
           created_at?: string
+          department_id?: string | null
           id?: number
           material_id?: number | null
           material_name?: string | null
@@ -317,11 +518,20 @@ export type Database = {
           title?: string
           type?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "notifications_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       orders: {
         Row: {
           created_at: string
+          department_id: string | null
           id: number
           material_number: string
           order_number: string
@@ -332,6 +542,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          department_id?: string | null
           id?: number
           material_number: string
           order_number: string
@@ -341,6 +552,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          department_id?: string | null
           id?: number
           material_number?: string
           order_number?: string
@@ -348,7 +560,15 @@ export type Database = {
           quantity?: number
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "orders_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       profiles: {
         Row: {
@@ -437,6 +657,7 @@ export type Database = {
         Row: {
           changes_diff: NonNullable<Json>
           created_at: string
+          department_id: string | null
           duration_ms: number
           failed_count: number
           id: string
@@ -454,6 +675,7 @@ export type Database = {
         Insert: {
           changes_diff?: NonNullable<Json>
           created_at?: string
+          department_id?: string | null
           duration_ms?: number
           failed_count?: number
           id?: string
@@ -470,6 +692,7 @@ export type Database = {
         Update: {
           changes_diff?: NonNullable<Json>
           created_at?: string
+          department_id?: string | null
           duration_ms?: number
           failed_count?: number
           id?: string
@@ -483,11 +706,20 @@ export type Database = {
           user_id?: string | null
           user_name?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "sap_sync_logs_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       stagnant_access_logs: {
         Row: {
           created_at: string
+          department_id: string | null
           id: number
           note: string | null
           success: boolean
@@ -495,21 +727,32 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          department_id?: string | null
           id?: number
           note?: string | null
           success: boolean
         }
         Update: {
           created_at?: string
+          department_id?: string | null
           id?: number
           note?: string | null
           success?: boolean
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "stagnant_access_logs_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       stagnant_imports: {
         Row: {
           created_at: string
+          department_id: string | null
           filename: string
           id: number
           import_year: number | null
@@ -520,6 +763,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          department_id?: string | null
           filename: string
           id?: number
           import_year?: number | null
@@ -529,6 +773,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          department_id?: string | null
           filename?: string
           id?: number
           import_year?: number | null
@@ -536,12 +781,21 @@ export type Database = {
           rows_inserted?: number
           rows_skipped?: number
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "stagnant_imports_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       stagnant_items_movements: {
         Row: {
           amount: number
           created_at: string
+          department_id: string | null
           id: number
           import_id: number | null
           import_year: number | null
@@ -555,6 +809,7 @@ export type Database = {
         Insert: {
           amount?: number
           created_at?: string
+          department_id?: string | null
           id?: number
           import_id?: number | null
           import_year?: number | null
@@ -567,6 +822,7 @@ export type Database = {
         Update: {
           amount?: number
           created_at?: string
+          department_id?: string | null
           id?: number
           import_id?: number | null
           import_year?: number | null
@@ -576,12 +832,21 @@ export type Database = {
           quantity?: number
           row_hash?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "stagnant_items_movements_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       stagnant_movements: {
         Row: {
           amount: number
           created_at: string
+          department_id: string | null
           id: number
           import_id: number | null
           material_name: string | null
@@ -594,6 +859,7 @@ export type Database = {
         Insert: {
           amount?: number
           created_at?: string
+          department_id?: string | null
           id?: number
           import_id?: number | null
           material_name?: string | null
@@ -605,6 +871,7 @@ export type Database = {
         Update: {
           amount?: number
           created_at?: string
+          department_id?: string | null
           id?: number
           import_id?: number | null
           material_name?: string | null
@@ -614,6 +881,13 @@ export type Database = {
           row_hash?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "stagnant_movements_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "stagnant_movements_import_id_fkey"
             columns: ["import_id"]
@@ -627,6 +901,7 @@ export type Database = {
         Row: {
           change: number
           created_at: string
+          department_id: string | null
           id: number
           material_id: number | null
           material_name: string | null
@@ -640,6 +915,7 @@ export type Database = {
         Insert: {
           change: number
           created_at?: string
+          department_id?: string | null
           id?: number
           material_id?: number | null
           material_name?: string | null
@@ -652,6 +928,7 @@ export type Database = {
         Update: {
           change?: number
           created_at?: string
+          department_id?: string | null
           id?: number
           material_id?: number | null
           material_name?: string | null
@@ -661,7 +938,15 @@ export type Database = {
           reason?: string | null
           reference?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "stock_movements_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       user_permissions: {
         Row: {
@@ -681,6 +966,25 @@ export type Database = {
           created_at?: string
           id?: string
           permission?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          id: string
+          role: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          role: string
+          user_id: string
+        }
+        Update: {
+          id?: string
+          role?: string
           user_id?: string
         }
         Relationships: []
@@ -722,7 +1026,13 @@ export type Database = {
     }
     Functions: {
       acquire_visual_index_lease: { Args: { token: string }; Returns: boolean }
+      can_manage_department_user: {
+        Args: { _target: string }
+        Returns: boolean
+      }
       can_read_inventory: { Args: { _user_id: string }; Returns: boolean }
+      current_department: { Args: Record<PropertyKey, never>; Returns: string }
+      department_image_access: { Args: { _path: string }; Returns: boolean }
       ensure_profile: {
         Args: { _username: string }
         Returns: {
@@ -747,6 +1057,10 @@ export type Database = {
       }
       has_permission: {
         Args: { _permission: string; _user_id: string }
+        Returns: boolean
+      }
+      is_department_manager: {
+        Args: { _department_id: string; _user_id: string }
         Returns: boolean
       }
       is_super_admin: { Args: { _user_id: string }; Returns: boolean }
