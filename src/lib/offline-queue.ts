@@ -1,4 +1,5 @@
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "./department-client";
+import { departmentCacheKey, getDepartmentScope } from "./department-scope";
 import { useEffect, useState } from "react";
 import { getLastSync, isOffline, onLastSyncChange, patchTable, touchLastSync } from "@/lib/local-db";
 
@@ -19,6 +20,8 @@ export type QueuedOp = {
   createdAt: number;
   tries: number;
   lastError?: string;
+  userId?: string;
+  departmentId?: string;
 };
 
 const QUEUE_KEY = "offline-queue:v1";
@@ -35,8 +38,9 @@ function newId(): string {
 }
 
 function read<T>(key: string): T[] {
+  if (!getDepartmentScope()) return [];
   try {
-    const raw = localStorage.getItem(key);
+    const raw = localStorage.getItem(departmentCacheKey(key));
     const v = raw ? JSON.parse(raw) : [];
     return Array.isArray(v) ? (v as T[]) : [];
   } catch {
@@ -46,7 +50,7 @@ function read<T>(key: string): T[] {
 
 function write(key: string, rows: unknown[]) {
   try {
-    localStorage.setItem(key, JSON.stringify(rows));
+    localStorage.setItem(departmentCacheKey(key), JSON.stringify(rows));
   } catch {}
 }
 
@@ -72,6 +76,11 @@ function isDone(id: string): boolean {
 type SyncState = { pending: number; syncing: boolean; lastSync: number | null };
 const listeners = new Set<(s: SyncState) => void>();
 let syncing = false;
+export function isQueueSyncing() { return syncing; }
+/** Legacy writes are retained, but never replayed under an unverified account. */
+export function hasLegacyQueue(): boolean {
+  try { return (JSON.parse(localStorage.getItem(QUEUE_KEY) ?? "[]") as unknown[]).length > 0; } catch { return false; }
+}
 let lastSyncMemo: number | null = null;
 
 function snapshot(): SyncState {
@@ -109,13 +118,17 @@ async function applyLocal(entry: QueuedOp) {
 
 /** أضف عملية للقائمة المؤجلة وطبّقها محلياً. */
 export function enqueue(op: Omit<QueuedOp, "transaction_id" | "createdAt" | "tries">): string {
-  const entry: QueuedOp = { ...op, transaction_id: newId(), createdAt: Date.now(), tries: 0 };
+  const scope = getDepartmentScope();
+  if (!scope) throw new Error("لم يتم تحديد قسم المستخدم");
+  const entry: QueuedOp = { ...op, transaction_id: newId(), createdAt: Date.now(), tries: 0, userId: scope.userId, departmentId: scope.departmentId };
   setQueue([...getQueue(), entry]);
   void applyLocal(entry);
   return entry.transaction_id;
 }
 
 async function apply(entry: QueuedOp): Promise<void> {
+  const scope = getDepartmentScope();
+  if (!scope || entry.userId !== scope.userId || entry.departmentId !== scope.departmentId) throw new Error("العملية مرتبطة بمستخدم أو قسم آخر");
   const q = (supabase as any).from(entry.table);
   let builder: any;
   if (entry.op === "insert") builder = q.insert(entry.values);
@@ -134,7 +147,7 @@ async function apply(entry: QueuedOp): Promise<void> {
  * - تُحذف العملية من القائمة فقط بعد نجاحها؛ عند الفشل تبقى محفوظة لمحاولة لاحقة ولا تضيع.
  */
 export async function flushQueue(): Promise<{ done: number; failed: number }> {
-  if (syncing || isOffline()) return { done: 0, failed: 0 };
+  if (syncing || isOffline() || !getDepartmentScope()) return { done: 0, failed: 0 };
   const pending = getQueue();
   if (!pending.length) return { done: 0, failed: 0 };
   syncing = true;
@@ -189,7 +202,9 @@ export async function mutateOrQueue(
   }
   // إن كانت هناك عمليات معلقة سابقة، أرسلها أولاً للحفاظ على الترتيب
   if (getQueue().length) await flushQueue();
-  const entry: QueuedOp = { ...op, transaction_id: newId(), createdAt: Date.now(), tries: 0 };
+  const scope = getDepartmentScope();
+  if (!scope) throw new Error("لم يتم تحديد قسم المستخدم");
+  const entry: QueuedOp = { ...op, transaction_id: newId(), createdAt: Date.now(), tries: 0, userId: scope.userId, departmentId: scope.departmentId };
   try {
     await apply(entry);
     markDone(entry.transaction_id);

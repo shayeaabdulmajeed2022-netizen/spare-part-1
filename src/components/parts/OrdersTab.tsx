@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { CheckCircle2, LayoutGrid, List, Package, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/department-client";
 import { type Material, imageUrl } from "@/lib/parts-db";
 import { mutateOrQueue } from "@/lib/offline-queue";
 

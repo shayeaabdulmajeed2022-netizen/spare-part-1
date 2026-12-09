@@ -1,4 +1,4 @@
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/department-client";
 import { getTable, getTableTimestamp, isOffline, setTable } from "@/lib/local-db";
 
 export interface Material {

@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import type { PermissionKey } from "@/lib/permissions";
+import { getDepartmentScope, setDepartmentScope } from "./department-scope";
+import { getQueue, isQueueSyncing, hasLegacyQueue } from "./offline-queue";
 
 export interface AuthProfile {
   id: string;
@@ -21,14 +23,18 @@ interface AuthState {
   canAny: (permissions: PermissionKey[]) => boolean;
   refresh: () => Promise<void>;
   signOut: () => Promise<void>;
+  department: { id: string; name: string } | null;
+  departments: { id: string; name: string }[];
+  isDepartmentManager: boolean;
+  switchDepartment: (id: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
 
-type AuthCache = { profile: AuthProfile | null; permissions: string[] };
+type AuthCache = { profile: AuthProfile | null; permissions: string[]; department: { id: string; name: string } | null; departments: { id: string; name: string }[]; isDepartmentManager: boolean };
 
 function authCacheKey(userId: string) {
-  return `auth-cache:${userId}`;
+  return `auth-cache:departments:${userId}`;
 }
 
 function readAuthCache(userId: string): AuthCache | null {
@@ -51,12 +57,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<AuthProfile | null>(null);
   const [permissions, setPermissions] = useState<Set<string>>(new Set());
+  const [department, setDepartment] = useState<AuthState["department"]>(null);
+  const [departments, setDepartments] = useState<AuthState["departments"]>([]);
+  const [isDepartmentManager, setIsDepartmentManager] = useState(false);
 
   const load = useCallback(async (activeSession: Session | null) => {
     setSession(activeSession);
     if (!activeSession?.user) {
       setProfile(null);
       setPermissions(new Set());
+      setDepartment(null); setDepartments([]); setIsDepartmentManager(false); setDepartmentScope(null);
       setLoading(false);
       return;
     }
@@ -65,6 +75,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (cached) {
       setProfile(cached.profile);
       setPermissions(new Set(cached.permissions));
+      setDepartment(cached.department); setDepartments(cached.departments); setIsDepartmentManager(cached.isDepartmentManager);
+      setDepartmentScope(cached.department ? { userId: activeSession.user.id, departmentId: cached.department.id } : null);
       setLoading(false);
     }
     if (typeof navigator !== "undefined" && !navigator.onLine) {
@@ -81,14 +93,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
       const row = Array.isArray(prof) ? prof[0] : prof;
       const nextProfile = row ? (row as AuthProfile) : null;
-      setProfile(nextProfile);
+      const [{ data: departmentId, error: scopeError }, { data: allDepartments, error: departmentsError }, { data: membership }] = await Promise.all([
+        supabase.rpc("current_department"),
+        supabase.from("departments").select("id,name").order("name"),
+        supabase.from("department_members").select("role,department_id").eq("user_id", activeSession.user.id).maybeSingle(),
+      ]);
+      if (scopeError || departmentsError) throw new Error("تعذر تحميل القسم");
+      const nextDepartment = (allDepartments ?? []).find((d) => d.id === departmentId) ?? null;
+      const oldScope = getDepartmentScope();
+      if (oldScope && nextDepartment && oldScope.userId === activeSession.user.id && oldScope.departmentId !== nextDepartment.id) {
+        writeAuthCache(activeSession.user.id, { profile: nextProfile, permissions: [], department: nextDepartment, departments: allDepartments ?? [], isDepartmentManager: membership?.role === "manager" });
+        window.location.reload(); return;
+      }
+      setDepartmentScope(nextDepartment ? { userId: activeSession.user.id, departmentId: nextDepartment.id } : null);
+      setProfile(nextProfile); setDepartment(nextDepartment); setDepartments(allDepartments ?? []); setIsDepartmentManager(membership?.role === "manager");
       const { data: perms } = await supabase
         .from("user_permissions")
         .select("permission")
         .eq("user_id", activeSession.user.id);
       const nextPerms = (perms ?? []).map((p) => p.permission);
       setPermissions(new Set(nextPerms));
-      writeAuthCache(activeSession.user.id, { profile: nextProfile, permissions: nextPerms });
+      writeAuthCache(activeSession.user.id, { profile: nextProfile, permissions: nextPerms, department: nextDepartment, departments: allDepartments ?? [], isDepartmentManager: membership?.role === "manager" });
     } catch {
       if (!cached) {
         setProfile(null);
@@ -120,13 +145,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<AuthState>(() => {
     const superAdmin = profile?.is_super_admin === true;
-    const can = (permission: PermissionKey) => superAdmin || permissions.has(permission);
+    const can = (permission: PermissionKey) => !!department && (superAdmin || (permission === "users_manage" && isDepartmentManager) || permissions.has(permission));
     return {
       loading,
       user: session?.user ?? null,
       session,
       profile,
       permissions,
+      department, departments, isDepartmentManager,
+      switchDepartment: async (id) => {
+        if (!superAdmin || !session?.user || !departments.some((d) => d.id === id)) throw new Error("لا تملك صلاحية تغيير القسم");
+        if (!navigator.onLine) throw new Error("تغيير القسم يحتاج اتصالًا بالإنترنت");
+        if (getQueue().length || isQueueSyncing() || hasLegacyQueue()) throw new Error("أكمل معالجة العمليات المعلقة قبل تغيير القسم");
+        const { error } = await supabase.from("department_preferences").upsert({ user_id: session.user.id, department_id: id });
+        if (error) throw new Error("تعذر تغيير القسم");
+        localStorage.removeItem(authCacheKey(session.user.id));
+        window.location.reload();
+      },
       can,
       canAny: (list) => list.some(can),
       refresh: async () => {
@@ -134,11 +169,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await load(data.session);
       },
       signOut: async () => {
+        setDepartmentScope(null);
         await supabase.auth.signOut();
         window.location.href = "/auth";
       },
     };
-  }, [loading, session, profile, permissions, load]);
+  }, [loading, session, profile, permissions, load, department, departments, isDepartmentManager]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -1,4 +1,4 @@
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/department-client";
 import { setTableVerified } from "./local-db";
 import { imageUrl } from "./parts-db";
 import { requireOfflineWorker } from "./pwa";

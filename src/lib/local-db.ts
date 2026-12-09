@@ -1,4 +1,5 @@
 import { createStore, get, set, del, keys } from "idb-keyval";
+import { departmentCacheKey, getDepartmentScope } from "./department-scope";
 
 /**
  * Local Database (IndexedDB) — التخزين المحلي الدائم للبيانات.
@@ -54,28 +55,19 @@ export async function kvKeys(prefix: string): Promise<string[]> {
   }
 }
 
-const tableKey = (t: string) => `table:${t}`;
+const tableKey = (t: string) => departmentCacheKey(`table:${t}`);
 
 /** اقرأ آخر نسخة محفوظة من جدول (أو null إن لم توجد). */
 export async function getTable<T>(table: TableName | string): Promise<T[] | null> {
+  if (!getDepartmentScope()) return null;
   const snap = await kvGet<Snapshot<T>>(tableKey(table));
   if (snap && Array.isArray(snap.rows)) return snap.rows;
-  // ترحيل من النسخة القديمة (localStorage)
-  try {
-    const raw = typeof localStorage !== "undefined" ? localStorage.getItem(`offline-cache:${table}`) : null;
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed?.rows)) {
-        await setTable(table, parsed.rows);
-        localStorage.removeItem(`offline-cache:${table}`);
-        return parsed.rows as T[];
-      }
-    }
-  } catch {}
+  // Old shared snapshots have no verified owner; retain, but never reuse them.
   return null;
 }
 
 export async function getTableTimestamp(table: TableName | string): Promise<number | null> {
+  if (!getDepartmentScope()) return null;
   const snap = await kvGet<Snapshot<unknown>>(tableKey(table));
   return snap?.at ?? null;
 }
@@ -112,13 +104,14 @@ const LAST_SYNC_KEY = "meta:last-sync";
 const syncListeners = new Set<(at: number | null) => void>();
 
 export async function getLastSync(): Promise<number | null> {
-  return (await kvGet<number>(LAST_SYNC_KEY)) ?? null;
+  if (!getDepartmentScope()) return null;
+  return (await kvGet<number>(departmentCacheKey(LAST_SYNC_KEY))) ?? null;
 }
 
 export async function touchLastSync(): Promise<void> {
-  if (isOffline()) return;
+  if (isOffline() || !getDepartmentScope()) return;
   const at = Date.now();
-  await kvSet(LAST_SYNC_KEY, at);
+  await kvSet(departmentCacheKey(LAST_SYNC_KEY), at);
   syncListeners.forEach((fn) => fn(at));
 }
 

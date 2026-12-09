@@ -5,7 +5,7 @@ import { Search, FileText, Trash2, Upload, Edit, X, Image as ImageIcon, Menu, Ch
 import { useAuth } from "@/lib/auth-context";
 import { AppHeader } from "@/components/parts/AppHeader";
 import { ProgressOverlay } from "@/components/parts/ProgressOverlay";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/department-client";
 import { mutateOrQueue } from "@/lib/offline-queue";
 import { type Indent, imageUrl, listIndents, listMaterials, uploadFile } from "@/lib/parts-db";
 import { toast } from "sonner";

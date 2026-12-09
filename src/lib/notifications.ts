@@ -1,4 +1,4 @@
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/department-client";
 import { imageUrl } from "@/lib/parts-db";
 import { getTable, isOffline, setTable } from "@/lib/local-db";
 

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
 import { Upload, Download, Search, History as HistoryIcon, TrendingUp, TrendingDown, Calendar, Package, ArrowRight, Activity, Trash2 } from "lucide-react";
 import { AppHeader } from "@/components/parts/AppHeader";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/department-client";
 import { listHistoryMovements } from "@/lib/parts-db";
 import { exportToExcel } from "@/lib/export-excel";
 import { toast } from "sonner";
@@ -104,7 +104,7 @@ function HistoryPage() {
       const chunk = 500;
       for (let i = 0; i < writes.length; i += chunk) {
         const { error } = await supabase.from("stagnant_movements")
-          .upsert(writes.slice(i, i + chunk), { onConflict: "row_hash" });
+          .upsert(writes.slice(i, i + chunk), { onConflict: "department_id,row_hash" });
         if (error) throw error;
       }
       const { error: logError } = await supabase.from("stagnant_imports").insert({

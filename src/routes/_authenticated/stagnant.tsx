@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import { Lock, Upload, Download, RefreshCw, Search, AlertTriangle, Package, DollarSign, Calendar, TrendingDown, TrendingUp, ShieldCheck, Trash2, History as HistoryIcon, BarChart3, LayoutDashboard, ClipboardList, Activity } from "lucide-react";
 import { AppHeader } from "@/components/parts/AppHeader";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/department-client";
 import { cachedRead } from "@/lib/parts-db";
 import { exportToExcel } from "@/lib/export-excel";
 import { toast } from "sonner";
@@ -371,7 +371,7 @@ function StagnantContent() {
         const slice = records.slice(i, i + chunk);
         const { error, count } = await supabase
           .from("stagnant_items_movements")
-          .upsert(slice, { onConflict: "row_hash", ignoreDuplicates: true, count: "exact" });
+          .upsert(slice, { onConflict: "department_id,row_hash", ignoreDuplicates: true, count: "exact" });
         if (error) throw error;
         inserted += count ?? 0;
       }

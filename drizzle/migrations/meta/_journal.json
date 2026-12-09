@@ -99,6 +99,13 @@
       "when": 1796703116185,
       "tag": "0013_independent_department_workspaces",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796789121460,
+      "tag": "0014_department_guard_record_validation",
+      "breakpoints": true
     }
   ]
 }

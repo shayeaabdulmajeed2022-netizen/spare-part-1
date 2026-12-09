@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { AppHeader } from "@/components/parts/AppHeader";
 import { PermissionGate } from "@/components/parts/NoAccess";
 import { Button } from "@/components/ui/button";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/department-client";
 import { useAuth } from "@/lib/auth-context";
 import { exportToExcel } from "@/lib/export-excel";
 import { cachedRead, type Material, imageUrl, listMaterials } from "@/lib/parts-db";

@@ -8,7 +8,7 @@ import { exportToExcel } from "@/lib/export-excel";
 import { toast } from "sonner";
 import { PermissionGate } from "@/components/parts/NoAccess";
 import { OrdersTab, type MaterialOrder } from "@/components/parts/OrdersTab";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/department-client";
 import { useAuth } from "@/lib/auth-context";
 import { ShoppingCart } from "lucide-react";
 

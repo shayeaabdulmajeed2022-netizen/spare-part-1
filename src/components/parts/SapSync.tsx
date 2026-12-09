@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/department-client";
 import { getSapSettings, saveSapSettings, testSapConnection, runSapSync } from "@/lib/sap.functions";
 import { toast } from "sonner";
 import { X } from "lucide-react";

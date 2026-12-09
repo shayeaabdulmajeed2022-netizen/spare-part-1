@@ -5,7 +5,7 @@ import * as XLSX from "xlsx";
 import { Search, Package, Trash2, Upload, Edit, X, Image as ImageIcon, Menu, ChevronDown, FileSpreadsheet, RefreshCw, Download } from "lucide-react";
 import { AppHeader } from "@/components/parts/AppHeader";
 import { ProgressOverlay } from "@/components/parts/ProgressOverlay";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/department-client";
 import { type Indent, type Material, imageUrl, listHistoryMovements, listIndents, listMaterials, uploadFile } from "@/lib/parts-db";
 import { warmImageCache } from "@/lib/pwa";
 import { exportToExcel } from "@/lib/export-excel";

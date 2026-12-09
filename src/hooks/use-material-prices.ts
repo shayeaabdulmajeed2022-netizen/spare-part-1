@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { del, get, set } from "idb-keyval";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/department-client";
 import type { MaterialSupplyPrice } from "@/lib/material-prices";
 
 type PriceState = { owner: string; rows: MaterialSupplyPrice[]; status: "ready" | "loading" | "error" };

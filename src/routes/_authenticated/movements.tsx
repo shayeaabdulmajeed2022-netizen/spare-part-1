@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Search, ArrowUp, ArrowDown, History, Calendar, X, Download } from "lucide-react";
 import { AppHeader } from "@/components/parts/AppHeader";
 import { type StockMovement, listMaterials, listStockMovements } from "@/lib/parts-db";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/department-client";
 import { exportToExcel } from "@/lib/export-excel";
 import { toast } from "sonner";
 import { PermissionGate } from "@/components/parts/NoAccess";
