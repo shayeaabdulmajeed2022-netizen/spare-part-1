@@ -1,16 +1,5 @@
-import {
-  cachedRead,
-  imageUrl,
-  listHistoryMovements,
-  listIndents,
-  listMaterials,
-  listStockMovements,
-  type HistoryMovement,
-  type Indent,
-  type Material,
-  type StockMovement,
-} from "@/lib/parts-db";
-import { listNotifications, TYPE_LABEL, type AppNotification } from "@/lib/notifications";
+import { imageUrl, type HistoryMovement, type Indent, type Material, type StockMovement } from "@/lib/parts-db";
+import { TYPE_LABEL, type AppNotification } from "@/lib/notifications";
 import { getTable, isOffline } from "@/lib/local-db";
 import { PERMISSION_LABELS, type PermissionKey } from "@/lib/permissions";
 import { canViewMaterialPrices, receiptUnitPrice } from "@/lib/material-prices";
@@ -50,12 +39,24 @@ export interface AssistantResultCard {
   search?: Record<string, string>;
 }
 
+export interface AssistantSectionGroup {
+  section: Exclude<AssistantSectionId, "global">;
+  label: string;
+  total: number;
+  source: "live" | "local" | "none";
+  cards: AssistantResultCard[];
+}
+
 export interface AssistantResponse {
   section: AssistantSectionId;
   sectionLabel: string;
   text: string;
   notes?: string[];
   cards: AssistantResultCard[];
+  /** Grouped strictly by source page when searching multiple sections (global mode). */
+  sectionGroups?: AssistantSectionGroup[];
+  /** Offered when default Materials search finds nothing (never auto-expands to all pages). */
+  offerGlobalQuery?: string;
   source: "live" | "local" | "mixed" | "none";
   blocked?: "permission" | "mutation" | "secret";
   totalMatches?: number;
@@ -175,17 +176,26 @@ function normalizeText(input: string): string {
     .trim();
 }
 
+/** Sanitize user term before placing inside PostgREST `.or()` `ilike` filters. */
+function safeFilterTerm(raw: string): string {
+  return raw.replace(/[,()"'*%\\%]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+}
+
 const MUTATION_RE =
-  /(?:^|\s)(اضف|اضافه|انشئ|انشاء|سجل|احذف|حذف|امسح|مسح|عدل|تعديل|غير|تغيير|حدث|تحديث|امنح|اسحب|اعط|الغي|الغاء|اصرف|استورد|ارفع|add|create|insert|delete|remove|drop|update|edit|modify|change|reset|grant|revoke|approve|import|upload)(?:\s|$)/i;
+  /(?:^|\s)(اضف|اضافه|انشئ|انشاء|احذف|حذف|امسح|مسح|عدل|تعديل|تغيير|تحديث|امنح|اسحب|اعط|الغي|الغاء|اصرف|استورد|ارفع|سجل(?!\s+(?:ال)?(?:حركه|بحث|اصناف|اشعارات|اندنتات|طلبات|تغييرات|مستخدمين|دخول|تطبيق|نظام|استعلامات|مواد|سابق))|غير(?!\s+(?:ال)?(?:متوفر|موجود|مقروء|منجز|مكتمل|مرتبط|مصروف|مسجل|مضاف|مستخدم|محدد|مطابق|فعال|نشط|معروف|صحيح|واضح|متاح|مدعوم|مسموح|مؤكد|مؤرشف|مورد|صالح|كافي|ظاهر))|add|create|insert|delete|remove|drop|update|edit|modify|change|reset|grant|revoke|approve|import|upload)(?:\s|$)/i;
 
 const SECRET_RE =
   /(كلمه\s*المرور|كلمه\s*السر|الرمز\s*السري|باسورد|مفتاح\s*الاتصال|مفتاح\s*api|مفاتيح|توكن|اسرار|\.env|password|passwd|secret|api[_\s-]?key|service[_\s-]?role|access[_\s-]?token|refresh[_\s-]?token|private[_\s-]?key|lovable_api_key|firecrawl_api_key|supabase_service)/i;
+
+/** Explicit triggers for searching across ALL permitted pages. */
+const GLOBAL_SCOPE_RE =
+  /(جميع\s*الصفحات|كل\s*الصفحات|جميع\s*الاقسام|كل\s*الاقسام|كامل\s*النظام|النظام\s*كامل|النظام\s*كله|كامل\s*التطبيق|التطبيق\s*كامل|التطبيق\s*كله|كل\s*التطبيق|كل\s*النظام|كل\s*المعلومات|جميع\s*المعلومات|كل\s*شيء\s*عن|كل\s*شي\s*عن|بحث\s*شامل|في\s*الكل|across\s*all|all\s*pages|all\s*sections|entire\s*(app|system)|whole\s*(app|system)|everything\s*about|search\s*all)/i;
 
 const SECTION_PATTERNS: { id: Exclude<AssistantSectionId, "global">; score: number; re: RegExp }[] = [
   {
     id: "users",
     score: 12,
-    re: /(مستخدمين|المستخدم|مستخدم|صلاحيات|الصلاحيات|ادوار|الدور|مشرف|ادمن|مدير\s*النظام|حسابات|الحسابات|\busers?\b|\broles?\b|\bpermissions?\b|\badmin\b)/i,
+    re: /(مستخدمين|المستخدمين|المستخدم|مستخدم|صلاحيات|الصلاحيات|ادوار|الدور|مشرف|ادمن|مدير\s*النظام|حسابات|الحسابات|\busers?\b|\broles?\b|\bpermissions?\b|\badmin\b)/i,
   },
   {
     id: "auto_images",
@@ -220,12 +230,12 @@ const SECTION_PATTERNS: { id: Exclude<AssistantSectionId, "global">; score: numb
   {
     id: "out_of_stock",
     score: 10,
-    re: /(اصناف\s*منتهيه|منتهيه|منتهي|نفدت|نفذت|خلصت|خلص|مخلص|صفر|كميه\s*صفر|كميتها\s*صفر|غير\s*متوفر|غير\s*متوفره|نافده|\bout\s*of\s*stock\b|\bzero\s*qty\b|\bexpired\b)/i,
+    re: /(اصناف\s*منتهيه|الاصناف\s*المنتهيه|منتهيه|منتهي|نفدت|نفذت|خلصت|خلص|مخلص|كميه\s*صفر|كميتها\s*صفر|نافده|\bout\s*of\s*stock\b|\bzero\s*qty\b|\bexpired\b)/i,
   },
   {
     id: "local_orders",
     score: 11,
-    re: /(طلبات\s*محليه|الطلبات\s*المحليه|طلب\s*محلي|محلي|محليه|امر\s*شراء|اوامر\s*شراء|طلب\s*شراء|\blocal[_\s-]?orders?\b|\bpurchase\s*orders?\b|\bpo\b|\bpr\b)/i,
+    re: /(طلبات\s*محليه|الطلبات\s*المحليه|طلب\s*محلي|امر\s*شراء|اوامر\s*شراء|طلب\s*شراء|\blocal[_\s-]?orders?\b|\bpurchase\s*orders?\b|\bpo\b|\bpr\b)/i,
   },
   {
     id: "indents",
@@ -234,39 +244,39 @@ const SECTION_PATTERNS: { id: Exclude<AssistantSectionId, "global">; score: numb
   },
   {
     id: "materials",
-    score: 6,
-    re: /(المواد|مواد|ماده|الصنف|اصناف|صنف|مخزون|المخزون|قطع\s*غيار|قطعه|موقع|المصنع|المصنعه|متوفر|متوفره|كميه|وصف|صوره|سعر|\bmaterials?\b|\binventory\b|\bstock\b|\bpart\b|\blocation\b)/i,
+    score: 9,
+    re: /(صفحه\s*المواد|قسم\s*المواد|في\s*المواد|المواد|مواد|ماده|الصنف|اصناف|صنف|مخزون|المخزون|قطع\s*غيار|قطعه|موقع\s*التخزين|موقع|المصنعه|المصنع|متوفر|متوفره|غير\s*متوفر|\bmaterials?\b|\binventory\b|\bstock\b|\bpart\b)/i,
   },
 ];
 
 const STOP_WORDS = new Set([
-  "ما", "هو", "هي", "هل", "من", "في", "على", "عن", "الي", "إلي", "او", "و", "مع", "كل", "كم", "اين", "وين",
-  "اعرض", "اعطني", "ابحث", "بحث", "شوف", "عرض", "قائمه", "تفاصيل", "معلومات", "معرفه", "اريد", "عايز", "ابي",
-  "الخاص", "الخاصه", "ب", "ل", "التي", "الذي", "تم", "تمت", "لي", "عند", "هذا", "هذه", "تلك", "ذلك",
+  "ما", "هو", "هي", "هل", "من", "في", "على", "عن", "الي", "إلي", "او", "و", "مع", "كل", "كم", "اين", "وين", "وش", "ايش",
+  "اعرض", "اعطني", "ابحث", "بحث", "شوف", "عرض", "قائمه", "تفاصيل", "معلومات", "معرفه", "اريد", "عايز", "ابي", "ابغي", "جيب", "شيك", "فحص",
+  "الخاص", "الخاصه", "ب", "ل", "التي", "الذي", "تم", "تمت", "لي", "عند", "عندنا", "عندكم", "هذا", "هذه", "تلك", "ذلك",
+  "كامل", "جميع", "الصفحات", "صفحات", "الاقسام", "اقسام", "النظام", "نظام", "التطبيق", "تطبيق", "شامل", "المتعلقه", "متعلقه", "شيء", "شي",
+  "كله", "الكل", "كلها", "حبه", "موجود", "موجوده",
   "show", "find", "search", "list", "get", "what", "where", "which", "who", "how", "all", "for", "the", "and",
-  "of", "in", "by", "with", "me", "my", "is", "are", "from", "to", "about", "any",
+  "of", "in", "by", "with", "me", "my", "is", "are", "from", "to", "about", "any", "entire", "whole", "everything", "pages", "sections", "app", "system", "across",
   "المواد", "مواد", "ماده", "الاصناف", "اصناف", "صنف", "المخزون", "مخزون", "متوفر", "متوفره", "غير", "منتهيه", "منتهي",
-  "صفر", "خلصت", "خلص", "نفدت", "نفذت", "الاندنتات", "اندنتات", "اندنت", "توريد", "جزئي", "جزئيا", "كامل", "بالكامل",
+  "صفر", "خلصت", "خلص", "نفدت", "نفذت", "الاندنتات", "اندنتات", "اندنت", "توريد", "جزئي", "جزئيا", "بالكامل",
   "مكتمل", "الطلبات", "طلبات", "المحليه", "محليه", "محلي", "طلب", "منجزه", "منجز", "الراكده", "راكده", "راكد", "تصرف",
-  "انصرفت", "لم", "حركه", "الحركه", "هيستوري", "history", "ارشيف", "الارشيف", "مؤرشفه", "مؤرشف", "مؤرشفة",
+  "انصرفت", "لم", "حركه", "الحركه", "هيستوري", "history", "ارشيف", "الارشيف", "مؤرشفه", "مؤرشف",
   "الاشعارات", "اشعارات", "اشعار", "تنبيهات", "تنبيه", "مقروء", "مقروءه", "اقتراح", "اقتراحات", "صور", "صوره", "الصور",
   "الصوره", "بدون", "بلا", "ناقصه", "المستخدمين", "مستخدمين", "مستخدم", "صلاحيات", "الصلاحيات", "ادوار", "الدور",
-  "رقم", "اسم", "موقع", "وصف", "حاله", "كميه", "كميات", "تاريخ", "اخر", "اول", "فتره", "سجل", "نتائج", "بحث",
+  "رقم", "اسم", "موقع", "تخزين", "التخزين", "وصف", "حاله", "كميه", "كميات", "تاريخ", "اخر", "اول", "فتره", "سجل", "نتائج",
   "الشركه", "المصنعه", "مصنعي", "المصنعي", "مطلوبه", "المطلوبه", "مستلمه", "فعليا", "الفعليه", "السابقه", "الجديده",
-  "صرف", "اضافه", "تعديل", "مقارنه", "الذكي", "صوره", "بصوره", "بالصوره", "بالصور", "مركز", "صفحه", "قسم",
+  "صرف", "اضافه", "تعديل", "مقارنه", "الذكي", "بصوره", "بالصوره", "بالصور", "مركز", "صفحه", "قسم", "قطع", "غيار", "قطعه",
   "materials", "material", "indents", "indent", "local", "orders", "order", "out", "stock", "stagnant", "unissued",
   "movements", "movement", "archive", "notifications", "notification", "users", "user", "roles", "permissions",
   "visual", "image", "images", "suggestions", "missing", "auto", "latest", "last", "zero", "available", "unavailable",
   "partial", "complete", "unread", "read", "done", "pending", "item", "items", "date", "period", "year", "month",
-  "week", "day", "today", "months", "years", "منذ", "اخر", "شهر", "شهور", "اشهر", "سنه", "سنوات", "يوم", "ايام", "اسبوع", "اسابيع",
-  "اليوم", "امس", "هذه", "هذا", "خلال", "الماضي", "الماضيه",
+  "week", "day", "today", "months", "years", "منذ", "شهر", "شهور", "اشهر", "سنه", "سنوات", "يوم", "ايام", "اسبوع", "اسابيع",
+  "اليوم", "امس", "خلال", "الماضي", "الماضيه",
 ]);
 
 function extractSearchTerm(rawQuery: string): string {
-  // Prefer explicit quoted strings first.
   const quoted = rawQuery.match(/["'«»]([^"'«»]{2,})["'«»]/);
   if (quoted?.[1]) return quoted[1].trim();
-  // Prefer standalone part/document codes (letters/digits with - / . _).
   const tokens = rawQuery
     .replace(/[؟?،,!:;()[\]{}]/g, " ")
     .split(/\s+/)
@@ -292,8 +302,7 @@ function parseDateFilter(rawQuery: string): { since: string | null; year: number
   const yearMatch = rawQuery.match(/\b(20\d{2})\b/);
   const now = new Date();
   if (/(اليوم|\btoday\b)/.test(n)) {
-    const s = now.toISOString().slice(0, 10);
-    return { since: s, year: null, label: "اليوم" };
+    return { since: now.toISOString().slice(0, 10), year: null, label: "اليوم" };
   }
   if (/(اسبوع|الاسبوع|\bweek\b|7\s*ايام)/.test(n)) {
     const d = new Date(now);
@@ -321,21 +330,27 @@ function parseDateFilter(rawQuery: string): { since: string | null; year: number
     return { since: d.toISOString().slice(0, 10), year: null, label: "آخر شهر" };
   }
   if (yearMatch?.[1]) {
-    const yr = Number(yearMatch[1]);
-    return { since: null, year: yr, label: `سنة ${yr}` };
+    return { since: null, year: Number(yearMatch[1]), label: `سنة ${yearMatch[1]}` };
   }
   return { since: null, year: null, label: null };
 }
 
-function detectSection(rawQuery: string): AssistantSectionId {
+/**
+ * Scope resolution priority:
+ * 1) Explicit global trigger ("جميع الصفحات", "كامل النظام", "كل المعلومات عن...") -> "global"
+ * 2) Explicit non-materials section mentioned -> that section ONLY
+ * 3) Default for everything else (including part names/numbers/generic questions) -> "materials"
+ */
+export function resolveSearchScope(rawQuery: string): AssistantSectionId {
   const n = normalizeText(rawQuery);
+  if (GLOBAL_SCOPE_RE.test(n)) return "global";
   let best: { id: Exclude<AssistantSectionId, "global">; score: number } | null = null;
   for (const p of SECTION_PATTERNS) {
     if (p.re.test(n)) {
       if (!best || p.score > best.score) best = { id: p.id, score: p.score };
     }
   }
-  return best?.id ?? "global";
+  return best?.id ?? "materials";
 }
 
 function matchesTerm(values: (string | number | null | undefined)[], term: string): boolean {
@@ -346,6 +361,20 @@ function matchesTerm(values: (string | number | null | undefined)[], term: strin
   if (!hay) return false;
   if (hay.includes(normTerm)) return true;
   return parts.every((p) => hay.includes(p));
+}
+
+function normalizeImages(raw: unknown): string[] {
+  if (!raw) return [];
+  if (Array.isArray(raw)) return raw.map(String).filter(Boolean);
+  if (typeof raw === "string") {
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.map(String).filter(Boolean) : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
 }
 
 function fmtDate(d?: string | null): string {
@@ -368,24 +397,30 @@ function fmtDateTime(d?: string | null): string {
   });
 }
 
-type LoadResult<T> = { rows: T[]; source: "live" | "local" | "none"; error?: string };
+type LoadResult<T> = { rows: T[]; source: "live" | "local" | "none"; total?: number; error?: string };
 
-async function safeLoad<T>(
+async function safeTargetedLoad<T>(
   tableName: string,
-  loader: () => Promise<T[]>,
+  remoteLoader: () => Promise<{ rows: T[]; total?: number }>,
+  localFilter: (cached: T[]) => T[],
 ): Promise<LoadResult<T>> {
-  const offline = isOffline();
-  if (offline) {
+  if (isOffline()) {
     const cached = await getTable<T>(tableName);
-    if (cached) return { rows: cached, source: "local" };
+    if (cached) {
+      const filtered = localFilter(cached);
+      return { rows: filtered, source: "local", total: filtered.length };
+    }
     return { rows: [], source: "none", error: "لا يوجد اتصال ولا توجد نسخة محلية محفوظة لهذا القسم" };
   }
   try {
-    const rows = await loader();
-    return { rows, source: "live" };
+    const res = await remoteLoader();
+    return { rows: res.rows, source: "live", total: res.total ?? res.rows.length };
   } catch (err) {
     const cached = await getTable<T>(tableName);
-    if (cached) return { rows: cached, source: "local" };
+    if (cached) {
+      const filtered = localFilter(cached);
+      return { rows: filtered, source: "local", total: filtered.length };
+    }
     return {
       rows: [],
       source: "none",
@@ -394,53 +429,312 @@ async function safeLoad<T>(
   }
 }
 
-async function fetchLocalOrdersRemote(): Promise<LocalOrderRow[]> {
-  const { supabase } = await import("@/lib/department-client");
-  const all: LocalOrderRow[] = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await (supabase as unknown as {
-      from: (t: string) => {
-        select: (c: string) => {
-          order: (col: string, opts: { ascending: boolean }) => {
-            range: (a: number, b: number) => Promise<{ data: LocalOrderRow[] | null; error: Error | null }>;
-          };
-        };
-      };
-    })
-      .from("local_orders")
-      .select("*")
-      .order("id", { ascending: false })
-      .range(from, from + 999);
-    if (error) throw error;
-    all.push(...(data ?? []));
-    if (!data || data.length < 1000) break;
+/* -------------------- Targeted Supabase Queries (read-only) -------------------- */
+
+async function queryMaterials(
+  term: string,
+  opts?: { available?: boolean; unavailable?: boolean; zeroOnly?: boolean; hasImages?: boolean; missingImages?: boolean; limit?: number },
+): Promise<LoadResult<Material>> {
+  const limit = opts?.limit ?? 12;
+  const safe = safeFilterTerm(term);
+  const filterLocal = (rows: Material[]) =>
+    rows
+      .map((m) => ({ ...m, images: normalizeImages(m.images) }))
+      .filter((m) => {
+        if (opts?.zeroOnly && (m.quantity ?? 0) !== 0) return false;
+        if (opts?.unavailable && (m.quantity ?? 0) > 0) return false;
+        if (opts?.available && (m.quantity ?? 0) <= 0) return false;
+        if (opts?.hasImages && !m.images?.length) return false;
+        if (opts?.missingImages && m.images?.length) return false;
+        return matchesTerm([m.name, m.material_number, m.manufacturer_number, m.description, m.location], term);
+      });
+
+  return safeTargetedLoad(
+    "materials",
+    async () => {
+      const { supabase } = await import("@/lib/department-client");
+      let q = supabase
+        .from("materials")
+        .select("id,name,material_number,location,quantity,manufacturer_number,description,images,created_at,updated_at", {
+          count: "exact",
+        });
+      if (opts?.zeroOnly) q = q.eq("quantity", 0);
+      else if (opts?.unavailable) q = q.lte("quantity", 0);
+      else if (opts?.available) q = q.gt("quantity", 0);
+      if (opts?.missingImages) q = q.or("images.eq.[],images.is.null");
+      if (safe) {
+        q = q.or(
+          `name.ilike.%${safe}%,material_number.ilike.%${safe}%,manufacturer_number.ilike.%${safe}%,description.ilike.%${safe}%,location.ilike.%${safe}%`,
+        );
+      }
+      const { data, error, count } = await q.order("id", { ascending: false }).limit(opts?.hasImages ? 60 : limit);
+      if (error) throw error;
+      let rows = (data ?? []).map((m) => ({ ...m, images: normalizeImages(m.images) })) as Material[];
+      if (opts?.hasImages) rows = rows.filter((m) => m.images.length > 0).slice(0, limit);
+      return { rows, total: opts?.hasImages ? rows.length : count ?? rows.length };
+    },
+    (cached) => filterLocal(cached).slice(0, limit),
+  );
+}
+
+async function queryMaterialsByNumbers(numbers: string[]): Promise<Map<string, Material>> {
+  const unique = Array.from(new Set(numbers.map((n) => n.trim()).filter(Boolean))).slice(0, 50);
+  const map = new Map<string, Material>();
+  if (!unique.length) return map;
+  if (!isOffline()) {
+    try {
+      const { supabase } = await import("@/lib/department-client");
+      const { data, error } = await supabase
+        .from("materials")
+        .select("id,name,material_number,location,quantity,manufacturer_number,description,images,created_at,updated_at")
+        .in("material_number", unique);
+      if (!error && data) {
+        for (const m of data) {
+          map.set(String(m.material_number).trim(), { ...m, images: normalizeImages(m.images) } as Material);
+        }
+        return map;
+      }
+    } catch {
+      // Fall back to local cache.
+    }
   }
-  return all;
+  const cached = await getTable<Material>("materials");
+  if (cached) {
+    const wanted = new Set(unique);
+    for (const m of cached) {
+      const k = String(m.material_number ?? "").trim();
+      if (wanted.has(k)) map.set(k, { ...m, images: normalizeImages(m.images) });
+    }
+  }
+  return map;
 }
 
-async function fetchMaterialOrdersRemote(): Promise<MaterialOrder[]> {
-  const { supabase } = await import("@/lib/department-client");
-  const { data, error } = await supabase
-    .from("material_orders")
-    .select("*")
-    .order("created_at", { ascending: false });
-  if (error) throw error;
-  return (data ?? []) as MaterialOrder[];
+async function queryIndents(
+  term: string,
+  opts?: { limit?: number },
+): Promise<LoadResult<Indent>> {
+  const limit = opts?.limit ?? 20;
+  const safe = safeFilterTerm(term);
+  return safeTargetedLoad(
+    "indents",
+    async () => {
+      const { supabase } = await import("@/lib/department-client");
+      let q = supabase.from("indents").select("*", { count: "exact" });
+      if (safe) {
+        q = q.or(
+          `indent_no.ilike.%${safe}%,code.ilike.%${safe}%,name_of_materials.ilike.%${safe}%,description.ilike.%${safe}%,sp.ilike.%${safe}%,pr.ilike.%${safe}%,status.ilike.%${safe}%,note.ilike.%${safe}%`,
+        );
+      }
+      const { data, error, count } = await q.order("id", { ascending: false }).limit(limit);
+      if (error) throw error;
+      const rows = (data ?? []).map((i) => ({ ...i, images: normalizeImages(i.images) })) as Indent[];
+      return { rows, total: count ?? rows.length };
+    },
+    (cached) =>
+      cached
+        .map((i) => ({ ...i, images: normalizeImages(i.images) }))
+        .filter((i) =>
+          matchesTerm([i.indent_no, i.code, i.name_of_materials, i.description, i.sp, i.pr, i.status, i.note], term),
+        ),
+  );
 }
 
-function materialCard(
-  m: Material,
-  showPrices?: boolean,
-  priceMap?: Map<string, number>,
-): AssistantResultCard {
+async function queryLocalOrders(
+  term: string,
+  dateFilter: { since: string | null; year: number | null },
+  limit = 20,
+): Promise<LoadResult<LocalOrderRow>> {
+  const safe = safeFilterTerm(term);
+  return safeTargetedLoad(
+    "local_orders",
+    async () => {
+      const { supabase } = await import("@/lib/department-client");
+      interface LocalOrderQueryBuilder {
+        select(cols: string, opts?: { count?: "exact" }): LocalOrderQueryBuilder;
+        gte(col: string, val: string): LocalOrderQueryBuilder;
+        lte(col: string, val: string): LocalOrderQueryBuilder;
+        or(filters: string): LocalOrderQueryBuilder;
+        order(col: string, opts: { ascending: boolean }): LocalOrderQueryBuilder;
+        limit(n: number): Promise<{ data: unknown; error: Error | null; count: number | null }>;
+      }
+      const client = supabase as unknown as { from: (t: string) => LocalOrderQueryBuilder };
+      let q = client.from("local_orders").select("*", { count: "exact" });
+      if (dateFilter.since) q = q.gte("release_date", dateFilter.since);
+      if (dateFilter.year && !dateFilter.since) {
+        q = q.gte("release_date", `${dateFilter.year}-01-01`).lte("release_date", `${dateFilter.year}-12-31`);
+      }
+      if (safe) {
+        q = q.or(
+          `purchase_order.ilike.%${safe}%,purchase_requisition.ilike.%${safe}%,material.ilike.%${safe}%,linked_material_number.ilike.%${safe}%,short_text.ilike.%${safe}%,manufacturer_part_no.ilike.%${safe}%,notes.ilike.%${safe}%`,
+        );
+      }
+      const { data, error, count } = await q.order("id", { ascending: false }).limit(limit);
+      if (error) throw error;
+      const rows = (data ?? []) as LocalOrderRow[];
+      return { rows, total: count ?? rows.length };
+    },
+    (cached) =>
+      cached.filter((o) => {
+        if (dateFilter.since && (!o.release_date || o.release_date < dateFilter.since)) return false;
+        if (dateFilter.year && (!o.release_date || !o.release_date.startsWith(String(dateFilter.year)))) return false;
+        return matchesTerm(
+          [o.purchase_order, o.purchase_requisition, o.material, o.linked_material_number, o.short_text, o.manufacturer_part_no, o.notes],
+          term,
+        );
+      }),
+  );
+}
+
+async function queryMaterialOrdersByNumbers(numbers: string[]): Promise<Map<string, MaterialOrder>> {
+  const unique = Array.from(new Set(numbers.map((n) => n.trim()).filter(Boolean))).slice(0, 50);
+  const map = new Map<string, MaterialOrder>();
+  if (!unique.length) return map;
+  if (!isOffline()) {
+    try {
+      const { supabase } = await import("@/lib/department-client");
+      const { data, error } = await supabase
+        .from("material_orders")
+        .select("*")
+        .in("material_number", unique);
+      if (!error && data) {
+        for (const o of data as MaterialOrder[]) map.set(o.material_number.trim(), o);
+        return map;
+      }
+    } catch {
+      // Fall back to local cache.
+    }
+  }
+  const cached = await getTable<MaterialOrder>("material_orders");
+  if (cached) {
+    const wanted = new Set(unique);
+    for (const o of cached) {
+      if (wanted.has(o.material_number.trim())) map.set(o.material_number.trim(), o);
+    }
+  }
+  return map;
+}
+
+async function queryHistory(
+  term: string,
+  dateFilter: { since: string | null; year: number | null },
+  opts?: { wantOut?: boolean; wantIn?: boolean; limit?: number },
+): Promise<LoadResult<HistoryMovement>> {
+  const limit = opts?.limit ?? 20;
+  const safe = safeFilterTerm(term);
+  return safeTargetedLoad(
+    "stagnant_movements",
+    async () => {
+      const { supabase } = await import("@/lib/department-client");
+      let q = supabase
+        .from("stagnant_movements")
+        .select("id,material_number,material_name,posting_date,quantity,amount", { count: "exact" });
+      if (opts?.wantOut && !opts?.wantIn) q = q.lt("quantity", 0);
+      if (opts?.wantIn && !opts?.wantOut) q = q.gt("quantity", 0);
+      if (dateFilter.since) q = q.gte("posting_date", dateFilter.since);
+      if (dateFilter.year && !dateFilter.since) {
+        q = q.gte("posting_date", `${dateFilter.year}-01-01`).lte("posting_date", `${dateFilter.year}-12-31`);
+      }
+      if (safe) {
+        q = q.or(`material_number.ilike.%${safe}%,material_name.ilike.%${safe}%`);
+      }
+      const { data, error, count } = await q
+        .order("posting_date", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(limit);
+      if (error) throw error;
+      return { rows: (data ?? []) as HistoryMovement[], total: count ?? (data?.length ?? 0) };
+    },
+    (cached) =>
+      cached.filter((h) => {
+        if (opts?.wantOut && !opts?.wantIn && h.quantity >= 0) return false;
+        if (opts?.wantIn && !opts?.wantOut && h.quantity <= 0) return false;
+        if (dateFilter.since && h.posting_date < dateFilter.since) return false;
+        if (dateFilter.year && !h.posting_date.startsWith(String(dateFilter.year))) return false;
+        return matchesTerm([h.material_number, h.material_name], term);
+      }),
+  );
+}
+
+async function queryStockMovements(
+  term: string,
+  dateFilter: { since: string | null; year: number | null },
+  limit = 20,
+): Promise<LoadResult<StockMovement>> {
+  const safe = safeFilterTerm(term);
+  return safeTargetedLoad(
+    "stock_movements",
+    async () => {
+      const { supabase } = await import("@/lib/department-client");
+      let q = supabase.from("stock_movements").select("*", { count: "exact" });
+      if (dateFilter.since) q = q.gte("created_at", `${dateFilter.since}T00:00:00`);
+      if (dateFilter.year && !dateFilter.since) {
+        q = q.gte("created_at", `${dateFilter.year}-01-01T00:00:00`).lte("created_at", `${dateFilter.year}-12-31T23:59:59`);
+      }
+      if (safe) {
+        q = q.or(`material_number.ilike.%${safe}%,material_name.ilike.%${safe}%,reason.ilike.%${safe}%,reference.ilike.%${safe}%`);
+      }
+      const { data, error, count } = await q.order("created_at", { ascending: false }).limit(limit);
+      if (error) throw error;
+      return { rows: (data ?? []) as StockMovement[], total: count ?? (data?.length ?? 0) };
+    },
+    (cached) =>
+      cached.filter((m) => {
+        if (dateFilter.since && m.created_at.slice(0, 10) < dateFilter.since) return false;
+        if (dateFilter.year && !m.created_at.startsWith(String(dateFilter.year))) return false;
+        return matchesTerm([m.material_number, m.material_name, m.reason, m.reference], term);
+      }),
+  );
+}
+
+async function queryNotifications(
+  term: string,
+  dateFilter: { since: string | null; year: number | null },
+  opts?: { wantOut?: boolean; wantUnread?: boolean; wantRead?: boolean; limit?: number },
+): Promise<LoadResult<AppNotification>> {
+  const limit = opts?.limit ?? 20;
+  const safe = safeFilterTerm(term);
+  return safeTargetedLoad(
+    "notifications",
+    async () => {
+      const { supabase } = await import("@/lib/department-client");
+      let q = supabase.from("notifications").select("*", { count: "exact" });
+      if (opts?.wantOut) q = q.eq("type", "out_of_stock");
+      if (opts?.wantUnread) q = q.eq("read", false);
+      if (opts?.wantRead) q = q.eq("read", true);
+      if (dateFilter.since) q = q.gte("created_at", `${dateFilter.since}T00:00:00`);
+      if (dateFilter.year && !dateFilter.since) {
+        q = q.gte("created_at", `${dateFilter.year}-01-01T00:00:00`).lte("created_at", `${dateFilter.year}-12-31T23:59:59`);
+      }
+      if (safe) {
+        q = q.or(`title.ilike.%${safe}%,body.ilike.%${safe}%,material_number.ilike.%${safe}%,material_name.ilike.%${safe}%,actor.ilike.%${safe}%`);
+      }
+      const { data, error, count } = await q.order("created_at", { ascending: false }).limit(limit);
+      if (error) throw error;
+      return { rows: (data ?? []) as AppNotification[], total: count ?? (data?.length ?? 0) };
+    },
+    (cached) =>
+      cached.filter((n) => {
+        if (opts?.wantOut && n.type !== "out_of_stock") return false;
+        if (opts?.wantUnread && n.read) return false;
+        if (opts?.wantRead && !n.read) return false;
+        if (dateFilter.since && n.created_at.slice(0, 10) < dateFilter.since) return false;
+        if (dateFilter.year && !n.created_at.startsWith(String(dateFilter.year))) return false;
+        return matchesTerm([n.title, n.body, n.material_number, n.material_name, n.actor], term);
+      }),
+  );
+}
+
+/* -------------------- Card Formatters -------------------- */
+
+function materialCard(m: Material, showPrices?: boolean, priceMap?: Map<string, number>): AssistantResultCard {
   const firstImg = m.images?.[0] ? imageUrl(m.images[0]) : null;
   const fields: AssistantCardField[] = [
     { label: "رقم المادة", value: m.material_number, mono: true },
-    { label: "الكمية", value: String(m.quantity ?? 0) },
-    { label: "الموقع", value: m.location || "—" },
+    { label: "الكمية المتوفرة", value: String(m.quantity ?? 0) },
     { label: "الرقم المصنعي", value: m.manufacturer_number || "—", mono: true },
+    { label: "موقع التخزين", value: m.location || "—" },
+    { label: "الوصف", value: m.description || "—" },
   ];
-  if (m.description) fields.push({ label: "الوصف", value: m.description.slice(0, 140) });
   if (showPrices && priceMap?.has(m.material_number)) {
     fields.push({ label: "آخر سعر توريد", value: String(priceMap.get(m.material_number)) });
   }
@@ -575,8 +869,7 @@ function stockMovementCard(m: StockMovement, matNames: Map<string, string>): Ass
 }
 
 function notificationCard(n: AppNotification, matImages: Map<string, string | null>): AssistantResultCard {
-  const tone =
-    n.type === "out_of_stock" ? "danger" : n.type === "decrease" ? "warning" : "success";
+  const tone = n.type === "out_of_stock" ? "danger" : n.type === "decrease" ? "warning" : "success";
   return {
     id: `notif-${n.id}`,
     section: "notifications",
@@ -613,7 +906,7 @@ function permissionDeniedResponse(section: Exclude<AssistantSectionId, "global">
     sectionLabel: meta.labelAr,
     blocked: "permission",
     source: "none",
-    text: `عذراً، لا تملك صلاحية الوصول إلى قسم «${meta.labelAr}» (${PERMISSION_LABELS[meta.permission]}). لا يمكن عرض أي بيانات من هذا القسم.`,
+    text: `عذراً، لا تملك صلاحية الوصول إلى صفحة «${meta.labelAr}» (${PERMISSION_LABELS[meta.permission]}).`,
     cards: [],
   };
 }
@@ -648,6 +941,8 @@ async function tryLoadPriceMap(auth: AssistantAuthContext, materials: Material[]
   return map;
 }
 
+/* -------------------- Main Entry Point -------------------- */
+
 export async function runAssistantQuery(
   rawQuery: string,
   auth: AssistantAuthContext,
@@ -655,10 +950,10 @@ export async function runAssistantQuery(
   const query = rawQuery.trim();
   if (!query) {
     return {
-      section: "global",
-      sectionLabel: "المساعد الذكي",
+      section: "materials",
+      sectionLabel: SECTION_META.materials.labelAr,
       source: "none",
-      text: "اكتب اسم مادة، رقمها، رقم إندنت، أو اسم أي قسم للاستعلام.",
+      text: "اكتب اسم مادة أو رقمها للبحث في صفحة «المواد»، أو حدد اسماً لصفحة معينة، أو اطلب البحث في كامل التطبيق.",
       cards: [],
     };
   }
@@ -684,108 +979,112 @@ export async function runAssistantQuery(
       sectionLabel: "وضع القراءة فقط",
       blocked: "mutation",
       source: "none",
-      text: "المساعد الذكي مخصص للقراءة والاستعلام فقط، ولا ينفذ أي عمليات إضافة أو تعديل أو حذف أو تغيير صلاحيات. يمكنك تنفيذ العملية من الصفحة المختصة مباشرة حسب صلاحياتك.",
+      text: "المساعد الذكي مخصص للقراءة والاستعلام فقط، ولا ينفذ أي عمليات إضافة أو تعديل أو حذف أو تغيير صلاحيات.",
       cards: [],
     };
   }
 
-  const section = detectSection(query);
+  const scope = resolveSearchScope(query);
   const term = extractSearchTerm(query);
   const dateFilter = parseDateFilter(query);
 
-  // Helper loaders strictly called AFTER checking permission.
-  const loadMats = () => safeLoad("materials", listMaterials);
-
-  // 3) Section-specific handlers
-  if (section === "materials") {
+  /* ---- DEFAULT / EXPLICIT MATERIALS ---- */
+  if (scope === "materials") {
     if (!auth.can("materials_view")) return permissionDeniedResponse("materials");
-    const matRes = await loadMats();
+    const wantAvailable =
+      /(متوفره|متوفر|موجوده|موجود|\bavailable\b|\bin\s*stock\b)/.test(norm) && !/غير\s*متوفر/.test(norm);
+    const wantUnavailable = /(غير\s*متوفر|صفر|نافد|\bunavailable\b)/.test(norm);
+    const matRes = await queryMaterials(term, {
+      available: wantAvailable,
+      unavailable: wantUnavailable,
+      limit: 12,
+    });
     if (matRes.source === "none") {
       return {
-        section,
+        section: "materials",
         sectionLabel: SECTION_META.materials.labelAr,
         source: "none",
         text: matRes.error || "لا توجد بيانات مواد متاحة حالياً.",
         cards: [],
       };
     }
-    const wantAvailable = /(متوفره|متوفر|موجوده|موجود|\bavailable\b|\bin\s*stock\b)/.test(norm) && !/غير\s*متوفر/.test(norm);
-    const wantUnavailable = /(غير\s*متوفر|منتهيه|منتهي|صفر|نافد|\bunavailable\b|\bout\s*of\s*stock\b)/.test(norm);
-    const filtered = matRes.rows.filter((m) => {
-      if (wantUnavailable && (m.quantity ?? 0) > 0) return false;
-      if (wantAvailable && (m.quantity ?? 0) <= 0) return false;
-      return matchesTerm([m.name, m.material_number, m.manufacturer_number, m.description, m.location], term);
-    });
+    if (!matRes.rows.length) {
+      const target = term || query;
+      return {
+        section: "materials",
+        sectionLabel: SECTION_META.materials.labelAr,
+        source: matRes.source,
+        totalMatches: 0,
+        text: `لم يتم العثور على نتيجة لـ «${target}» في صفحة «المواد». هل تريد البحث في كامل التطبيق؟`,
+        offerGlobalQuery: `ابحث في كامل التطبيق عن ${target}`,
+        cards: [],
+      };
+    }
     const showPrices = canViewMaterialPrices(auth.can);
-    const priceMap = await tryLoadPriceMap(auth, filtered.slice(0, 12));
+    const priceMap = await tryLoadPriceMap(auth, matRes.rows);
+    const total = matRes.total ?? matRes.rows.length;
     return {
-      section,
+      section: "materials",
       sectionLabel: SECTION_META.materials.labelAr,
       source: matRes.source,
-      totalMatches: filtered.length,
-      text: filtered.length
-        ? `تم العثور على ${filtered.length} مادة مطابقة${wantAvailable ? " (متوفرة)" : wantUnavailable ? " (غير متوفرة)" : ""}${term ? ` لـ «${term}»` : ""}.${filtered.length > 12 ? " يتم عرض أول 12 نتيجة." : ""}`
-        : `لم يتم العثور على مواد مطابقة${term ? ` لـ «${term}»` : ""} في البيانات المتاحة.`,
+      totalMatches: total,
+      text: `المصدر: صفحة «المواد» — تم العثور على ${total} مادة مطابقة${wantAvailable ? " (متوفرة)" : wantUnavailable ? " (غير متوفرة)" : ""}${term ? ` لـ «${term}»` : ""}.${total > matRes.rows.length ? ` يتم عرض أول ${matRes.rows.length} نتائج.` : ""}`,
       notes: showPrices ? undefined : ["الأسعار مخفية لأنها تتطلب صلاحية عرض أسعار الأصناف."],
-      cards: filtered.slice(0, 12).map((m) => materialCard(m, showPrices, priceMap)),
+      cards: matRes.rows.map((m) => materialCard(m, showPrices, priceMap)),
     };
   }
 
-  if (section === "visual_search") {
+  /* ---- VISUAL SEARCH ---- */
+  if (scope === "visual_search") {
     if (!auth.can("visual_search_view")) return permissionDeniedResponse("visual_search");
     const notes = [
       "التطبيق لا يحفظ سجل استعلامات البحث بالصور (الصورة المرفوعة ونتائجها تُعرض مؤقتاً في الصفحة فقط).",
     ];
     if (!term) {
       return {
-        section,
+        section: "visual_search",
         sectionLabel: SECTION_META.visual_search.labelAr,
         source: "none",
-        text: "لا يوجد سجل محفوظ لعمليات البحث بالصور السابقة في قاعدة البيانات. يمكنك تزويدي باسم المادة أو رقمها للبحث عنها هنا، أو فتح صفحة «البحث الذكي بالصورة» لرفع صورة جديدة.",
+        text: "المصدر: صفحة «البحث الذكي بالصورة» — لا يوجد سجل محفوظ لعمليات البحث السابقة بالصور في قاعدة البيانات. يمكنك فتح الصفحة لرفع صورة جديدة أو كتابة اسم المادة أو رقمها.",
         notes,
         cards: [],
       };
     }
-    const matRes = await loadMats();
-    const matches = matRes.rows.filter((m) =>
-      matchesTerm([m.name, m.material_number, m.manufacturer_number, m.description], term),
-    );
+    const matRes = await queryMaterials(term, { limit: 10 });
     return {
-      section,
+      section: "visual_search",
       sectionLabel: SECTION_META.visual_search.labelAr,
       source: matRes.source,
-      totalMatches: matches.length,
-      text: matches.length
-        ? `وجدت ${matches.length} مادة مطابقة لنص البحث «${term}» (مع صورها المرفقة إن وجدت).`
-        : `لا توجد مواد مطابقة لـ «${term}».`,
+      totalMatches: matRes.total ?? matRes.rows.length,
+      text: matRes.rows.length
+        ? `المصدر: صفحة «البحث الذكي بالصورة» (مطابقة نصية من المواد) — تم العثور على ${matRes.rows.length} نتيجة لـ «${term}».`
+        : `المصدر: صفحة «البحث الذكي بالصورة» — لا توجد نتائج مطابقة لـ «${term}».`,
       notes,
-      cards: matches.slice(0, 10).map((m) => materialCard(m)),
+      cards: matRes.rows.map((m) => materialCard(m)),
     };
   }
 
-  if (section === "indents") {
+  /* ---- INDENTS ONLY ---- */
+  if (scope === "indents") {
     if (!auth.can("indents_view")) return permissionDeniedResponse("indents");
-    const [indRes, matRes] = await Promise.all([
-      safeLoad("indents", listIndents),
-      auth.can("materials_view") ? loadMats() : Promise.resolve<LoadResult<Material>>({ rows: [], source: "none" }),
-    ]);
+    const indRes = await queryIndents(term, { limit: 25 });
     if (indRes.source === "none") {
       return {
-        section,
+        section: "indents",
         sectionLabel: SECTION_META.indents.labelAr,
         source: "none",
         text: indRes.error || "لا توجد بيانات إندنتات متاحة حالياً.",
         cards: [],
       };
     }
+    const codes = indRes.rows.map((i) => i.code ?? "").filter(Boolean);
+    const matMap = auth.can("materials_view") ? await queryMaterialsByNumbers(codes) : new Map<string, Material>();
     const matQtyMap = new Map<string, number>();
-    for (const m of matRes.rows) {
-      const k = String(m.material_number ?? "").trim();
-      if (k) matQtyMap.set(k, (matQtyMap.get(k) ?? 0) + (m.quantity ?? 0));
-    }
+    for (const [k, m] of matMap) matQtyMap.set(k, m.quantity ?? 0);
     const wantPartial = /(جزئي|جزئيا|\bpartial\b)/.test(norm);
     const wantComplete = /(كامل|بالكامل|مكتمل|\bcomplete\b)/.test(norm);
     const filtered = indRes.rows.filter((i) => {
+      if (!wantPartial && !wantComplete) return true;
       const code = (i.code ?? "").trim();
       const current = code ? (matQtyMap.get(code) ?? 0) : 0;
       const baseline = i.baseline_qty ?? current;
@@ -794,19 +1093,16 @@ export async function runAssistantQuery(
       const req = i.quantity_no ?? 0;
       const isComplete = i.supply_status === "complete" || (req > 0 && actual >= req && actual > 0);
       const isPartial = i.supply_status === "partial" || (actual > 0 && req > 0 && actual < req);
-      if (wantPartial && !isPartial) return false;
-      if (wantComplete && !isComplete) return false;
-      return matchesTerm([i.indent_no, i.code, i.name_of_materials, i.description, i.sp, i.pr, i.status, i.note], term);
+      return wantPartial ? isPartial : isComplete;
     });
-    const suppliedCount = indRes.rows.filter((i) => i.supplied).length;
     return {
-      section,
+      section: "indents",
       sectionLabel: SECTION_META.indents.labelAr,
-      source: combineSources([indRes.source, matRes.source]),
+      source: indRes.source,
       totalMatches: filtered.length,
       text: filtered.length
-        ? `تم العثور على ${filtered.length} إندنت مطابق (إجمالي الإندنتات: ${indRes.rows.length}، المؤكَّد توريدها: ${suppliedCount}).`
-        : `لم يتم العثور على إندنتات مطابقة${term ? ` لـ «${term}»` : ""}.`,
+        ? `المصدر: صفحة «الإندنتات» — تم العثور على ${filtered.length} إندنت مطابق.`
+        : `المصدر: صفحة «الإندنتات» — لم يتم العثور على إندنتات مطابقة${term ? ` لـ «${term}»` : ""}.`,
       notes: auth.can("materials_view")
         ? undefined
         : ["تم حساب التوريد من سجل الإندنتات فقط لعدم توفر صلاحية عرض المواد."],
@@ -814,74 +1110,60 @@ export async function runAssistantQuery(
     };
   }
 
-  if (section === "local_orders") {
+  /* ---- LOCAL ORDERS ONLY ---- */
+  if (scope === "local_orders") {
     if (!auth.can("local_orders_view")) return permissionDeniedResponse("local_orders");
-    const [loRes, matRes] = await Promise.all([
-      safeLoad("local_orders", () => cachedRead<LocalOrderRow>("local_orders", fetchLocalOrdersRemote)),
-      auth.can("materials_view") ? loadMats() : Promise.resolve<LoadResult<Material>>({ rows: [], source: "none" }),
-    ]);
+    const loRes = await queryLocalOrders(term, dateFilter, 20);
     if (loRes.source === "none") {
       return {
-        section,
+        section: "local_orders",
         sectionLabel: SECTION_META.local_orders.labelAr,
         source: "none",
         text: loRes.error || "لا توجد بيانات طلبات محلية متاحة حالياً.",
         cards: [],
       };
     }
-    const byNumber = new Map<string, Material>();
-    for (const m of matRes.rows) byNumber.set(String(m.material_number).trim(), m);
+    const nums = loRes.rows.map((o) => o.linked_material_number || o.material || "").filter(Boolean);
+    const byNumber = auth.can("materials_view") ? await queryMaterialsByNumbers(nums) : new Map<string, Material>();
     const wantLinked = /(مرتبط|مربوط|\blinked\b)/.test(norm) && !/غير\s*مرتبط/.test(norm);
     const wantUnlinked = /(غير\s*مرتبط|غير\s*مربوط|\bunlinked\b)/.test(norm);
     const filtered = loRes.rows.filter((o) => {
       const m = byNumber.get((o.linked_material_number || o.material || "").trim());
       if (wantLinked && !m) return false;
       if (wantUnlinked && m) return false;
-      if (dateFilter.since && (!o.release_date || o.release_date < dateFilter.since)) return false;
-      if (dateFilter.year && (!o.release_date || !o.release_date.startsWith(String(dateFilter.year)))) return false;
-      return matchesTerm(
-        [o.purchase_order, o.purchase_requisition, o.material, o.linked_material_number, o.short_text, o.manufacturer_part_no, o.notes, m?.name],
-        term,
-      );
+      return true;
     });
-    const notes = [
-      "ملاحظة: جدول الطلبات المحلية (local_orders) لا يحتوي على حقل حالة إنجاز (منجز/غير منجز)؛ الحالة المسجلة هي ربط الطلب بالمادة والملاحظات النصية فقط.",
-    ];
     return {
-      section,
+      section: "local_orders",
       sectionLabel: SECTION_META.local_orders.labelAr,
-      source: combineSources([loRes.source, matRes.source]),
+      source: loRes.source,
       totalMatches: filtered.length,
       text: filtered.length
-        ? `تم العثور على ${filtered.length} طلب محلي مطابق${dateFilter.label ? ` (${dateFilter.label})` : ""}.`
-        : `لم يتم العثور على طلبات محلية مطابقة${term ? ` لـ «${term}»` : ""}.`,
-      notes,
+        ? `المصدر: صفحة «الطلبات المحلية» — تم العثور على ${filtered.length} طلب محلي مطابق${dateFilter.label ? ` (${dateFilter.label})` : ""}.`
+        : `المصدر: صفحة «الطلبات المحلية» — لم يتم العثور على طلبات محلية مطابقة${term ? ` لـ «${term}»` : ""}.`,
+      notes: [
+        "ملاحظة: جدول الطلبات المحلية (local_orders) لا يحتوي على حقل حالة إنجاز (منجز/غير منجز)؛ الحالة المسجلة هي ربط الطلب بالمادة والملاحظات فقط.",
+      ],
       cards: filtered.slice(0, 12).map((o) => localOrderCard(o, byNumber)),
     };
   }
 
-  if (section === "out_of_stock") {
+  /* ---- OUT OF STOCK ONLY ---- */
+  if (scope === "out_of_stock") {
     if (!auth.can("expired_items_view")) return permissionDeniedResponse("out_of_stock");
-    const [matRes, ordRes] = await Promise.all([
-      loadMats(),
-      safeLoad("material_orders", () => cachedRead<MaterialOrder>("material_orders", fetchMaterialOrdersRemote)),
-    ]);
+    const matRes = await queryMaterials(term, { zeroOnly: true, limit: 12 });
     if (matRes.source === "none") {
       return {
-        section,
+        section: "out_of_stock",
         sectionLabel: SECTION_META.out_of_stock.labelAr,
         source: "none",
         text: matRes.error || "لا توجد بيانات مواد لحساب الأصناف المنتهية.",
         cards: [],
       };
     }
-    const orderStatus = new Map<string, MaterialOrder>();
-    for (const o of ordRes.rows) orderStatus.set(o.material_number.trim(), o);
-    const zeroItems = matRes.rows.filter((m) => (m.quantity ?? 0) === 0);
-    const filtered = zeroItems.filter((m) =>
-      matchesTerm([m.name, m.material_number, m.manufacturer_number, m.location, m.description], term),
-    );
-    const cards = filtered.slice(0, 12).map((m) => {
+    const orderStatus = await queryMaterialOrdersByNumbers(matRes.rows.map((m) => m.material_number));
+    const total = matRes.total ?? matRes.rows.length;
+    const cards = matRes.rows.map((m) => {
       const card = materialCard(m);
       const ord = orderStatus.get(m.material_number.trim());
       card.section = "out_of_stock";
@@ -897,67 +1179,61 @@ export async function runAssistantQuery(
       return card;
     });
     return {
-      section,
+      section: "out_of_stock",
       sectionLabel: SECTION_META.out_of_stock.labelAr,
-      source: combineSources([matRes.source, ordRes.source]),
-      totalMatches: filtered.length,
-      text: filtered.length
-        ? `يوجد ${filtered.length} صنف كميته صفر${term ? ` مطابق لـ «${term}»` : ""} (إجمالي الأصناف المنتهية: ${zeroItems.length}).`
-        : zeroItems.length
-        ? `لا يوجد صنف منتهٍ مطابق لـ «${term}» (إجمالي الأصناف المنتهية: ${zeroItems.length}).`
-        : "لا توجد أصناف منتهية (كمية صفر) حالياً.",
+      source: matRes.source,
+      totalMatches: total,
+      text: total
+        ? `المصدر: صفحة «أصناف منتهية» — يوجد ${total} صنف كميته صفر${term ? ` مطابق لـ «${term}»` : ""}.`
+        : `المصدر: صفحة «أصناف منتهية» — لا توجد أصناف منتهية مطابقة${term ? ` لـ «${term}»` : ""}.`,
       cards,
     };
   }
 
-  if (section === "stagnant") {
+  /* ---- STAGNANT / UNISSUED ONLY ---- */
+  if (scope === "stagnant") {
     if (!auth.can("unissued_items_view")) return permissionDeniedResponse("stagnant");
-    const histRes = await safeLoad("stagnant_movements", listHistoryMovements);
+    const histRes = await queryHistory(term, { since: null, year: null }, { limit: 1000 });
     if (histRes.source === "none") {
       return {
-        section,
+        section: "stagnant",
         sectionLabel: SECTION_META.stagnant.labelAr,
         source: "none",
         text: histRes.error || "لا توجد سجلات حركة لحساب الأصناف التي لم تُصرف.",
         cards: [],
       };
     }
-    const agg = new Map<string, { name: string; lastAny: string | null; lastOut: string | null; outCount: number; totalOut: number }>();
+    const agg = new Map<string, { name: string; lastAny: string | null; lastOut: string | null; totalOut: number }>();
     for (const h of histRes.rows) {
       const k = h.material_number;
-      const cur = agg.get(k) ?? { name: h.material_name || k, lastAny: null, lastOut: null, outCount: 0, totalOut: 0 };
+      const cur = agg.get(k) ?? { name: h.material_name || k, lastAny: null, lastOut: null, totalOut: 0 };
       if (!cur.lastAny || h.posting_date > cur.lastAny) cur.lastAny = h.posting_date;
       if (h.quantity < 0) {
-        cur.outCount += 1;
         cur.totalOut += Math.abs(h.quantity);
         if (!cur.lastOut || h.posting_date > cur.lastOut) cur.lastOut = h.posting_date;
       }
       if (!cur.name && h.material_name) cur.name = h.material_name;
       agg.set(k, cur);
     }
-    const cutoff = dateFilter.since
-      ? dateFilter.since
-      : (() => {
-          const d = new Date();
-          d.setMonth(d.getMonth() - 6);
-          return d.toISOString().slice(0, 10);
-        })();
+    const cutoff =
+      dateFilter.since ??
+      (() => {
+        const d = new Date();
+        d.setMonth(d.getMonth() - 6);
+        return d.toISOString().slice(0, 10);
+      })();
     const list = Array.from(agg.entries())
       .map(([code, v]) => ({ code, ...v }))
-      .filter((r) => {
-        const noIssueInPeriod = !r.lastOut || r.lastOut < cutoff;
-        if (!noIssueInPeriod) return false;
-        return matchesTerm([r.code, r.name], term);
-      })
+      .filter((r) => !r.lastOut || r.lastOut < cutoff)
       .sort((a, b) => (a.lastOut ?? "").localeCompare(b.lastOut ?? ""));
     return {
-      section,
+      section: "stagnant",
       sectionLabel: SECTION_META.stagnant.labelAr,
       source: histRes.source,
       totalMatches: list.length,
       text: list.length
-        ? `تم العثور على ${list.length} صنف لم تُسجَّل له حركة صرف منذ ${cutoff}${dateFilter.label ? ` (${dateFilter.label})` : " (افتراضياً: آخر 6 أشهر)"}.`
-        : `لا توجد أصناف مطابقة بلا حركة صرف منذ ${cutoff}.`,
+        ? `المصدر: صفحة «الأصناف التي لم تُصرف» — تم العثور على ${list.length} صنف بلا صرف منذ ${cutoff}${dateFilter.label ? ` (${dateFilter.label})` : " (افتراضياً: آخر 6 أشهر)"}.`
+        : `المصدر: صفحة «الأصناف التي لم تُصرف» — لا توجد أصناف مطابقة بلا صرف منذ ${cutoff}.`,
       cards: list.slice(0, 12).map((r) => ({
         id: `stag-${r.code}`,
         section: "stagnant",
@@ -978,151 +1254,134 @@ export async function runAssistantQuery(
     };
   }
 
-  if (section === "history") {
+  /* ---- HISTORY ONLY ---- */
+  if (scope === "history") {
     if (!auth.can("history_view")) return permissionDeniedResponse("history");
-    const histRes = await safeLoad("stagnant_movements", listHistoryMovements);
+    const wantOut = /(صرف|مسحوب|سحب|منصرف|\bissue\b|\bout\b)/.test(norm);
+    const wantIn = /(اضافه|توريد|استلام|دخول|\bin\b|\breceipt\b)/.test(norm);
+    const histRes = await queryHistory(term, dateFilter, { wantOut, wantIn, limit: 15 });
     if (histRes.source === "none") {
       return {
-        section,
+        section: "history",
         sectionLabel: SECTION_META.history.labelAr,
         source: "none",
         text: histRes.error || "لا توجد بيانات حركة في HISTORY حالياً.",
         cards: [],
       };
     }
-    const wantOut = /(صرف|مسحوب|سحب|منصرف|\bissue\b|\bout\b)/.test(norm);
-    const wantIn = /(اضافه|توريد|استلام|دخول|\bin\b|\breceipt\b)/.test(norm);
-    const filtered = histRes.rows.filter((h) => {
-      if (wantOut && !wantIn && h.quantity >= 0) return false;
-      if (wantIn && !wantOut && h.quantity <= 0) return false;
-      if (dateFilter.since && h.posting_date < dateFilter.since) return false;
-      if (dateFilter.year && !h.posting_date.startsWith(String(dateFilter.year))) return false;
-      return matchesTerm([h.material_number, h.material_name], term);
-    });
-    const notes = [
-      "ملاحظة: جدول HISTORY (stagnant_movements) لا يخزّن الكمية السابقة/الجديدة أو اسم المستخدم المنفذ للحركة؛ الكميات قبل/بعد توجد في قسم «أرشيف الحركة» فقط.",
-    ];
+    const total = histRes.total ?? histRes.rows.length;
     return {
-      section,
+      section: "history",
       sectionLabel: SECTION_META.history.labelAr,
       source: histRes.source,
-      totalMatches: filtered.length,
-      text: filtered.length
-        ? `تم العثور على ${filtered.length} حركة في HISTORY${dateFilter.label ? ` (${dateFilter.label})` : ""}${term ? ` لـ «${term}»` : ""}.`
-        : `لا توجد حركات مطابقة في HISTORY${term ? ` لـ «${term}»` : ""}.`,
-      notes,
-      cards: filtered.slice(0, 12).map(historyCard),
+      totalMatches: total,
+      text: total
+        ? `المصدر: صفحة «حركة الأصناف HISTORY» — تم العثور على ${total} حركة مطابقة${dateFilter.label ? ` (${dateFilter.label})` : ""}.`
+        : `المصدر: صفحة «حركة الأصناف HISTORY» — لا توجد حركات مطابقة${term ? ` لـ «${term}»` : ""}.`,
+      notes: [
+        "جدول HISTORY (stagnant_movements) لا يخزّن الكمية السابقة/الجديدة أو اسم المستخدم المنفذ للحركة؛ الكميات قبل/بعد توجد في صفحة «أرشيف الحركة» فقط.",
+      ],
+      cards: histRes.rows.slice(0, 12).map(historyCard),
     };
   }
 
-  if (section === "movements") {
+  /* ---- MOVEMENT ARCHIVE ONLY ---- */
+  if (scope === "movements") {
     if (!auth.can("movement_archive_view")) return permissionDeniedResponse("movements");
-    const [movRes, matRes] = await Promise.all([
-      safeLoad("stock_movements", listStockMovements),
-      auth.can("materials_view") ? loadMats() : Promise.resolve<LoadResult<Material>>({ rows: [], source: "none" }),
-    ]);
+    const movRes = await queryStockMovements(term, dateFilter, 15);
     if (movRes.source === "none") {
       return {
-        section,
+        section: "movements",
         sectionLabel: SECTION_META.movements.labelAr,
         source: "none",
         text: movRes.error || "لا توجد حركات مؤرشفة متاحة حالياً.",
         cards: [],
       };
     }
+    const matMap = auth.can("materials_view")
+      ? await queryMaterialsByNumbers(movRes.rows.map((m) => m.material_number))
+      : new Map<string, Material>();
     const matNames = new Map<string, string>();
-    for (const m of matRes.rows) matNames.set(m.material_number, m.name);
-    const filtered = movRes.rows.filter((m) => {
-      if (dateFilter.since && m.created_at.slice(0, 10) < dateFilter.since) return false;
-      if (dateFilter.year && !m.created_at.startsWith(String(dateFilter.year))) return false;
-      return matchesTerm([m.material_number, m.material_name, matNames.get(m.material_number), m.reason, m.reference], term);
-    });
+    for (const [k, m] of matMap) matNames.set(k, m.name);
+    const total = movRes.total ?? movRes.rows.length;
     return {
-      section,
+      section: "movements",
       sectionLabel: SECTION_META.movements.labelAr,
-      source: combineSources([movRes.source, matRes.source]),
-      totalMatches: filtered.length,
-      text: filtered.length
-        ? `تم العثور على ${filtered.length} حركة في «أرشيف الحركة» (منفصلة تماماً عن HISTORY)${dateFilter.label ? ` (${dateFilter.label})` : ""}.`
-        : `لا توجد حركات مؤرشفة مطابقة${term ? ` لـ «${term}»` : ""}.`,
+      source: movRes.source,
+      totalMatches: total,
+      text: total
+        ? `المصدر: صفحة «أرشيف الحركة» — تم العثور على ${total} حركة مؤرشفة (منفصلة تماماً عن HISTORY)${dateFilter.label ? ` (${dateFilter.label})` : ""}.`
+        : `المصدر: صفحة «أرشيف الحركة» — لا توجد حركات مؤرشفة مطابقة${term ? ` لـ «${term}»` : ""}.`,
       notes: ["سجل أرشيف الحركة (stock_movements) يعرض الكمية قبل وبعد التغيير والسبب والمرجع، ولا يخزّن عموداً منفصلاً للمستخدم المنفذ."],
-      cards: filtered.slice(0, 12).map((m) => stockMovementCard(m, matNames)),
+      cards: movRes.rows.slice(0, 12).map((m) => stockMovementCard(m, matNames)),
     };
   }
 
-  if (section === "notifications") {
+  /* ---- NOTIFICATIONS ONLY ---- */
+  if (scope === "notifications") {
     if (!auth.can("notifications_view")) return permissionDeniedResponse("notifications");
-    const [notifRes, matRes] = await Promise.all([
-      safeLoad("notifications", () => listNotifications(2000)),
-      auth.can("materials_view") ? loadMats() : Promise.resolve<LoadResult<Material>>({ rows: [], source: "none" }),
-    ]);
+    const wantOut = /(نفاد|نفذ|منتهي|صفر|out[_\s-]?of[_\s-]?stock)/.test(norm);
+    const wantUnread = /(غير\s*مقروء|غير\s*مقروءه|جديده|\bunread\b)/.test(norm);
+    const wantRead = /(مقروء|مقروءه|\bread\b)/.test(norm) && !wantUnread;
+    const notifRes = await queryNotifications(term, dateFilter, { wantOut, wantUnread, wantRead, limit: 15 });
     if (notifRes.source === "none") {
       return {
-        section,
+        section: "notifications",
         sectionLabel: SECTION_META.notifications.labelAr,
         source: "none",
         text: notifRes.error || "لا توجد إشعارات متاحة حالياً.",
         cards: [],
       };
     }
+    const matMap = auth.can("materials_view")
+      ? await queryMaterialsByNumbers(notifRes.rows.map((n) => n.material_number))
+      : new Map<string, Material>();
     const matImages = new Map<string, string | null>();
-    for (const m of matRes.rows) matImages.set(m.material_number, m.images?.[0] ? imageUrl(m.images[0]) : null);
-    const wantOut = /(نفاد|نفذ|منتهي|صفر|out[_\s-]?of[_\s-]?stock)/.test(norm);
-    const wantUnread = /(غير\s*مقروء|غير\s*مقروءه|جديده|\bunread\b)/.test(norm);
-    const wantRead = /(مقروء|مقروءه|\bread\b)/.test(norm) && !wantUnread;
-    const filtered = notifRes.rows.filter((n) => {
-      if (wantOut && n.type !== "out_of_stock") return false;
-      if (wantUnread && n.read) return false;
-      if (wantRead && !n.read) return false;
-      if (dateFilter.since && n.created_at.slice(0, 10) < dateFilter.since) return false;
-      if (dateFilter.year && !n.created_at.startsWith(String(dateFilter.year))) return false;
-      return matchesTerm([n.title, n.body, n.material_number, n.material_name, n.actor], term);
-    });
-    const unreadCount = notifRes.rows.filter((n) => !n.read).length;
+    for (const [k, m] of matMap) matImages.set(k, m.images?.[0] ? imageUrl(m.images[0]) : null);
+    const total = notifRes.total ?? notifRes.rows.length;
     return {
-      section,
+      section: "notifications",
       sectionLabel: SECTION_META.notifications.labelAr,
-      source: combineSources([notifRes.source, matRes.source]),
-      totalMatches: filtered.length,
-      text: filtered.length
-        ? `تم العثور على ${filtered.length} إشعار${wantOut ? " نفاد" : ""}${wantUnread ? " غير مقروء" : ""} (إجمالي غير المقروء: ${unreadCount}).`
-        : "لا توجد إشعارات مطابقة لطلبك.",
-      cards: filtered.slice(0, 12).map((n) => notificationCard(n, matImages)),
+      source: notifRes.source,
+      totalMatches: total,
+      text: total
+        ? `المصدر: صفحة «مركز الإشعارات» — تم العثور على ${total} إشعار${wantOut ? " نفاد" : ""}${wantUnread ? " غير مقروء" : ""}.`
+        : "المصدر: صفحة «مركز الإشعارات» — لا توجد إشعارات مطابقة لطلبك.",
+      cards: notifRes.rows.slice(0, 12).map((n) => notificationCard(n, matImages)),
     };
   }
 
-  if (section === "auto_images") {
+  /* ---- AUTO IMAGES ONLY ---- */
+  if (scope === "auto_images") {
     if (!auth.can("image_suggestions_view")) return permissionDeniedResponse("auto_images");
-    const matRes = await loadMats();
+    const wantWithImages = /(لديها\s*صور|تحتوي\s*صور|مع\s*صور|لها\s*صوره|مرفقه)/.test(norm);
+    const matRes = await queryMaterials(term, {
+      hasImages: wantWithImages,
+      missingImages: !wantWithImages,
+      limit: 12,
+    });
     if (matRes.source === "none") {
       return {
-        section,
+        section: "auto_images",
         sectionLabel: SECTION_META.auto_images.labelAr,
         source: "none",
         text: matRes.error || "لا توجد بيانات مواد لفحص الصور.",
         cards: [],
       };
     }
-    const wantWithImages = /(لديها\s*صور|تحتوي\s*صور|مع\s*صور|لها\s*صوره|مرفقه)/.test(norm);
-    const list = matRes.rows.filter((m) => {
-      const hasImg = Array.isArray(m.images) && m.images.length > 0;
-      if (wantWithImages ? !hasImg : hasImg) return false;
-      return matchesTerm([m.name, m.material_number, m.manufacturer_number, m.description], term);
-    });
-    const missingTotal = matRes.rows.filter((m) => !m.images?.length).length;
-    const withTotal = matRes.rows.length - missingTotal;
+    const total = matRes.total ?? matRes.rows.length;
     return {
-      section,
+      section: "auto_images",
       sectionLabel: SECTION_META.auto_images.labelAr,
       source: matRes.source,
-      totalMatches: list.length,
+      totalMatches: total,
       text: wantWithImages
-        ? `تم العثور على ${list.length} مادة لديها صور محفوظة (إجمالي المواد بصور: ${withTotal}).`
-        : `يوجد ${list.length} صنف بدون صور ومؤهَّل لاقتراح الصور (إجمالي بدون صور: ${missingTotal} من ${matRes.rows.length}).`,
+        ? `المصدر: صفحة «اقتراح صور للأصناف» — تم العثور على ${total} مادة لديها صور محفوظة.`
+        : `المصدر: صفحة «اقتراح صور للأصناف» — يوجد ${total} صنف بدون صور ومؤهَّل لاقتراح الصور.`,
       notes: [
-        "الاقتراحات قيد المراجعة في صفحة «اقتراح صور للأصناف» تبقى مؤقتة في الذاكرة ولا تُحفظ في قاعدة البيانات إلا بعد الموافقة عليها وإضافتها للصنف.",
+        "الاقتراحات قيد المراجعة تبقى مؤقتة في الذاكرة ولا تُحفظ في قاعدة البيانات إلا بعد الموافقة عليها وإضافتها للصنف.",
       ],
-      cards: list.slice(0, 12).map((m) => {
+      cards: matRes.rows.map((m) => {
         const card = materialCard(m);
         card.section = "auto_images";
         card.sectionLabel = SECTION_META.auto_images.labelAr;
@@ -1136,14 +1395,15 @@ export async function runAssistantQuery(
     };
   }
 
-  if (section === "users") {
+  /* ---- USERS ONLY ---- */
+  if (scope === "users") {
     if (!auth.can("users_manage")) return permissionDeniedResponse("users");
     if (isOffline()) {
       return {
-        section,
+        section: "users",
         sectionLabel: SECTION_META.users.labelAr,
         source: "none",
-        text: "عرض بيانات المستخدمين يتطلب اتصالاً بالإنترنت (لا يتم تخزين حسابات المستخدمين محلياً).",
+        text: "المصدر: صفحة «إدارة المستخدمين» — عرض بيانات المستخدمين يتطلب اتصالاً بالإنترنت.",
         cards: [],
       };
     }
@@ -1153,13 +1413,13 @@ export async function runAssistantQuery(
         matchesTerm([u.username, u.full_name, u.email, u.department_role, u.is_super_admin ? "super admin" : ""], term),
       );
       return {
-        section,
+        section: "users",
         sectionLabel: SECTION_META.users.labelAr,
         source: "live",
         totalMatches: filtered.length,
         text: filtered.length
-          ? `تم العثور على ${filtered.length} مستخدم ضمن نطاق صلاحياتك (للقراءة فقط دون أي كلمات مرور).`
-          : `لا يوجد مستخدم مطابق لـ «${term}».`,
+          ? `المصدر: صفحة «إدارة المستخدمين» — تم العثور على ${filtered.length} مستخدم ضمن نطاق صلاحياتك (للقراءة فقط).`
+          : `المصدر: صفحة «إدارة المستخدمين» — لا يوجد مستخدم مطابق لـ «${term}».`,
         notes: ["لا يمكن للمساعد تعديل الصلاحيات أو كلمات المرور أو بيانات الحسابات."],
         cards: filtered.slice(0, 12).map((u) => ({
           id: `usr-${u.id}`,
@@ -1190,7 +1450,7 @@ export async function runAssistantQuery(
       };
     } catch (err) {
       return {
-        section,
+        section: "users",
         sectionLabel: SECTION_META.users.labelAr,
         source: "none",
         text: err instanceof Error ? `تعذر قراءة قائمة المستخدمين: ${err.message}` : "تعذر قراءة قائمة المستخدمين.",
@@ -1199,86 +1459,170 @@ export async function runAssistantQuery(
     }
   }
 
-  // 4) Global cross-section search across every section the user is permitted to view.
-  const cards: AssistantResultCard[] = [];
-  const sources: ("live" | "local" | "none")[] = [];
-  const summaryParts: string[] = [];
+  /* ---- EXPLICIT GLOBAL SEARCH (grouped strictly by page, never mixed) ---- */
+  const groups: AssistantSectionGroup[] = [];
+  const allSources: ("live" | "local" | "none")[] = [];
+  const searchKey = term || query;
+
+  const jobs: Promise<void>[] = [];
 
   if (auth.can("materials_view")) {
-    const r = await loadMats();
-    sources.push(r.source);
-    const m = r.rows.filter((x) => matchesTerm([x.name, x.material_number, x.manufacturer_number, x.description, x.location], term || query));
-    if (m.length) {
-      summaryParts.push(`المواد (${m.length})`);
-      cards.push(...m.slice(0, 4).map((x) => materialCard(x)));
-    }
+    jobs.push(
+      queryMaterials(searchKey, { limit: 4 }).then(async (r) => {
+        allSources.push(r.source);
+        if (r.rows.length) {
+          const showPrices = canViewMaterialPrices(auth.can);
+          const priceMap = await tryLoadPriceMap(auth, r.rows);
+          groups.push({
+            section: "materials",
+            label: SECTION_META.materials.labelAr,
+            total: r.total ?? r.rows.length,
+            source: r.source,
+            cards: r.rows.map((m) => materialCard(m, showPrices, priceMap)),
+          });
+        }
+      }),
+    );
   }
   if (auth.can("indents_view")) {
-    const r = await safeLoad("indents", listIndents);
-    sources.push(r.source);
-    const m = r.rows.filter((x) => matchesTerm([x.indent_no, x.code, x.name_of_materials, x.description, x.sp, x.pr], term || query));
-    if (m.length) {
-      summaryParts.push(`الإندنتات (${m.length})`);
-      cards.push(...m.slice(0, 3).map((x) => indentCard(x, new Map())));
-    }
+    jobs.push(
+      queryIndents(searchKey, { limit: 4 }).then((r) => {
+        allSources.push(r.source);
+        if (r.rows.length) {
+          groups.push({
+            section: "indents",
+            label: SECTION_META.indents.labelAr,
+            total: r.total ?? r.rows.length,
+            source: r.source,
+            cards: r.rows.map((i) => indentCard(i, new Map())),
+          });
+        }
+      }),
+    );
   }
   if (auth.can("local_orders_view")) {
-    const r = await safeLoad("local_orders", () => cachedRead<LocalOrderRow>("local_orders", fetchLocalOrdersRemote));
-    sources.push(r.source);
-    const m = r.rows.filter((x) => matchesTerm([x.purchase_order, x.purchase_requisition, x.material, x.short_text, x.manufacturer_part_no], term || query));
-    if (m.length) {
-      summaryParts.push(`الطلبات المحلية (${m.length})`);
-      cards.push(...m.slice(0, 3).map((x) => localOrderCard(x, new Map())));
-    }
+    jobs.push(
+      queryLocalOrders(searchKey, dateFilter, 4).then((r) => {
+        allSources.push(r.source);
+        if (r.rows.length) {
+          groups.push({
+            section: "local_orders",
+            label: SECTION_META.local_orders.labelAr,
+            total: r.total ?? r.rows.length,
+            source: r.source,
+            cards: r.rows.map((o) => localOrderCard(o, new Map())),
+          });
+        }
+      }),
+    );
+  }
+  if (auth.can("expired_items_view")) {
+    jobs.push(
+      queryMaterials(searchKey, { zeroOnly: true, limit: 3 }).then((r) => {
+        allSources.push(r.source);
+        if (r.rows.length) {
+          groups.push({
+            section: "out_of_stock",
+            label: SECTION_META.out_of_stock.labelAr,
+            total: r.total ?? r.rows.length,
+            source: r.source,
+            cards: r.rows.map((m) => {
+              const c = materialCard(m);
+              c.section = "out_of_stock";
+              c.sectionLabel = SECTION_META.out_of_stock.labelAr;
+              c.to = "/out-of-stock";
+              c.search = undefined;
+              return c;
+            }),
+          });
+        }
+      }),
+    );
   }
   if (auth.can("history_view")) {
-    const r = await safeLoad("stagnant_movements", listHistoryMovements);
-    sources.push(r.source);
-    const m = r.rows.filter((x) => matchesTerm([x.material_number, x.material_name], term || query));
-    if (m.length) {
-      summaryParts.push(`HISTORY (${m.length})`);
-      cards.push(...m.slice(0, 2).map(historyCard));
-    }
+    jobs.push(
+      queryHistory(searchKey, dateFilter, { limit: 3 }).then((r) => {
+        allSources.push(r.source);
+        if (r.rows.length) {
+          groups.push({
+            section: "history",
+            label: SECTION_META.history.labelAr,
+            total: r.total ?? r.rows.length,
+            source: r.source,
+            cards: r.rows.map(historyCard),
+          });
+        }
+      }),
+    );
   }
   if (auth.can("movement_archive_view")) {
-    const r = await safeLoad("stock_movements", listStockMovements);
-    sources.push(r.source);
-    const m = r.rows.filter((x) => matchesTerm([x.material_number, x.material_name, x.reason, x.reference], term || query));
-    if (m.length) {
-      summaryParts.push(`أرشيف الحركة (${m.length})`);
-      cards.push(...m.slice(0, 2).map((x) => stockMovementCard(x, new Map())));
-    }
+    jobs.push(
+      queryStockMovements(searchKey, dateFilter, 3).then((r) => {
+        allSources.push(r.source);
+        if (r.rows.length) {
+          groups.push({
+            section: "movements",
+            label: SECTION_META.movements.labelAr,
+            total: r.total ?? r.rows.length,
+            source: r.source,
+            cards: r.rows.map((m) => stockMovementCard(m, new Map())),
+          });
+        }
+      }),
+    );
   }
   if (auth.can("notifications_view")) {
-    const r = await safeLoad("notifications", () => listNotifications(500));
-    sources.push(r.source);
-    const m = r.rows.filter((x) => matchesTerm([x.title, x.body, x.material_number, x.material_name], term || query));
-    if (m.length) {
-      summaryParts.push(`الإشعارات (${m.length})`);
-      cards.push(...m.slice(0, 2).map((x) => notificationCard(x, new Map())));
-    }
+    jobs.push(
+      queryNotifications(searchKey, dateFilter, { limit: 3 }).then((r) => {
+        allSources.push(r.source);
+        if (r.rows.length) {
+          groups.push({
+            section: "notifications",
+            label: SECTION_META.notifications.labelAr,
+            total: r.total ?? r.rows.length,
+            source: r.source,
+            cards: r.rows.map((n) => notificationCard(n, new Map())),
+          });
+        }
+      }),
+    );
   }
 
-  const combinedSource = combineSources(sources);
+  await Promise.all(jobs);
+
+  const combinedSource = combineSources(allSources);
   if (combinedSource === "none") {
     return {
       section: "global",
-      sectionLabel: "بحث شامل",
+      sectionLabel: "بحث في كامل التطبيق",
       source: "none",
-      text: "لا توجد بيانات متاحة حالياً (تحقق من الاتصال بقاعدة البيانات Supabase أو من وجود نسخة محلية محفوظة في الجهاز).",
+      text: "لا توجد بيانات متاحة حالياً (تحقق من الاتصال بقاعدة البيانات Supabase أو من وجود نسخة محلية في الجهاز).",
       cards: [],
     };
   }
 
+  const orderedSections: Exclude<AssistantSectionId, "global">[] = [
+    "materials",
+    "indents",
+    "local_orders",
+    "out_of_stock",
+    "history",
+    "movements",
+    "notifications",
+  ];
+  groups.sort((a, b) => orderedSections.indexOf(a.section) - orderedSections.indexOf(b.section));
+  const totalMatches = groups.reduce((s, g) => s + g.total, 0);
+
   return {
     section: "global",
-    sectionLabel: "بحث شامل",
+    sectionLabel: "بحث في كامل التطبيق",
     source: combinedSource,
-    totalMatches: cards.length,
-    text: cards.length
-      ? `نتائج البحث الشامل لـ «${term || query}» عبر الأقسام المصرّح لك بها: ${summaryParts.join(" • ")}.`
-      : `لم يتم العثور على نتائج مطابقة لـ «${term || query}» في أي قسم مصرّح لك بالوصول إليه.`,
-    cards,
+    totalMatches,
+    text: groups.length
+      ? `تم البحث في كامل التطبيق (مقسّماً حسب الصفحة دون خلط النتائج) لـ «${searchKey}»: ${groups.map((g) => `${g.label} (${g.total})`).join(" • ")}.`
+      : `لم يتم العثور على نتائج مطابقة لـ «${searchKey}» في أي صفحة مصرّح لك بالوصول إليها.`,
+    sectionGroups: groups,
+    cards: groups.flatMap((g) => g.cards),
   };
 }
 
@@ -1290,13 +1634,13 @@ export function getSuggestedPrompts(auth: AssistantAuthContext, english = false)
       permission: "materials_view",
     },
     {
-      label: english ? "Partial indents" : "الإندنتات الموردة جزئياً",
-      query: "الإندنتات الموردة جزئياً",
+      label: english ? "Search indents" : "ابحث في الإندنتات",
+      query: "ابحث في الإندنتات",
       permission: "indents_view",
     },
     {
-      label: english ? "Local orders" : "الطلبات المحلية",
-      query: "اعرض الطلبات المحلية",
+      label: english ? "Local orders" : "ابحث في الطلبات المحلية",
+      query: "ابحث في الطلبات المحلية",
       permission: "local_orders_view",
     },
     {
@@ -1305,18 +1649,13 @@ export function getSuggestedPrompts(auth: AssistantAuthContext, english = false)
       permission: "expired_items_view",
     },
     {
-      label: english ? "Unissued 6m" : "أصناف لم تُصرف آخر 6 أشهر",
-      query: "الأصناف التي لم تصرف آخر 6 شهور",
-      permission: "unissued_items_view",
-    },
-    {
       label: english ? "Latest HISTORY" : "آخر حركات HISTORY",
       query: "آخر حركات HISTORY",
       permission: "history_view",
     },
     {
-      label: english ? "Movement archive" : "أرشيف الحركة",
-      query: "أرشيف الحركة",
+      label: english ? "Movement archive" : "ابحث في أرشيف الحركة",
+      query: "ابحث في أرشيف الحركة",
       permission: "movement_archive_view",
     },
     {

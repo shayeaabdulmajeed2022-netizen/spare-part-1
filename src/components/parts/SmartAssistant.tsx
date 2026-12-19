@@ -14,6 +14,8 @@ import {
   Trash2,
   Image as ImageIcon,
   MessageSquare,
+  Layers,
+  Search,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth-context";
@@ -370,12 +372,17 @@ export function SmartAssistant() {
                     : "border border-border bg-muted/60 text-foreground"
                 }`}
               >
-                {m.response?.blocked && (
+                {m.response?.blocked ? (
                   <div className="mb-1 flex items-center gap-1 text-[11px] font-bold text-destructive">
                     <ShieldAlert className="h-3.5 w-3.5" />
                     <span>{m.response.sectionLabel}</span>
                   </div>
-                )}
+                ) : m.response?.sectionLabel ? (
+                  <div className="mb-1 inline-flex items-center gap-1 rounded border border-primary/25 bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                    <Layers className="h-3 w-3" />
+                    <span>{english ? `Source: ${m.response.sectionLabel}` : `المصدر: ${m.response.sectionLabel}`}</span>
+                  </div>
+                ) : null}
                 <p>{m.text}</p>
                 {m.response?.source && m.response.source !== "none" && (
                   <div className="mt-1.5 flex items-center gap-1 text-[10px] text-muted-foreground">
@@ -411,17 +418,74 @@ export function SmartAssistant() {
                 </div>
               )}
 
-              {m.response?.cards && m.response.cards.length > 0 && (
-                <div className="mt-2 w-full space-y-2">
-                  {m.response.cards.map((c) => (
-                    <ResultCard
-                      key={c.id}
-                      card={c}
-                      onNavigate={() => setMode("minimized")}
-                      english={english}
-                    />
+              {m.response?.offerGlobalQuery && (
+                <div className="mt-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => void ask(m.response!.offerGlobalQuery!)}
+                    className="h-8 gap-1.5 border-primary/40 bg-background text-[11px] font-semibold text-primary hover:bg-primary/10 hover:text-primary"
+                  >
+                    <Search className="h-3.5 w-3.5" />
+                    <span>{english ? "Search all pages" : "ابحث في كامل التطبيق"}</span>
+                  </Button>
+                </div>
+              )}
+
+              {m.response?.sectionGroups && m.response.sectionGroups.length > 0 ? (
+                <div className="mt-2.5 w-full space-y-3">
+                  {m.response.sectionGroups.map((group) => (
+                    <div
+                      key={group.section}
+                      className="space-y-2 rounded-lg border border-border bg-muted/30 p-2"
+                    >
+                      <div className="flex items-center justify-between gap-2 px-1">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <Layers className="h-3.5 w-3.5 shrink-0 text-primary" />
+                          <span className="truncate text-[11px] font-bold text-foreground">
+                            {group.label}
+                          </span>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground">
+                            {group.source === "live" ? (
+                              <Database className="h-2.5 w-2.5" />
+                            ) : (
+                              <HardDrive className="h-2.5 w-2.5" />
+                            )}
+                            <span>{group.total}</span>
+                          </span>
+                        </div>
+                      </div>
+                      <div className="space-y-2">
+                        {group.cards.map((c) => (
+                          <ResultCard
+                            key={c.id}
+                            card={c}
+                            onNavigate={() => setMode("minimized")}
+                            english={english}
+                          />
+                        ))}
+                      </div>
+                    </div>
                   ))}
                 </div>
+              ) : (
+                m.response?.cards &&
+                m.response.cards.length > 0 && (
+                  <div className="mt-2 w-full space-y-2">
+                    {m.response.cards.map((c) => (
+                      <ResultCard
+                        key={c.id}
+                        card={c}
+                        onNavigate={() => setMode("minimized")}
+                        english={english}
+                      />
+                    ))}
+                  </div>
+                )
               )}
             </div>
           ))
