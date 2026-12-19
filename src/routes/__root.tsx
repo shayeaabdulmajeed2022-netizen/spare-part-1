@@ -14,6 +14,7 @@ import {
 } from "@tanstack/react-router";
 
 import { Toaster } from "@/components/ui/sonner";
+import { SmartAssistant } from "@/components/parts/SmartAssistant";
 import { AuthProvider } from "@/lib/auth-context";
 
 import appCss from "../styles.css?url";
@@ -143,6 +144,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <Outlet />
+        <SmartAssistant />
       </AuthProvider>
       <Toaster position="top-center" richColors closeButton />
     </QueryClientProvider>
