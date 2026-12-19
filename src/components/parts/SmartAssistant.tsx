@@ -22,6 +22,7 @@ import { useAuth } from "@/lib/auth-context";
 import {
   getSuggestedPrompts,
   runAssistantQuery,
+  type AssistantConversationContext,
   type AssistantResponse,
   type AssistantResultCard,
 } from "@/lib/assistant-engine";
@@ -126,6 +127,7 @@ export function SmartAssistant() {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [context, setContext] = useState<AssistantConversationContext | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -178,7 +180,10 @@ export function SmartAssistant() {
     setMessages((prev) => [...prev, userMsg]);
     setBusy(true);
     try {
-      const res = await runAssistantQuery(q, authCtx);
+      const res = await runAssistantQuery(q, authCtx, context);
+      if (res.nextContext !== undefined) {
+        setContext(res.nextContext);
+      }
       setMessages((prev) => [
         ...prev,
         { id: `a-${Date.now()}`, role: "assistant", text: res.text, response: res },
@@ -297,11 +302,14 @@ export function SmartAssistant() {
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-0.5">
-          {messages.length > 0 && (
+          {(messages.length > 0 || context) && (
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => setMessages([])}
+              onClick={() => {
+                setMessages([]);
+                setContext(null);
+              }}
               title={english ? "Clear conversation" : "مسح المحادثة"}
               aria-label={english ? "Clear conversation" : "مسح المحادثة"}
               className="h-8 w-8 text-muted-foreground"
@@ -378,9 +386,19 @@ export function SmartAssistant() {
                     <span>{m.response.sectionLabel}</span>
                   </div>
                 ) : m.response?.sectionLabel ? (
-                  <div className="mb-1 inline-flex items-center gap-1 rounded border border-primary/25 bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
-                    <Layers className="h-3 w-3" />
-                    <span>{english ? `Source: ${m.response.sectionLabel}` : `المصدر: ${m.response.sectionLabel}`}</span>
+                  <div className="mb-1 flex flex-wrap items-center gap-1">
+                    <div className="inline-flex items-center gap-1 rounded border border-primary/25 bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                      <Layers className="h-3 w-3" />
+                      <span>{english ? `Source: ${m.response.sectionLabel}` : `المصدر: ${m.response.sectionLabel}`}</span>
+                    </div>
+                    {m.response.contextApplied && (
+                      <div className="inline-flex max-w-full items-center gap-1 rounded border border-border bg-background px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                        <Search className="h-2.5 w-2.5 shrink-0" />
+                        <span className="truncate font-mono" dir="ltr">
+                          {m.response.contextApplied}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 ) : null}
                 <p>{m.text}</p>
@@ -498,6 +516,29 @@ export function SmartAssistant() {
           </div>
         )}
       </div>
+
+      {(context?.materialNumber || context?.lastTerm || context?.materialName) && (
+        <div className="flex items-center justify-between gap-2 border-t border-border bg-muted/40 px-3 py-1.5 text-[11px]">
+          <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+            <Search className="h-3 w-3 shrink-0 text-primary" />
+            <span className="shrink-0">{english ? "Context:" : "السياق الحالي:"}</span>
+            <span className="truncate font-mono font-semibold text-foreground" dir="ltr">
+              {context.materialNumber && context.materialName
+                ? `${context.materialNumber} — ${context.materialName}`
+                : context.materialNumber || context.lastTerm || context.materialName}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setContext(null)}
+            title={english ? "Clear context" : "إلغاء السياق"}
+            aria-label={english ? "Clear context" : "إلغاء السياق"}
+            className="grid h-5 w-5 shrink-0 place-items-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </div>
+      )}
 
       <form
         onSubmit={(e) => {
