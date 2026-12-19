@@ -234,13 +234,13 @@ const SECTION_PATTERNS: { id: Exclude<AssistantSectionId, "global">; score: numb
   },
   {
     id: "local_orders",
-    score: 11,
-    re: /(طلبات\s*محليه|الطلبات\s*المحليه|طلب\s*محلي|امر\s*شراء|اوامر\s*شراء|طلب\s*شراء|\blocal[_\s-]?orders?\b|\bpurchase\s*orders?\b|\bpo\b|\bpr\b)/i,
+    score: 12,
+    re: /(طلبات\s*محليه|الطلبات\s*المحليه|طلب\s*محلي|امر\s*شراء|اوامر\s*شراء|طلب\s*شراء|صفحه\s*الطلبات\s*المحليه|\blocal[_\s-]?orders?\b|\bpurchase\s*orders?\b|\bpo\b)/i,
   },
   {
     id: "indents",
-    score: 10,
-    re: /(اندنتات|الاندنتات|اندنت|الاندنت|انتنت|حاله\s*التوريد|توريد\s*جزئي|توريد\s*كامل|مورده\s*جزئيا|مورده\s*بالكامل|مورد\s*جزئيا|المستلمه\s*فعليا|كميه\s*مستلمه|تم\s*توريد|\bindents?\b|\bsupplied\b|\bpartial\b)/i,
+    score: 11,
+    re: /(اندنتات|الاندنتات|اندنت|الاندنت|انتنت|حاله\s*التوريد|توريد\s*جزئي|توريد\s*كامل|مورده\s*جزئيا|مورده\s*بالكامل|مورد\s*جزئيا|تحويلها\s*الي\s*التوريد|تحويل\s*الي\s*التوريد|تم\s*التحويل\s*الي\s*التوريد|المستلمه\s*فعليا|كميه\s*مستلمه|تم\s*توريد|هل\s*يوجد\s*طلب|هل\s*فيه\s*طلب|هل\s*توجد\s*طلب|هل\s*طلبنا|سبق\s*طلب|انطلبت|ضمن\s*الاندنتات|\bpending\b|\bindents?\b|\bsupplied\b|\bpartial\b)/i,
   },
   {
     id: "materials",
@@ -253,12 +253,15 @@ const STOP_WORDS = new Set([
   "ما", "هو", "هي", "هل", "من", "في", "على", "عن", "الي", "إلي", "او", "و", "مع", "كل", "كم", "اين", "وين", "وش", "ايش",
   "اعرض", "اعطني", "ابحث", "بحث", "شوف", "عرض", "قائمه", "تفاصيل", "معلومات", "معرفه", "اريد", "عايز", "ابي", "ابغي", "جيب", "شيك", "فحص",
   "الخاص", "الخاصه", "ب", "ل", "التي", "الذي", "تم", "تمت", "لي", "عند", "عندنا", "عندكم", "هذا", "هذه", "تلك", "ذلك",
+  "يوجد", "توجد", "فيه", "فيها", "سبق", "طلبنا", "انطلبت", "ضمن", "للماده", "للقطعه", "الماده", "القطعه", "لهذه", "لهذا",
+  "لها", "له", "بها", "به", "عنها", "عنهم", "اي", "أي", "مسجل", "مسجله", "باسم", "كود", "الكود",
+  "تحويل", "تحويلها", "التحويل", "التوريد", "توريدها", "مورده", "مورد",
   "كامل", "جميع", "الصفحات", "صفحات", "الاقسام", "اقسام", "النظام", "نظام", "التطبيق", "تطبيق", "شامل", "المتعلقه", "متعلقه", "شيء", "شي",
   "كله", "الكل", "كلها", "حبه", "موجود", "موجوده",
   "show", "find", "search", "list", "get", "what", "where", "which", "who", "how", "all", "for", "the", "and",
   "of", "in", "by", "with", "me", "my", "is", "are", "from", "to", "about", "any", "entire", "whole", "everything", "pages", "sections", "app", "system", "across",
   "المواد", "مواد", "ماده", "الاصناف", "اصناف", "صنف", "المخزون", "مخزون", "متوفر", "متوفره", "غير", "منتهيه", "منتهي",
-  "صفر", "خلصت", "خلص", "نفدت", "نفذت", "الاندنتات", "اندنتات", "اندنت", "توريد", "جزئي", "جزئيا", "بالكامل",
+  "صفر", "خلصت", "خلص", "نفدت", "نفذت", "الاندنتات", "اندنتات", "اندنت", "الاندنت", "انتنت", "توريد", "جزئي", "جزئيا", "بالكامل",
   "مكتمل", "الطلبات", "طلبات", "المحليه", "محليه", "محلي", "طلب", "منجزه", "منجز", "الراكده", "راكده", "راكد", "تصرف",
   "انصرفت", "لم", "حركه", "الحركه", "هيستوري", "history", "ارشيف", "الارشيف", "مؤرشفه", "مؤرشف",
   "الاشعارات", "اشعارات", "اشعار", "تنبيهات", "تنبيه", "مقروء", "مقروءه", "اقتراح", "اقتراحات", "صور", "صوره", "الصور",
@@ -266,10 +269,10 @@ const STOP_WORDS = new Set([
   "رقم", "اسم", "موقع", "تخزين", "التخزين", "وصف", "حاله", "كميه", "كميات", "تاريخ", "اخر", "اول", "فتره", "سجل", "نتائج",
   "الشركه", "المصنعه", "مصنعي", "المصنعي", "مطلوبه", "المطلوبه", "مستلمه", "فعليا", "الفعليه", "السابقه", "الجديده",
   "صرف", "اضافه", "تعديل", "مقارنه", "الذكي", "بصوره", "بالصوره", "بالصور", "مركز", "صفحه", "قسم", "قطع", "غيار", "قطعه",
-  "materials", "material", "indents", "indent", "local", "orders", "order", "out", "stock", "stagnant", "unissued",
+  "materials", "material", "indents", "indent", "code", "local", "orders", "order", "out", "stock", "stagnant", "unissued",
   "movements", "movement", "archive", "notifications", "notification", "users", "user", "roles", "permissions",
   "visual", "image", "images", "suggestions", "missing", "auto", "latest", "last", "zero", "available", "unavailable",
-  "partial", "complete", "unread", "read", "done", "pending", "item", "items", "date", "period", "year", "month",
+  "partial", "complete", "unread", "read", "done", "pending", "converted", "supply", "item", "items", "date", "period", "year", "month",
   "week", "day", "today", "months", "years", "منذ", "شهر", "شهور", "اشهر", "سنه", "سنوات", "يوم", "ايام", "اسبوع", "اسابيع",
   "اليوم", "امس", "خلال", "الماضي", "الماضيه",
 ]);
@@ -278,7 +281,7 @@ function extractSearchTerm(rawQuery: string): string {
   const quoted = rawQuery.match(/["'«»]([^"'«»]{2,})["'«»]/);
   if (quoted?.[1]) return quoted[1].trim();
   const tokens = rawQuery
-    .replace(/[؟?،,!:;()[\]{}]/g, " ")
+    .replace(/[؟?،,!:;()[\]{}.]/g, " ")
     .split(/\s+/)
     .map((t) => t.trim())
     .filter(Boolean);
@@ -292,6 +295,25 @@ function extractSearchTerm(rawQuery: string): string {
     return norm.length >= 2 || /\d/.test(norm);
   });
   return kept.join(" ").trim();
+}
+
+function extractIndentNumber(rawQuery: string): string | null {
+  const m = rawQuery.match(/(?:indent(?:\s*no\.?)?|إندنت|اندنت|الإندنت|الاندنت|انتنت)\s*(?:رقم|no\.?|#|:)?\s*(\d{1,})\b/i);
+  if (m?.[1]) return m[1].trim();
+  const m2 = rawQuery.match(/(?:رقم)\s*(\d{1,})\b/i);
+  if (m2?.[1]) return m2[1].trim();
+  return null;
+}
+
+function formatIndentDate(dateStr?: string | null): string {
+  if (!dateStr) return "—";
+  const num = parseFloat(dateStr);
+  if (!isNaN(num) && num > 40000 && num < 60000) {
+    const d = new Date(new Date(1899, 11, 30).getTime() + num * 86400000);
+    return d.toLocaleDateString("en-GB");
+  }
+  const d = new Date(dateStr);
+  return isNaN(d.getTime()) ? dateStr : d.toLocaleDateString("en-GB");
 }
 
 function parseDateFilter(rawQuery: string): { since: string | null; year: number | null; label: string | null } {
@@ -509,33 +531,199 @@ async function queryMaterialsByNumbers(numbers: string[]): Promise<Map<string, M
   return map;
 }
 
+interface IndentMatInfo {
+  qty: number;
+  name: string;
+  desc: string | null;
+  images: string[];
+}
+
+async function queryMaterialInfoByNumbers(numbers: string[]): Promise<Map<string, IndentMatInfo>> {
+  const unique = Array.from(new Set(numbers.map((n) => n.trim()).filter(Boolean)));
+  const map = new Map<string, IndentMatInfo>();
+  if (!unique.length) return map;
+
+  const mergeRows = (rows: Material[]) => {
+    for (const m of rows) {
+      const key = String(m.material_number ?? "").trim();
+      if (!key) continue;
+      const imgs = normalizeImages(m.images);
+      const prev = map.get(key);
+      const imgSet = new Set<string>([...(prev?.images ?? []), ...imgs]);
+      map.set(key, {
+        qty: (prev?.qty ?? 0) + (m.quantity || 0),
+        name: m.name || prev?.name || "",
+        desc: m.description || prev?.desc || null,
+        images: Array.from(imgSet),
+      });
+    }
+  };
+
+  if (!isOffline()) {
+    try {
+      const { supabase } = await import("@/lib/department-client");
+      const CHUNK = 100;
+      for (let idx = 0; idx < unique.length; idx += CHUNK) {
+        const slice = unique.slice(idx, idx + CHUNK);
+        const { data, error } = await supabase
+          .from("materials")
+          .select("id,name,material_number,quantity,description,images")
+          .in("material_number", slice);
+        if (error) throw error;
+        mergeRows((data ?? []) as Material[]);
+      }
+      return map;
+    } catch {
+      // Fall back to local cache.
+    }
+  }
+  const cached = await getTable<Material>("materials");
+  if (cached) {
+    const wanted = new Set(unique);
+    mergeRows(cached.filter((m) => wanted.has(String(m.material_number ?? "").trim())));
+  }
+  return map;
+}
+
+/**
+ * Strictly queries the `indents` table (same source as IndentsPage / listIndents)
+ * with zero SQL JOINs to prevent duplicated rows. Never touches `local_orders`.
+ */
 async function queryIndents(
   term: string,
-  opts?: { limit?: number },
+  opts?: {
+    limit?: number;
+    fetchAll?: boolean;
+    indentNo?: string | null;
+    statusFilter?: "pending" | "converted" | null;
+    extraCodes?: string[];
+  },
 ): Promise<LoadResult<Indent>> {
-  const limit = opts?.limit ?? 20;
   const safe = safeFilterTerm(term);
+  const safeIndent = opts?.indentNo ? safeFilterTerm(opts.indentNo) : "";
+  const extraCodes = Array.from(new Set((opts?.extraCodes ?? []).map((c) => c.trim()).filter(Boolean))).slice(0, 50);
+  const limit = opts?.limit ?? 100;
+
+  const filterLocal = (cached: Indent[]) => {
+    const codeSet = new Set(extraCodes);
+    const byId = new Map<number, Indent>();
+    for (const raw of cached) {
+      const i = { ...raw, images: normalizeImages(raw.images) };
+      if (opts?.statusFilter === "pending") {
+        const st = normalizeText(i.status || "");
+        if (!st.includes("pending") && !st.includes("معلق") && !st.includes("بانتظار")) continue;
+      }
+      if (opts?.statusFilter === "converted") {
+        const st = normalizeText(i.status || "");
+        if (!i.supplied && !i.converted_at && !st.includes("تحويل") && !st.includes("توريد")) continue;
+      }
+      const indentOnly = Boolean(safeIndent && (!term || normalizeText(term) === normalizeText(safeIndent)));
+      const matchIndent = safeIndent ? (i.indent_no || "").toLowerCase().includes(safeIndent.toLowerCase()) : false;
+      const matchCode = !indentOnly && codeSet.size > 0 && i.code ? codeSet.has(i.code.trim()) : false;
+      const matchTerm =
+        !indentOnly && term
+          ? matchesTerm([i.indent_no, i.code, i.name_of_materials, i.description, i.sp, i.pr, i.status, i.note], term)
+          : false;
+      if (safeIndent || term || codeSet.size > 0) {
+        if (!matchIndent && !matchCode && !matchTerm) continue;
+      }
+      byId.set(i.id, i);
+    }
+    return Array.from(byId.values()).sort((a, b) => b.id - a.id);
+  };
+
   return safeTargetedLoad(
     "indents",
     async () => {
       const { supabase } = await import("@/lib/department-client");
-      let q = supabase.from("indents").select("*", { count: "exact" });
-      if (safe) {
-        q = q.or(
-          `indent_no.ilike.%${safe}%,code.ilike.%${safe}%,name_of_materials.ilike.%${safe}%,description.ilike.%${safe}%,sp.ilike.%${safe}%,pr.ilike.%${safe}%,status.ilike.%${safe}%,note.ilike.%${safe}%`,
-        );
+      const byId = new Map<number, Indent>();
+      const addRows = (data: unknown[] | null) => {
+        for (const raw of data ?? []) {
+          const row = raw as Indent;
+          byId.set(row.id, { ...row, images: normalizeImages(row.images) });
+        }
+      };
+
+      // Full list mode (e.g. "اعرض جميع الإندنتات" / status filters): paginate cleanly like listIndents()
+      if (opts?.fetchAll && !safe && !safeIndent && !extraCodes.length) {
+        const pageSize = 1000;
+        let from = 0;
+        while (true) {
+          let q = supabase.from("indents").select("*").order("id", { ascending: false }).range(from, from + pageSize - 1);
+          if (opts.statusFilter === "pending") {
+            q = q.or("status.ilike.%pending%,status.ilike.%معلق%,status.ilike.%بانتظار%");
+          } else if (opts.statusFilter === "converted") {
+            q = q.or("supplied.eq.true,converted_at.not.is.null,status.ilike.%تحويل%,status.ilike.%التوريد%");
+          }
+          const { data, error } = await q;
+          if (error) throw error;
+          const rows = data ?? [];
+          addRows(rows);
+          if (rows.length < pageSize) break;
+          from += pageSize;
+        }
+        const rows = Array.from(byId.values()).sort((a, b) => b.id - a.id);
+        return { rows, total: rows.length };
       }
-      const { data, error, count } = await q.order("id", { ascending: false }).limit(limit);
-      if (error) throw error;
-      const rows = (data ?? []).map((i) => ({ ...i, images: normalizeImages(i.images) })) as Indent[];
-      return { rows, total: count ?? rows.length };
+
+      const applyStatus = <T extends { or: (f: string) => T }>(q: T): T => {
+        if (opts?.statusFilter === "pending") {
+          return q.or("status.ilike.%pending%,status.ilike.%معلق%,status.ilike.%بانتظار%");
+        }
+        if (opts?.statusFilter === "converted") {
+          return q.or("supplied.eq.true,converted_at.not.is.null,status.ilike.%تحويل%,status.ilike.%التوريد%");
+        }
+        return q;
+      };
+
+      // 1) Primary targeted search across indent fields
+      if (safeIndent) {
+        let q = supabase.from("indents").select("*").ilike("indent_no", `%${safeIndent}%`);
+        q = applyStatus(q);
+        const { data, error } = await q.order("id", { ascending: false }).limit(limit);
+        if (error) throw error;
+        addRows(data);
+      }
+      if (safe && safe !== safeIndent) {
+        let q = supabase
+          .from("indents")
+          .select("*")
+          .or(
+            `indent_no.ilike.%${safe}%,code.ilike.%${safe}%,name_of_materials.ilike.%${safe}%,description.ilike.%${safe}%,sp.ilike.%${safe}%,pr.ilike.%${safe}%,status.ilike.%${safe}%,note.ilike.%${safe}%`,
+          );
+        q = applyStatus(q);
+        const { data, error } = await q.order("id", { ascending: false }).limit(limit);
+        if (error) throw error;
+        addRows(data);
+      }
+      // 2) Secondary exact match on indent.code resolved from materials (no SQL JOIN, zero duplicates)
+      if (extraCodes.length > 0 && (!safeIndent || (safe && safe !== safeIndent))) {
+        let q = supabase.from("indents").select("*").in("code", extraCodes);
+        q = applyStatus(q);
+        const { data, error } = await q.order("id", { ascending: false }).limit(limit);
+        if (error) throw error;
+        addRows(data);
+      }
+      // 3) No search term at all: apply status/limit directly
+      if (!safe && !safeIndent && !extraCodes.length) {
+        let q = supabase.from("indents").select("*");
+        q = applyStatus(q);
+        const { data, error } = await q.order("id", { ascending: false }).limit(limit);
+        if (error) throw error;
+        addRows(data);
+      }
+
+      const rows = Array.from(byId.values()).sort((a, b) => {
+        if (safeIndent) {
+          const aExact = (a.indent_no || "").trim() === safeIndent ? 0 : 1;
+          const bExact = (b.indent_no || "").trim() === safeIndent ? 0 : 1;
+          if (aExact !== bExact) return aExact - bExact;
+        }
+        return b.id - a.id;
+      });
+      return { rows, total: rows.length };
     },
-    (cached) =>
-      cached
-        .map((i) => ({ ...i, images: normalizeImages(i.images) }))
-        .filter((i) =>
-          matchesTerm([i.indent_no, i.code, i.name_of_materials, i.description, i.sp, i.pr, i.status, i.note], term),
-        ),
+    filterLocal,
   );
 }
 
@@ -755,45 +943,70 @@ function materialCard(m: Material, showPrices?: boolean, priceMap?: Map<string, 
   };
 }
 
-function indentCard(i: Indent, matQtyMap: Map<string, number>): AssistantResultCard {
+function computeIndentSupply(i: Indent, matInfo: Map<string, IndentMatInfo>) {
   const code = (i.code ?? "").trim();
-  const current = code ? (matQtyMap.get(code) ?? 0) : 0;
+  const mat = code ? matInfo.get(code) : undefined;
+  const current = code ? (mat?.qty ?? (i.supplied ? (i.actual_qty ?? 0) : 0)) : 0;
   const baseline = i.baseline_qty ?? current;
   const liveSupplied = Math.max(0, current - baseline);
-  const actual = i.supplied ? (i.actual_qty ?? i.supplied_qty ?? liveSupplied) : liveSupplied;
-  const requested = i.quantity_no ?? 0;
+  const suppliedQty = i.supplied ? (i.supplied_qty ?? liveSupplied) : liveSupplied;
+  const requested = i.quantity_no || 0;
+  return { mat, current, baseline, suppliedQty, requested };
+}
+
+function indentCard(i: Indent, matInfo: Map<string, IndentMatInfo>): AssistantResultCard {
+  const { mat, current, suppliedQty, requested } = computeIndentSupply(i, matInfo);
+  const isConverted = Boolean(i.converted_at || (i.status && i.status.includes("التحويل")));
+  const mergedImages = Array.from(new Set<string>([...(i.images || []), ...(mat?.images || [])]));
+  const firstImage = mergedImages[0] ? imageUrl(mergedImages[0]) : null;
 
   let badge: AssistantResultCard["badge"] = { label: i.status || "نشط", tone: "primary" };
-  if (i.supplied || i.supply_status) {
-    if (i.supply_status === "complete" || (requested > 0 && actual === requested)) {
+  if (isConverted) {
+    badge = { label: "تم التحويل إلى التوريد", tone: "primary" };
+  } else if (i.supplied || i.supply_status) {
+    if (i.supply_status === "complete" || (requested > 0 && suppliedQty === requested)) {
       badge = { label: "توريد كامل", tone: "success" };
-    } else if (i.supply_status === "over" || (requested > 0 && actual > requested)) {
+    } else if (i.supply_status === "over" || (requested > 0 && suppliedQty > requested)) {
       badge = { label: "توريد زائد", tone: "primary" };
     } else {
       badge = { label: "توريد جزئي", tone: "warning" };
     }
-  } else if (liveSupplied > 0) {
-    badge = { label: actual >= requested && requested > 0 ? "وصول كامل (بانتظار التأكيد)" : "وصول جزئي", tone: "warning" };
+  } else if ((i.status || "").toLowerCase().includes("pending")) {
+    badge = { label: i.status || "Pending", tone: "warning" };
+  } else if (suppliedQty > 0) {
+    badge = { label: suppliedQty >= requested && requested > 0 ? "وصول كامل (بانتظار التأكيد)" : "وصول جزئي", tone: "warning" };
   }
+
+  const statusLabel = i.status
+    ? isConverted && i.supply_status
+      ? `${i.status} (${i.supply_status === "complete" ? "مكتمل" : i.supply_status === "over" ? "توريد زائد" : "توريد جزئي"})`
+      : i.status
+    : i.supplied
+    ? "تم التحويل إلى التوريد"
+    : "نشط";
 
   return {
     id: `ind-${i.id}`,
     section: "indents",
     sectionLabel: SECTION_META.indents.labelAr,
-    title: `إندنت ${i.indent_no || i.id}`,
-    subtitle: i.name_of_materials || i.code || undefined,
+    title: `INDENT ${i.indent_no || i.id}`,
+    subtitle: mat?.name || i.name_of_materials || i.code || undefined,
     badge,
-    image: i.images?.[0] ? imageUrl(i.images[0]) : null,
+    image: firstImage,
     fields: [
-      { label: "المادة", value: i.name_of_materials || i.description || "—" },
-      { label: "الكود", value: i.code || "—", mono: true },
-      { label: "المطلوب", value: String(requested) },
-      { label: "المستلم فعلياً", value: String(actual) },
-      { label: "حالة الطلب", value: i.status || (i.supplied ? "مورّد" : "نشط") },
-      { label: "التاريخ", value: fmtDate(i.ordered_date) },
+      { label: "رقم الإندنت (INDENT)", value: i.indent_no || String(i.id), mono: true },
+      { label: "CODE", value: i.code || "—", mono: true },
+      { label: "اسم المادة", value: mat?.name || i.name_of_materials || "—" },
+      { label: "التاريخ", value: formatIndentDate(i.ordered_date) },
+      { label: "الحالة", value: statusLabel },
+      { label: "الكمية المطلوبة", value: String(requested) },
+      { label: "الكمية الفعلية الآن", value: i.code ? String(current) : "—" },
+      { label: "الكمية المورّدة", value: String(suppliedQty) },
+      { label: "الوصف", value: i.description || mat?.desc || "—" },
+      ...(mergedImages.length > 0 ? [{ label: "الصور", value: `${mergedImages.length} صورة` }] : []),
       ...(i.sp ? [{ label: "SP", value: i.sp, mono: true }] : []),
       ...(i.pr ? [{ label: "PR", value: i.pr, mono: true }] : []),
-      ...(i.supply_note || i.note ? [{ label: "ملاحظة", value: (i.supply_note || i.note || "").slice(0, 120) }] : []),
+      ...(i.supply_note || i.note ? [{ label: "ملاحظة", value: (i.supply_note || i.note || "").slice(0, 140) }] : []),
     ],
     to: "/indents",
   };
@@ -1064,10 +1277,50 @@ export async function runAssistantQuery(
     };
   }
 
-  /* ---- INDENTS ONLY ---- */
+  /* ---- INDENTS ONLY (strictly isolated from local_orders) ---- */
   if (scope === "indents") {
     if (!auth.can("indents_view")) return permissionDeniedResponse("indents");
-    const indRes = await queryIndents(term, { limit: 25 });
+    const indentNo = extractIndentNumber(query);
+    const wantPending = /(\bpending\b|معلق|معلقه|بانتظار)/.test(norm);
+    const wantConverted =
+      /(تحويلها\s*الي\s*التوريد|تحويل\s*الي\s*التوريد|تم\s*التحويل|المحوله|محوله\s*الي\s*التوريد|حولت\s*الي\s*التوريد|\bconverted\b)/.test(
+        norm,
+      );
+    const wantPartial = /(جزئي|جزئيا|\bpartial\b)/.test(norm);
+    const wantComplete = /(كامل|بالكامل|مكتمل|\bcomplete\b)/.test(norm);
+    const wantAll =
+      /(اعرض\s*(?:جميع|كل)\s*الاندنتات|جميع\s*الاندنتات|كل\s*الاندنتات|قائمه\s*الاندنتات|\ball\s*indents?\b)/.test(norm);
+    const hasSpecificTarget = Boolean(indentNo || term);
+    const hasStatusFilter = wantPending || wantConverted || wantPartial || wantComplete;
+
+    // Never dump all indents for a vague question like "هل يوجد إندنت لهذه المادة؟"
+    if (!hasSpecificTarget && !hasStatusFilter && !wantAll) {
+      return {
+        section: "indents",
+        sectionLabel: SECTION_META.indents.labelAr,
+        source: "none",
+        text: "المصدر: صفحة «الإندنتات» — حدد اسم المادة أو رقم المادة (CODE) أو رقم الإندنت (INDENT) لأبحث لك في سجل الإندنتات.",
+        cards: [],
+      };
+    }
+
+    // Resolve matching material numbers from `materials` so searches by material name/manufacturer No. match `indents.code`
+    let extraCodes: string[] = [];
+    const indentOnly = Boolean(indentNo && (!term || normalizeText(term) === normalizeText(indentNo)));
+    if (term && !indentOnly && auth.can("materials_view")) {
+      const matMatches = await queryMaterials(term, { limit: 20 });
+      extraCodes = matMatches.rows.map((m) => String(m.material_number ?? "").trim()).filter(Boolean);
+    }
+
+    const statusFilter = wantPending ? "pending" : wantConverted ? "converted" : null;
+    const indRes = await queryIndents(term, {
+      indentNo,
+      statusFilter,
+      extraCodes,
+      fetchAll: wantAll || (hasStatusFilter && !hasSpecificTarget),
+      limit: 100,
+    });
+
     if (indRes.source === "none") {
       return {
         section: "indents",
@@ -1077,36 +1330,48 @@ export async function runAssistantQuery(
         cards: [],
       };
     }
+
     const codes = indRes.rows.map((i) => i.code ?? "").filter(Boolean);
-    const matMap = auth.can("materials_view") ? await queryMaterialsByNumbers(codes) : new Map<string, Material>();
-    const matQtyMap = new Map<string, number>();
-    for (const [k, m] of matMap) matQtyMap.set(k, m.quantity ?? 0);
-    const wantPartial = /(جزئي|جزئيا|\bpartial\b)/.test(norm);
-    const wantComplete = /(كامل|بالكامل|مكتمل|\bcomplete\b)/.test(norm);
+    const matInfo = auth.can("materials_view")
+      ? await queryMaterialInfoByNumbers(codes)
+      : new Map<string, IndentMatInfo>();
+
     const filtered = indRes.rows.filter((i) => {
       if (!wantPartial && !wantComplete) return true;
-      const code = (i.code ?? "").trim();
-      const current = code ? (matQtyMap.get(code) ?? 0) : 0;
-      const baseline = i.baseline_qty ?? current;
-      const liveSupplied = Math.max(0, current - baseline);
-      const actual = i.supplied ? (i.actual_qty ?? i.supplied_qty ?? liveSupplied) : liveSupplied;
-      const req = i.quantity_no ?? 0;
-      const isComplete = i.supply_status === "complete" || (req > 0 && actual >= req && actual > 0);
-      const isPartial = i.supply_status === "partial" || (actual > 0 && req > 0 && actual < req);
+      const { suppliedQty, requested } = computeIndentSupply(i, matInfo);
+      const isComplete = i.supply_status === "complete" || (requested > 0 && suppliedQty >= requested && suppliedQty > 0);
+      const isPartial = i.supply_status === "partial" || (suppliedQty > 0 && requested > 0 && suppliedQty < requested);
       return wantPartial ? isPartial : isComplete;
     });
+
+    if (!filtered.length) {
+      const emptyMsg = indentNo
+        ? `لا يوجد إندنت برقم ${indentNo} مسجل في صفحة الإندنتات.`
+        : hasStatusFilter && !hasSpecificTarget
+        ? `لا توجد إندنتات مطابقة للحالة المطلوبة (${wantPending ? "Pending" : wantConverted ? "تم التحويل إلى التوريد" : wantPartial ? "توريد جزئي" : "توريد كامل"}) في صفحة الإندنتات.`
+        : "لا يوجد إندنت مسجل لهذه المادة في صفحة الإندنتات.";
+      return {
+        section: "indents",
+        sectionLabel: SECTION_META.indents.labelAr,
+        source: indRes.source,
+        totalMatches: 0,
+        text: emptyMsg,
+        cards: [],
+      };
+    }
+
+    const maxDisplay = wantAll && !hasSpecificTarget ? 50 : 100;
+    const shown = filtered.slice(0, maxDisplay);
     return {
       section: "indents",
       sectionLabel: SECTION_META.indents.labelAr,
       source: indRes.source,
       totalMatches: filtered.length,
-      text: filtered.length
-        ? `المصدر: صفحة «الإندنتات» — تم العثور على ${filtered.length} إندنت مطابق.`
-        : `المصدر: صفحة «الإندنتات» — لم يتم العثور على إندنتات مطابقة${term ? ` لـ «${term}»` : ""}.`,
+      text: `المصدر: صفحة «الإندنتات» — تم العثور على ${filtered.length} إندنت${indentNo ? ` لرقم ${indentNo}` : wantPending ? " بحالة Pending" : wantConverted ? " تم تحويله إلى التوريد" : term ? ` لـ «${term}»` : ""}.${filtered.length > shown.length ? ` يتم عرض أحدث ${shown.length} سجل.` : ""}`,
       notes: auth.can("materials_view")
         ? undefined
-        : ["تم حساب التوريد من سجل الإندنتات فقط لعدم توفر صلاحية عرض المواد."],
-      cards: filtered.slice(0, 12).map((i) => indentCard(i, matQtyMap)),
+        : ["تم حساب الكمية الفعلية والمورّدة من سجل الإندنتات فقط لعدم توفر صلاحية عرض المواد."],
+      cards: shown.map((i) => indentCard(i, matInfo)),
     };
   }
 
@@ -1486,15 +1751,18 @@ export async function runAssistantQuery(
   }
   if (auth.can("indents_view")) {
     jobs.push(
-      queryIndents(searchKey, { limit: 4 }).then((r) => {
+      queryIndents(searchKey, { limit: 4 }).then(async (r) => {
         allSources.push(r.source);
         if (r.rows.length) {
+          const matInfo = auth.can("materials_view")
+            ? await queryMaterialInfoByNumbers(r.rows.map((i) => i.code ?? "").filter(Boolean))
+            : new Map<string, IndentMatInfo>();
           groups.push({
             section: "indents",
             label: SECTION_META.indents.labelAr,
             total: r.total ?? r.rows.length,
             source: r.source,
-            cards: r.rows.map((i) => indentCard(i, new Map())),
+            cards: r.rows.map((i) => indentCard(i, matInfo)),
           });
         }
       }),

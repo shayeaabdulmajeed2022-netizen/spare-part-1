@@ -149,3 +149,197 @@ describe("assistant-engine Materials-first search priority", () => {
     }
   });
 });
+
+describe("assistant-engine Indents search fix", () => {
+  it("routes all natural Arabic indent & general order questions to indents, not local_orders", () => {
+    const indentQueries = [
+      "هل يوجد طلب للمادة GVP-16؟",
+      "هل طلبنا هذه القطعة؟",
+      "هل يوجد إندنت لهذه المادة؟",
+      "هل سبق طلب هذه المادة؟",
+      "هل توجد مادة ضمن الإندنتات؟",
+      "اعرض الإندنتات",
+      "اعرض جميع الإندنتات.",
+      "ابحث عن إندنت رقم 876",
+      "ابحث عن INDENT 876.",
+      "اعرض الإندنتات Pending.",
+      "ما الإندنتات التي تم تحويلها إلى التوريد؟",
+      "هل يوجد إندنت للمادة ROTARY COLLECTOR؟",
+      "إندنت رقم 876 PR 500",
+    ];
+    for (const q of indentQueries) {
+      expect(resolveSearchScope(q)).toBe("indents");
+    }
+
+    // Explicit local order phrases still route to local_orders
+    expect(resolveSearchScope("هل يوجد طلب محلي للمادة GVP-16؟")).toBe("local_orders");
+    expect(resolveSearchScope("ابحث في الطلبات المحلية عن PO100")).toBe("local_orders");
+    expect(resolveSearchScope("أوامر الشراء PO 500")).toBe("local_orders");
+  });
+
+  it("answers all 7 requested indent test queries accurately from indents table without touching local_orders", async () => {
+    const localDb = await import("./local-db");
+    const offlineSpy = vi.spyOn(localDb, "isOffline").mockReturnValue(true);
+
+    const sampleIndents = [
+      {
+        id: 1,
+        indent_no: "876",
+        ordered_date: "2026-01-10",
+        code: "1001",
+        description: "GVP-16 seal kit",
+        name_of_materials: "GVP-16 VALVE",
+        quantity_no: 4,
+        sp: "SP1",
+        pr: "PR1",
+        status: "Pending",
+        note: null,
+        images: ["https://example.com/ind-876.jpg"],
+        baseline_qty: 2,
+        supplied: false,
+        created_at: "2026-01-10T00:00:00Z",
+        updated_at: "2026-01-10T00:00:00Z",
+      },
+      {
+        id: 2,
+        indent_no: "877",
+        ordered_date: "2026-01-12",
+        code: "1001",
+        description: "Second indent for same GVP-16",
+        name_of_materials: "GVP-16 VALVE",
+        quantity_no: 2,
+        sp: "SP1",
+        pr: "PR2",
+        status: "تم التحويل إلى التوريد",
+        note: "Converted",
+        images: [],
+        baseline_qty: 2,
+        supplied: true,
+        supplied_qty: 2,
+        actual_qty: 4,
+        supply_status: "complete",
+        converted_at: "2026-01-15T00:00:00Z",
+        created_at: "2026-01-12T00:00:00Z",
+        updated_at: "2026-01-15T00:00:00Z",
+      },
+      {
+        id: 3,
+        indent_no: "900",
+        ordered_date: "2026-02-01",
+        code: "2002",
+        description: "Assembly unit",
+        name_of_materials: "ROTARY COLLECTOR",
+        quantity_no: 1,
+        sp: "SP2",
+        pr: null,
+        status: "Pending",
+        note: null,
+        images: [],
+        baseline_qty: 0,
+        supplied: false,
+        created_at: "2026-02-01T00:00:00Z",
+        updated_at: "2026-02-01T00:00:00Z",
+      },
+    ];
+    const sampleMaterials = [
+      {
+        id: 11,
+        name: "GVP-16 VALVE",
+        material_number: "1001",
+        location: "A1",
+        quantity: 3,
+        manufacturer_number: "GVP-16",
+        description: "Valve desc",
+        images: ["https://example.com/mat-1001.jpg"],
+        created_at: "2026-01-01T00:00:00Z",
+        updated_at: "2026-01-20T00:00:00Z",
+      },
+      {
+        id: 12,
+        name: "GVP-16 VALVE",
+        material_number: "1001",
+        location: "A2",
+        quantity: 1,
+        manufacturer_number: "GVP-16",
+        description: "Valve desc",
+        images: [],
+        created_at: "2026-01-01T00:00:00Z",
+        updated_at: "2026-01-21T00:00:00Z",
+      },
+    ];
+
+    const getTableSpy = vi.spyOn(localDb, "getTable").mockImplementation(async (table: string) => {
+      if (table === "indents") return sampleIndents as never[];
+      if (table === "materials") return sampleMaterials as never[];
+      throw new Error(`Unexpected table queried: ${table}`);
+    });
+
+    try {
+      const auth = makeAuth(["indents_view", "materials_view", "local_orders_view"]);
+
+      // 1. Both indents for GVP-16 returned separately (no merge, no duplicate), qty summed (3+1=4)
+      const q1 = await runAssistantQuery("هل يوجد طلب للمادة GVP-16؟", auth);
+      expect(q1.section).toBe("indents");
+      expect(q1.cards).toHaveLength(2);
+      const ids1 = q1.cards.map((c) => c.title).sort();
+      expect(ids1).toEqual(["INDENT 876", "INDENT 877"]);
+      const c876 = q1.cards.find((c) => c.title === "INDENT 876")!;
+      expect(c876.image).toBe("https://example.com/ind-876.jpg");
+      const fields876 = Object.fromEntries(c876.fields.map((f) => [f.label, f.value]));
+      expect(fields876["رقم الإندنت (INDENT)"]).toBe("876");
+      expect(fields876["CODE"]).toBe("1001");
+      expect(fields876["اسم المادة"]).toBe("GVP-16 VALVE");
+      expect(fields876["الحالة"]).toBe("Pending");
+      expect(fields876["الكمية المطلوبة"]).toBe("4");
+      expect(fields876["الكمية الفعلية الآن"]).toBe("4"); // summed 3 + 1
+      expect(fields876["الكمية المورّدة"]).toBe("2"); // 4 - baseline 2
+
+      // 2. ROTARY COLLECTOR
+      const q2 = await runAssistantQuery("هل يوجد إندنت للمادة ROTARY COLLECTOR؟", auth);
+      expect(q2.section).toBe("indents");
+      expect(q2.cards).toHaveLength(1);
+      expect(q2.cards[0].title).toBe("INDENT 900");
+
+      // 3. All indents
+      const q3 = await runAssistantQuery("اعرض جميع الإندنتات.", auth);
+      expect(q3.section).toBe("indents");
+      expect(q3.cards).toHaveLength(3);
+
+      // 4. Exact INDENT 876
+      const q4 = await runAssistantQuery("ابحث عن INDENT 876.", auth);
+      expect(q4.section).toBe("indents");
+      expect(q4.cards).toHaveLength(1);
+      expect(q4.cards[0].title).toBe("INDENT 876");
+
+      // 5. Pending indents
+      const q5 = await runAssistantQuery("اعرض الإندنتات Pending.", auth);
+      expect(q5.section).toBe("indents");
+      expect(q5.cards).toHaveLength(2);
+      expect(q5.cards.every((c) => c.fields.some((f) => f.label === "الحالة" && f.value === "Pending"))).toBe(true);
+
+      // 6. Converted to supply indents
+      const q6 = await runAssistantQuery("ما الإندنتات التي تم تحويلها إلى التوريد؟", auth);
+      expect(q6.section).toBe("indents");
+      expect(q6.cards).toHaveLength(1);
+      expect(q6.cards[0].title).toBe("INDENT 877");
+
+      // 7. Vague question with no material specified does NOT dump all indents
+      const q7 = await runAssistantQuery("هل يوجد إندنت لهذه المادة؟", auth);
+      expect(q7.section).toBe("indents");
+      expect(q7.cards).toHaveLength(0);
+
+      // Missing material returns exact required Arabic message
+      const qMissing = await runAssistantQuery("هل يوجد طلب للمادة NO-SUCH-PART-999؟", auth);
+      expect(qMissing.section).toBe("indents");
+      expect(qMissing.cards).toHaveLength(0);
+      expect(qMissing.text).toBe("لا يوجد إندنت مسجل لهذه المادة في صفحة الإندنتات.");
+
+      // Ensure local_orders table was NEVER queried
+      const queriedTables = getTableSpy.mock.calls.map((c) => c[0]);
+      expect(queriedTables).not.toContain("local_orders");
+    } finally {
+      offlineSpy.mockRestore();
+      getTableSpy.mockRestore();
+    }
+  });
+});
