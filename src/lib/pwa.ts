@@ -43,7 +43,7 @@ export function registerAppServiceWorker() {
     void requireOfflineWorker().then(async (registration) => {
       if (window.location.pathname.startsWith("/~oauth")) return;
       const cache = await caches.open(`workbox-runtime-${registration.scope}`);
-      if (!(await cache.match(window.location.pathname))) {
+      if (!(await cache.match(window.location.pathname, { ignoreSearch: true }))) {
         const response = await fetch(window.location.pathname, { headers: { Accept: "text/html" }, credentials: "same-origin" });
         if (response.ok && response.headers.get("content-type")?.includes("text/html") && new URL(response.url).pathname === window.location.pathname) {
           await cache.put(window.location.pathname, response);

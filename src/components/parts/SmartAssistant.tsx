@@ -18,6 +18,11 @@ import {
   Search,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  PartImageGallery,
+  PartImageLightbox,
+  type PartImageLightboxState,
+} from "@/components/parts/PartImageGallery";
 import { useAuth } from "@/lib/auth-context";
 import {
   getSuggestedPrompts,
@@ -44,33 +49,48 @@ const BADGE_CLS: Record<NonNullable<AssistantResultCard["badge"]>["tone"], strin
   primary: "bg-primary/15 text-primary border-primary/30",
 };
 
+function getCardImages(card: AssistantResultCard): string[] {
+  if (card.images && card.images.length > 0) return card.images;
+  return card.image ? [card.image] : [];
+}
+
 function ResultCard({
   card,
   onNavigate,
+  onOpenLightbox,
   english,
 }: {
   card: AssistantResultCard;
   onNavigate: () => void;
+  onOpenLightbox: (state: PartImageLightboxState) => void;
   english: boolean;
 }) {
+  const images = getCardImages(card);
+  const expectsImage = card.section === "materials" || card.section === "out_of_stock" || card.section === "auto_images";
+
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-background p-3 text-xs shadow-sm">
+      {images.length > 0 && (
+        <PartImageGallery
+          images={images}
+          title={card.title}
+          english={english}
+          variant="compact"
+          className="mb-2.5"
+          onOpenLightbox={(index) =>
+            onOpenLightbox({ images, index, title: card.title, subtitle: card.subtitle })
+          }
+        />
+      )}
       <div className="flex items-start gap-2.5">
-        {card.image ? (
-          <a
-            href={card.image}
-            target="_blank"
-            rel="noreferrer"
-            className="h-12 w-12 shrink-0 overflow-hidden rounded-md border border-border bg-muted"
-            title={english ? "Open image" : "فتح الصورة"}
+        {images.length === 0 && expectsImage && (
+          <span
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-md border border-dashed border-border bg-muted/60 text-muted-foreground"
+            title={english ? "No image attached" : "لا توجد صورة مرفقة"}
           >
-            <img src={card.image} alt={card.title} className="h-full w-full object-cover" loading="lazy" />
-          </a>
-        ) : card.section === "materials" || card.section === "out_of_stock" || card.section === "auto_images" ? (
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-md border border-border bg-muted text-muted-foreground">
-            <ImageIcon className="h-4 w-4" />
+            <ImageIcon className="h-4 w-4 opacity-70" />
           </span>
-        ) : null}
+        )}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center justify-between gap-1">
             <span className="text-[10px] font-semibold text-primary">{card.sectionLabel}</span>
@@ -128,6 +148,7 @@ export function SmartAssistant() {
   const [busy, setBusy] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [context, setContext] = useState<AssistantConversationContext | null>(null);
+  const [lightbox, setLightbox] = useState<PartImageLightboxState | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -141,11 +162,14 @@ export function SmartAssistant() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && mode === "open") setMode("minimized");
+      if (e.key === "Escape") {
+        if (lightbox) setLightbox(null);
+        else if (mode === "open") setMode("minimized");
+      }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [mode]);
+  }, [mode, lightbox]);
 
   useEffect(() => {
     if (mode === "open") {
@@ -282,7 +306,8 @@ export function SmartAssistant() {
   }
 
   return (
-    <section
+    <>
+      <section
       role="dialog"
       aria-modal="false"
       aria-label={label}
@@ -483,6 +508,7 @@ export function SmartAssistant() {
                             key={c.id}
                             card={c}
                             onNavigate={() => setMode("minimized")}
+                            onOpenLightbox={setLightbox}
                             english={english}
                           />
                         ))}
@@ -499,6 +525,7 @@ export function SmartAssistant() {
                         key={c.id}
                         card={c}
                         onNavigate={() => setMode("minimized")}
+                        onOpenLightbox={setLightbox}
                         english={english}
                       />
                     ))}
@@ -565,5 +592,15 @@ export function SmartAssistant() {
         </Button>
       </form>
     </section>
+      {lightbox && (
+        <PartImageLightbox
+          state={lightbox}
+          english={english}
+          handleEscape={false}
+          onClose={() => setLightbox(null)}
+          onSelectIndex={(index) => setLightbox((prev) => (prev ? { ...prev, index } : null))}
+        />
+      )}
+    </>
   );
 }

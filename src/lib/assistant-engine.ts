@@ -34,6 +34,7 @@ export interface AssistantResultCard {
   subtitle?: string;
   badge?: { label: string; tone: "neutral" | "success" | "warning" | "danger" | "primary" };
   image?: string | null;
+  images?: string[];
   fields: AssistantCardField[];
   to?: string;
   search?: Record<string, string>;
@@ -1381,7 +1382,8 @@ async function queryNotifications(
 /* -------------------- Card Formatters -------------------- */
 
 function materialCard(m: Material, showPrices?: boolean, priceMap?: Map<string, number>): AssistantResultCard {
-  const firstImg = m.images?.[0] ? imageUrl(m.images[0]) : null;
+  const urls = Array.from(new Set((m.images ?? []).filter(Boolean).map((k) => imageUrl(k))));
+  const firstImg = urls[0] ?? null;
   const fields: AssistantCardField[] = [
     { label: "رقم المادة", value: m.material_number, mono: true },
     { label: "الكمية المتوفرة", value: String(m.quantity ?? 0) },
@@ -1403,6 +1405,7 @@ function materialCard(m: Material, showPrices?: boolean, priceMap?: Map<string, 
         ? { label: "غير متوفر (0)", tone: "danger" }
         : { label: `متوفر (${m.quantity})`, tone: "success" },
     image: firstImg,
+    images: urls,
     fields,
     to: "/",
     search: { q: m.material_number },
@@ -1424,7 +1427,8 @@ function indentCard(i: Indent, matInfo: Map<string, IndentMatInfo>): AssistantRe
   const { mat, current, suppliedQty, requested } = computeIndentSupply(i, matInfo);
   const isConverted = Boolean(i.converted_at || (i.status && i.status.includes("التحويل")));
   const mergedImages = Array.from(new Set<string>([...(i.images || []), ...(mat?.images || [])]));
-  const firstImage = mergedImages[0] ? imageUrl(mergedImages[0]) : null;
+  const imageUrls = Array.from(new Set(mergedImages.map((k) => imageUrl(k))));
+  const firstImage = imageUrls[0] ?? null;
 
   let badge: AssistantResultCard["badge"] = { label: i.status || "نشط", tone: "primary" };
   if (isConverted) {
@@ -1459,6 +1463,7 @@ function indentCard(i: Indent, matInfo: Map<string, IndentMatInfo>): AssistantRe
     subtitle: mat?.name || i.name_of_materials || i.code || undefined,
     badge,
     image: firstImage,
+    images: imageUrls,
     fields: [
       { label: "رقم الإندنت (INDENT)", value: i.indent_no || String(i.id), mono: true },
       { label: "CODE", value: i.code || "—", mono: true },
@@ -1469,7 +1474,7 @@ function indentCard(i: Indent, matInfo: Map<string, IndentMatInfo>): AssistantRe
       { label: "الكمية الفعلية الآن", value: i.code ? String(current) : "—" },
       { label: "الكمية المورّدة", value: String(suppliedQty) },
       { label: "الوصف", value: i.description || mat?.desc || "—" },
-      ...(mergedImages.length > 0 ? [{ label: "الصور", value: `${mergedImages.length} صورة` }] : []),
+      ...(imageUrls.length > 0 ? [{ label: "الصور", value: `${imageUrls.length} صورة` }] : []),
       ...(i.sp ? [{ label: "SP", value: i.sp, mono: true }] : []),
       ...(i.pr ? [{ label: "PR", value: i.pr, mono: true }] : []),
       ...(i.supply_note || i.note ? [{ label: "ملاحظة", value: (i.supply_note || i.note || "").slice(0, 140) }] : []),
@@ -1480,6 +1485,7 @@ function indentCard(i: Indent, matInfo: Map<string, IndentMatInfo>): AssistantRe
 
 function localOrderCard(o: LocalOrderRow, byNumber: Map<string, Material>): AssistantResultCard {
   const linked = byNumber.get((o.linked_material_number || o.material || "").trim());
+  const urls = Array.from(new Set((linked?.images ?? []).filter(Boolean).map((k) => imageUrl(k))));
   return {
     id: `lo-${o.id}`,
     section: "local_orders",
@@ -1489,7 +1495,8 @@ function localOrderCard(o: LocalOrderRow, byNumber: Map<string, Material>): Assi
     badge: linked
       ? { label: "مرتبط بمادة", tone: "success" }
       : { label: "غير مرتبط", tone: "warning" },
-    image: linked?.images?.[0] ? imageUrl(linked.images[0]) : null,
+    image: urls[0] ?? null,
+    images: urls,
     fields: [
       { label: "رقم المادة", value: o.material || o.linked_material_number || "—", mono: true },
       { label: "PR", value: o.purchase_requisition || "—", mono: true },
@@ -1547,8 +1554,9 @@ function stockMovementCard(m: StockMovement, matNames: Map<string, string>): Ass
   };
 }
 
-function notificationCard(n: AppNotification, matImages: Map<string, string | null>): AssistantResultCard {
+function notificationCard(n: AppNotification, matImages: Map<string, string[]>): AssistantResultCard {
   const tone = n.type === "out_of_stock" ? "danger" : n.type === "decrease" ? "warning" : "success";
+  const urls = matImages.get(n.material_number) ?? [];
   return {
     id: `notif-${n.id}`,
     section: "notifications",
@@ -1556,7 +1564,8 @@ function notificationCard(n: AppNotification, matImages: Map<string, string | nu
     title: n.title,
     subtitle: `${n.material_name || n.material_number} • ${n.read ? "مقروء" : "غير مقروء"}`,
     badge: { label: TYPE_LABEL[n.type], tone },
-    image: matImages.get(n.material_number) ?? null,
+    image: urls[0] ?? null,
+    images: urls,
     fields: [
       { label: "رقم المادة", value: n.material_number, mono: true },
       { label: "قبل ← بعد", value: `${n.quantity_before} ← ${n.quantity_after}` },
@@ -2482,8 +2491,10 @@ export async function runAssistantQuery(
     const matMap = auth.can("materials_view")
       ? await queryMaterialsByNumbers(notifRes.rows.map((n) => n.material_number))
       : new Map<string, Material>();
-    const matImages = new Map<string, string | null>();
-    for (const [k, m] of matMap) matImages.set(k, m.images?.[0] ? imageUrl(m.images[0]) : null);
+    const matImages = new Map<string, string[]>();
+    for (const [k, m] of matMap) {
+      matImages.set(k, Array.from(new Set((m.images ?? []).filter(Boolean).map((img) => imageUrl(img)))));
+    }
     const total = notifRes.total ?? notifRes.rows.length;
     return {
       section: "notifications",

@@ -64,15 +64,28 @@ export async function runOfflinePreparation(
     } catch (e) { check(); result.failures.push(`${dataset.label}: ${e instanceof Error ? e.message : "فشل التحميل"}`); }
     current++; progress(`حفظ ${dataset.label}`);
   }
-  const urls = [...new Set([...imageKeys].map(io.imageUrl))];
+  const urls = [...new Set([...imageKeys].map(io.imageUrl).filter(Boolean))];
   total += urls.length;
   let next = 0;
+  const labelForUrl = (url: string) => {
+    try {
+      const clean = new URL(url, "https://local.invalid").pathname;
+      const name = clean.split("/").filter(Boolean).pop() ?? "";
+      return name ? decodeURIComponent(name).slice(0, 40) : "";
+    } catch {
+      return "";
+    }
+  };
   const worker = async () => {
     while (next < urls.length) {
       check(); const index = next++; const url = urls[index];
-      if (!url) continue;
       try { await io.cacheImage(url); result.images++; }
-      catch (e) { check(); result.failures.push(`صورة ${index + 1}: ${e instanceof Error ? e.message : "فشل التحميل"}`); }
+      catch (e) {
+        check();
+        const name = labelForUrl(url);
+        const target = name ? `صورة ${index + 1} (${name})` : `صورة ${index + 1}`;
+        result.failures.push(`${target}: ${e instanceof Error ? e.message : "فشل التحميل"}`);
+      }
       current++; progress(`حفظ الصور (${result.images} / ${urls.length})`);
     }
   };

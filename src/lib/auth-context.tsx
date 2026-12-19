@@ -33,7 +33,7 @@ const AuthContext = createContext<AuthState | null>(null);
 
 type AuthCache = { profile: AuthProfile | null; permissions: string[]; department: { id: string; name: string } | null; departments: { id: string; name: string }[]; isDepartmentManager: boolean };
 
-function authCacheKey(userId: string) {
+export function authCacheKey(userId: string) {
   return `auth-cache:departments:${userId}`;
 }
 

@@ -2,8 +2,14 @@ import { useAuth } from "@/lib/auth-context";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
-import { Search, Package, Trash2, Upload, Edit, X, Image as ImageIcon, Menu, ChevronDown, FileSpreadsheet, RefreshCw, Download } from "lucide-react";
+import { Search, Package, Trash2, Upload, Edit, X, Image as ImageIcon, ImageOff, ZoomIn, Menu, ChevronDown, FileSpreadsheet, RefreshCw, Download } from "lucide-react";
 import { AppHeader } from "@/components/parts/AppHeader";
+import {
+  PartImageGallery,
+  PartImageLightbox,
+  PartImagePlaceholder,
+  type PartImageLightboxState,
+} from "@/components/parts/PartImageGallery";
 import { ProgressOverlay } from "@/components/parts/ProgressOverlay";
 import { supabase } from "@/lib/department-client";
 import { type Indent, type Material, imageUrl, listHistoryMovements, listIndents, listMaterials, uploadFile } from "@/lib/parts-db";
@@ -61,6 +67,7 @@ function MaterialsPage() {
   const [filterSP, setFilterSP] = useState("");
   const [editing, setEditing] = useState<Material | null>(null);
   const [editingOldQty, setEditingOldQty] = useState<number>(0);
+  const [lightbox, setLightbox] = useState<PartImageLightboxState | null>(null);
   const [showBatch, setShowBatch] = useState(false);
   const [batchImages, setBatchImages] = useState<File[]>([]);
   const [progress, setProgress] = useState<{ label: string; current: number; total: number } | null>(null);
@@ -468,23 +475,25 @@ function MaterialsPage() {
             const matIndents = getMaterialIndents(m.material_number);
             const receipt = supplyPrices.get(m.material_number);
             const unitPrice = receipt ? receiptUnitPrice(receipt) : null;
+            const imgUrls = Array.from(new Set((m.images ?? []).filter(Boolean).map((k) => imageUrl(k))));
             return (
               <article key={m.id} className="bg-card rounded-md shadow-sm border border-border overflow-hidden hover:shadow-md transition">
-                {m.images.length > 0 ? (
-                  <div className="relative h-48 bg-gradient-to-br from-muted to-muted/40 overflow-hidden border-b border-border">
-                    <div className="flex gap-0.5 h-full overflow-x-auto snap-x snap-mandatory">
-                      {m.images.map((k, i) => (
-                        <div key={i} className="flex-shrink-0 w-full h-full snap-center flex items-center justify-center p-2">
-                          <img src={imageUrl(k)} alt={`${m.name} ${i + 1}`} className="max-w-full max-h-full object-contain rounded-lg" loading="lazy" />
-                        </div>
-                      ))}
-                    </div>
-                    <div className="absolute top-2 right-2 px-2 py-1 bg-foreground/80 text-background text-xs rounded-md">{m.images.length} صورة</div>
-                  </div>
+                {imgUrls.length > 0 ? (
+                  <PartImageGallery
+                    images={imgUrls}
+                    title={m.name}
+                    variant="card"
+                    onOpenLightbox={(index) =>
+                      setLightbox({
+                        images: imgUrls,
+                        index,
+                        title: m.name,
+                        subtitle: m.material_number,
+                      })
+                    }
+                  />
                 ) : (
-                  <div className="h-48 bg-gradient-to-br from-muted to-muted/40 flex items-center justify-center border-b border-border">
-                    <div className="text-center"><Package className="w-12 h-12 text-muted-foreground opacity-40 mx-auto" /><p className="text-xs text-muted-foreground mt-2">لا توجد صورة</p></div>
-                  </div>
+                  <PartImagePlaceholder />
                 )}
                 <div className="p-4 sm:p-6">
                   <div className="flex items-start justify-between mb-3">
@@ -594,7 +603,22 @@ function MaterialsPage() {
         )}
       </main>
 
-      {editing && <EditModal material={editing} onClose={() => setEditing(null)} onSave={saveEdit} onRefresh={refresh} />}
+      {editing && (
+        <EditModal
+          material={editing}
+          onClose={() => setEditing(null)}
+          onSave={saveEdit}
+          onRefresh={refresh}
+          onOpenLightbox={setLightbox}
+        />
+      )}
+      {lightbox && (
+        <PartImageLightbox
+          state={lightbox}
+          onClose={() => setLightbox(null)}
+          onSelectIndex={(index) => setLightbox((prev) => (prev ? { ...prev, index } : null))}
+        />
+      )}
       {showBatch && (
         <BatchImageModal
           materials={materials}
@@ -644,9 +668,22 @@ function Stat({ label, value, color = "" }: { label: string; value: number; colo
   );
 }
 
-function EditModal({ material, onClose, onSave, onRefresh }: { material: Material; onClose: () => void; onSave: (m: Material) => void; onRefresh: () => void }) {
+function EditModal({
+  material,
+  onClose,
+  onSave,
+  onRefresh,
+  onOpenLightbox,
+}: {
+  material: Material;
+  onClose: () => void;
+  onSave: (m: Material) => void;
+  onRefresh: () => void;
+  onOpenLightbox: (state: PartImageLightboxState) => void;
+}) {
   const [m, setM] = useState<Material>(material);
   const [uploading, setUploading] = useState(false);
+  const [failedKeys, setFailedKeys] = useState<Record<string, boolean>>({});
   async function uploadOne(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files || []);
     if (!files.length) return;
@@ -686,13 +723,54 @@ function EditModal({ material, onClose, onSave, onRefresh }: { material: Materia
 
           <div>
             <label className="block text-sm font-semibold mb-2">الصور ({m.images.length})</label>
-            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 mb-3">
-              {m.images.map((k) => (
-                <div key={k} className="relative group aspect-square bg-muted rounded-lg overflow-hidden border border-border">
-                  <img src={imageUrl(k)} className="w-full h-full object-cover" alt="" />
-                  <button onClick={() => removeImage(k)} className="absolute top-1 right-1 p-1 bg-destructive text-white rounded-full opacity-0 group-hover:opacity-100"><X className="w-3 h-3" /></button>
-                </div>
-              ))}
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5 mb-3">
+              {m.images.map((k, idx) => {
+                const url = imageUrl(k);
+                const failed = Boolean(failedKeys[k]);
+                return (
+                  <div key={`${k}-${idx}`} className="relative group aspect-square bg-muted/40 rounded-lg overflow-hidden border border-border">
+                    {failed ? (
+                      <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-muted-foreground">
+                        <ImageOff className="h-5 w-5" />
+                        <span className="text-[10px]">تعذر التحميل</span>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onOpenLightbox({
+                            images: m.images.map((key) => imageUrl(key)),
+                            index: idx,
+                            title: m.name,
+                            subtitle: m.material_number,
+                          })
+                        }
+                        aria-label={`معاينة صورة ${m.name} ${idx + 1}`}
+                        className="flex h-full w-full items-center justify-center p-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                      >
+                        <img
+                          src={url}
+                          onError={() => setFailedKeys((prev) => ({ ...prev, [k]: true }))}
+                          className="max-h-full max-w-full rounded object-contain transition-transform duration-200 group-hover:scale-105"
+                          alt={`${m.name} ${idx + 1}`}
+                        />
+                        <span className="pointer-events-none absolute bottom-1 left-1 grid h-6 w-6 place-items-center rounded bg-background/85 text-foreground opacity-0 shadow-sm backdrop-blur-sm transition-opacity group-hover:opacity-100">
+                          <ZoomIn className="h-3.5 w-3.5 text-primary" />
+                        </span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => removeImage(k)}
+                      aria-label="حذف الصورة"
+                      title="حذف الصورة"
+                      className="absolute top-1 right-1 p-1 bg-destructive text-white rounded-full shadow-sm opacity-95 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                );
+              })}
             </div>
             <label className="flex items-center justify-center gap-2 px-4 py-3 border-2 border-dashed border-border rounded-xl cursor-pointer hover:bg-muted">
               <ImageIcon className="w-5 h-5" />
@@ -740,7 +818,7 @@ function BatchImageModal({ materials, batchImages, setBatchImages, busy, onClose
                   const mat = materials.find((m) => m.material_number === code);
                   return (
                     <div key={i} className={`border-2 rounded-lg p-2 ${mat ? "border-green-500 bg-green-500/10" : "border-destructive bg-destructive/10"}`}>
-                      <img src={URL.createObjectURL(img)} alt="" className="w-full h-20 object-cover rounded" />
+                      <BatchImagePreview file={img} alt={mat?.name || img.name} />
                       <p className="text-xs mt-1 font-semibold truncate">{code || "?"}</p>
                       <p className={`text-[10px] truncate ${mat ? "text-green-600" : "text-destructive"}`}>{mat?.name || "لم يتم العثور"}</p>
                     </div>
@@ -757,6 +835,33 @@ function BatchImageModal({ materials, batchImages, setBatchImages, busy, onClose
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+function BatchImagePreview({ file, alt }: { file: File; alt: string }) {
+  const [url, setUrl] = useState<string>("");
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const objUrl = URL.createObjectURL(file);
+    setUrl(objUrl);
+    setFailed(false);
+    return () => URL.revokeObjectURL(objUrl);
+  }, [file]);
+
+  return (
+    <div className="flex h-20 w-full items-center justify-center rounded bg-muted/40 p-1 overflow-hidden">
+      {!url || failed ? (
+        <ImageOff className="h-5 w-5 text-muted-foreground" />
+      ) : (
+        <img
+          src={url}
+          alt={alt}
+          onError={() => setFailed(true)}
+          className="max-h-full max-w-full rounded object-contain"
+        />
+      )}
     </div>
   );
 }

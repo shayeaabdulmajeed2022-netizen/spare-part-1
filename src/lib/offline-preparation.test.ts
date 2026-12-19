@@ -61,4 +61,29 @@ describe("bulk offline preparation", () => {
     }, abort.signal, () => {})).rejects.toThrow("تم إيقاف التحميل");
     expect(read).not.toHaveBeenCalled(); expect(save).not.toHaveBeenCalled();
   });
+  it("filters empty image URLs so progress reaches total cleanly", async () => {
+    const snapshots: { current: number; total: number }[] = [];
+    const result = await runOfflinePreparation(offlinePlan((p) => p === "local_orders_view"), {
+      read: async () => [{ id: 1, images: ["good.jpg", "empty.jpg"] }],
+      save: async () => {},
+      imageUrl: (key) => (key === "empty.jpg" ? "" : `https://images.test/${key}`),
+      cacheImage: async () => {},
+      cachePage: async () => {},
+    }, new AbortController().signal, (p) => snapshots.push({ current: p.current, total: p.total }));
+    expect(result).toEqual({ rows: 2, images: 1, pages: 1, failures: [], complete: true });
+    const last = snapshots[snapshots.length - 1];
+    expect(last.current).toBe(last.total);
+  });
+  it("includes image filename in failure details for retry clarity", async () => {
+    const result = await runOfflinePreparation(offlinePlan((p) => p === "local_orders_view"), {
+      read: async () => [{ id: 1, images: ["bearing-1300002503.jpg"] }],
+      save: async () => {},
+      imageUrl: (key) => `https://images.test/materials/${key}`,
+      cacheImage: async () => { throw new Error("HTTP 404"); },
+      cachePage: async () => {},
+    }, new AbortController().signal, () => {});
+    expect(result.complete).toBe(false);
+    expect(result.failures[0]).toContain("bearing-1300002503.jpg");
+    expect(result.failures[0]).toContain("HTTP 404");
+  });
 });

@@ -4,11 +4,12 @@ import { Download, LoaderCircle, CheckCircle2, AlertTriangle, Square } from "luc
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useAuth } from "@/lib/auth-context";
+import { departmentCacheKey } from "@/lib/department-scope";
 import { prepareOffline } from "@/lib/offline-preparation.browser";
 import type { PreparationProgress, PreparationResult } from "@/lib/offline-preparation";
 
 export function OfflinePreparation({ online }: { online: boolean }) {
-  const { can, user, refresh } = useAuth();
+  const { can, user, department, refresh } = useAuth();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [running, setRunning] = useState(false);
@@ -17,10 +18,16 @@ export function OfflinePreparation({ online }: { online: boolean }) {
   const [error, setError] = useState("");
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const controller = useRef<AbortController | null>(null);
+  const userId = user?.id;
+  const departmentId = department?.id;
   useEffect(() => {
-    if (!user) return;
-    try { const raw = localStorage.getItem(`offline-prepared:${user.id}`); setSavedAt(raw ? (JSON.parse(raw) as { at: number }).at : null); } catch { setSavedAt(null); }
-  }, [user?.id]);
+    if (!userId || !departmentId) { setSavedAt(null); return; }
+    try {
+      const key = departmentCacheKey("offline-prepared", { userId, departmentId });
+      const raw = localStorage.getItem(key);
+      setSavedAt(raw ? (JSON.parse(raw) as { at: number }).at : null);
+    } catch { setSavedAt(null); }
+  }, [userId, departmentId]);
   useEffect(() => () => controller.current?.abort(), []);
   const start = async () => {
     if (!user || running) return;
@@ -55,7 +62,7 @@ export function OfflinePreparation({ online }: { online: boolean }) {
           <p className="text-xs text-muted-foreground">السجلات المحفوظة: {progress?.rows ?? result?.rows ?? 0}</p>
         </div>}
         {result?.complete && <div role="status" className="flex items-start gap-2 text-sm text-success"><CheckCircle2 className="mt-0.5 size-4 shrink-0" /><p>{result.rows} سجل · {result.images} صورة · {result.pages} صفحة</p></div>}
-        {(error || result?.failures.length) ? <div role="alert" className="space-y-2 text-sm text-destructive"><div className="flex items-start gap-2"><AlertTriangle className="size-4 shrink-0" /><span>{error || `لم يكتمل التحميل: ${result?.failures.length} عناصر تحتاج إعادة المحاولة`}</span></div>{result?.failures.slice(0, 5).map((failure, index) => <p className="break-words text-xs" key={index}>{failure}</p>)}</div> : null}
+        {(error || result?.failures.length) ? <div role="alert" className="space-y-2 text-sm text-destructive"><div className="flex items-start gap-2"><AlertTriangle className="size-4 shrink-0" /><span>{error || `لم يكتمل التحميل: ${result?.failures.length} عناصر تحتاج إعادة المحاولة`}</span></div>{result?.failures.slice(0, 5).map((failure, index) => <p className="break-words text-xs" key={index}>{failure}</p>)}{(result?.failures.length ?? 0) > 5 && <p className="text-xs text-muted-foreground">و {(result?.failures.length ?? 0) - 5} عناصر أخرى...</p>}</div> : null}
         {!online && <p className="text-sm text-destructive">اتصل بالإنترنت لتنزيل أحدث نسخة.</p>}
         <div className="flex flex-wrap justify-end gap-2">
           {running ? <Button variant="outline" onClick={() => controller.current?.abort()}><Square />إيقاف التحميل</Button> : <Button disabled={!online || !user} onClick={() => void start()}><Download />{error || result?.failures.length ? "إعادة المحاولة" : "تحميل البيانات والصور"}</Button>}

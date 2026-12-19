@@ -97,7 +97,11 @@ export default defineConfig({
             {
               urlPattern: ({ request, url }) => request.mode === "navigate" && !/^\/(?:api\/|_serverFn\/|_server\/|~oauth)/.test(url.pathname),
               handler: "NetworkFirst",
-              options: { networkTimeoutSeconds: 6, cacheableResponse: { statuses: [200] } },
+              options: {
+                networkTimeoutSeconds: 6,
+                matchOptions: { ignoreSearch: true },
+                cacheableResponse: { statuses: [200] },
+              },
             },
             {
               urlPattern: ({ url, request }) => request.destination === "image" || url.pathname.includes("/storage/v1/object/public/") || url.pathname.includes("/storage/v1/render/image/public/"),
