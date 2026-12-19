@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   ChevronLeft,
   ChevronRight,
-  ExternalLink,
   Image as ImageIcon,
   ImageOff,
   RotateCcw,
+  RotateCw,
   ZoomIn,
   ZoomOut,
   X,
@@ -121,7 +122,11 @@ export function PartImageGallery({
       </div>
 
       {images.length > 1 && (
-        <div className={`flex items-center gap-1.5 overflow-x-auto border-t border-border bg-background/75 ${isCompact ? "p-1.5" : "px-3 py-2"}`}>
+        <div
+          className={`flex items-center gap-1.5 overflow-x-auto border-t border-border bg-background/75 ${
+            isCompact ? "p-1.5" : "px-3 py-2"
+          }`}
+        >
           {images.map((url, idx) => {
             const active = idx === safeIdx;
             const thumbFailed = Boolean(failed[url]);
@@ -176,6 +181,10 @@ export function PartImagePlaceholder({
   );
 }
 
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 4;
+const clampZoom = (v: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Number(v.toFixed(2))));
+
 export function PartImageLightbox({
   state,
   english = false,
@@ -190,14 +199,40 @@ export function PartImageLightbox({
   onSelectIndex: (idx: number) => void;
 }) {
   const [zoom, setZoom] = useState(1);
+  const [rotation, setRotation] = useState(0);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [dragging, setDragging] = useState(false);
   const [failed, setFailed] = useState<Record<string, boolean>>({});
+  const dragRef = useRef<{ pointerId: number; startX: number; startY: number; originX: number; originY: number } | null>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const currentUrl = state.images[state.index];
   const currentFailed = Boolean(currentUrl && failed[currentUrl]);
   const hasMultiple = state.images.length > 1;
+  const isModified = zoom > 1 || rotation !== 0 || pan.x !== 0 || pan.y !== 0;
+
+  const resetView = useCallback(() => {
+    setZoom(1);
+    setRotation(0);
+    setPan({ x: 0, y: 0 });
+  }, []);
+
+  const applyZoom = useCallback((nextZoom: number) => {
+    const clamped = clampZoom(nextZoom);
+    setZoom(clamped);
+    if (clamped <= 1) setPan({ x: 0, y: 0 });
+  }, []);
 
   useEffect(() => {
-    setZoom(1);
-  }, [state.index]);
+    resetView();
+  }, [state.index, resetView]);
+
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -208,190 +243,257 @@ export function PartImageLightbox({
       } else if (e.key === "ArrowRight" && hasMultiple) {
         onSelectIndex((state.index + 1) % state.images.length);
       } else if (e.key === "+" || e.key === "=") {
-        setZoom((z) => Math.min(3, Number((z + 0.5).toFixed(2))));
+        applyZoom(zoom + 0.5);
       } else if (e.key === "-") {
-        setZoom((z) => Math.max(1, Number((z - 0.5).toFixed(2))));
+        applyZoom(zoom - 0.5);
+      } else if (e.key === "0") {
+        resetView();
+      } else if (e.key.toLowerCase() === "r") {
+        setRotation((r) => (r + 90) % 360);
       }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [handleEscape, hasMultiple, onClose, onSelectIndex, state.images.length, state.index]);
+  }, [applyZoom, handleEscape, hasMultiple, onClose, onSelectIndex, resetView, state.images.length, state.index, zoom]);
 
-  return (
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el || currentFailed || !currentUrl) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      applyZoom(zoom + (e.deltaY < 0 ? 0.35 : -0.35));
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [applyZoom, currentFailed, currentUrl, zoom]);
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLImageElement>) => {
+    if (zoom <= 1) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      originX: pan.x,
+      originY: pan.y,
+    };
+    setDragging(true);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLImageElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    setPan({
+      x: drag.originX + (e.clientX - drag.startX),
+      y: drag.originY + (e.clientY - drag.startY),
+    });
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLImageElement>) => {
+    if (dragRef.current?.pointerId === e.pointerId) {
+      dragRef.current = null;
+      setDragging(false);
+    }
+  };
+
+  const modal = (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={english ? `Image preview: ${state.title}` : `معاينة صورة: ${state.title}`}
       dir={english ? "ltr" : "rtl"}
-      className="fixed inset-0 z-[80] flex flex-col bg-black/90 text-white backdrop-blur-sm"
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-black/55 p-3 backdrop-blur-sm animate-in fade-in duration-150 sm:p-6"
       onClick={onClose}
     >
       <div
-        className="flex items-center justify-between gap-3 border-b border-white/10 bg-black/60 px-4 py-3"
+        className="flex max-h-[88dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-2xl animate-in zoom-in-95 duration-150"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-bold text-white">{state.title}</p>
-          <div className="flex items-center gap-2 text-[11px] text-white/70">
-            {state.subtitle && (
-              <span className="truncate font-mono" dir="ltr">
-                {state.subtitle}
-              </span>
-            )}
-            {hasMultiple && (
-              <span className="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px]" dir="ltr">
-                {state.index + 1} / {state.images.length}
-              </span>
-            )}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-4 py-3 sm:px-5">
+          <div className="min-w-0 flex-1">
+            <h3 className="truncate text-sm font-bold text-foreground sm:text-base">{state.title}</h3>
+            <div className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
+              {state.subtitle && (
+                <span className="truncate font-mono" dir="ltr">
+                  {state.subtitle}
+                </span>
+              )}
+              {hasMultiple && (
+                <span
+                  className="shrink-0 rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-foreground"
+                  dir="ltr"
+                >
+                  {state.index + 1} / {state.images.length}
+                </span>
+              )}
+            </div>
           </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
-          <button
-            type="button"
-            onClick={() => setZoom((z) => Math.max(1, Number((z - 0.5).toFixed(2))))}
-            disabled={zoom <= 1}
-            aria-label={english ? "Zoom out" : "تصغير"}
-            title={english ? "Zoom out" : "تصغير"}
-            className="grid h-8 w-8 place-items-center rounded-md border border-white/15 bg-white/10 transition hover:bg-white/20 disabled:opacity-40"
-          >
-            <ZoomOut className="h-4 w-4" />
-          </button>
-          <span className="min-w-[2.5rem] text-center font-mono text-[11px] text-white/80" dir="ltr">
-            {Math.round(zoom * 100)}%
-          </span>
-          <button
-            type="button"
-            onClick={() => setZoom((z) => Math.min(3, Number((z + 0.5).toFixed(2))))}
-            disabled={zoom >= 3}
-            aria-label={english ? "Zoom in" : "تكبير"}
-            title={english ? "Zoom in" : "تكبير"}
-            className="grid h-8 w-8 place-items-center rounded-md border border-white/15 bg-white/10 transition hover:bg-white/20 disabled:opacity-40"
-          >
-            <ZoomIn className="h-4 w-4" />
-          </button>
-          {zoom > 1 && (
-            <button
-              type="button"
-              onClick={() => setZoom(1)}
-              aria-label={english ? "Reset zoom" : "إعادة الضبط"}
-              title={english ? "Reset zoom" : "إعادة الضبط"}
-              className="grid h-8 w-8 place-items-center rounded-md border border-white/15 bg-white/10 transition hover:bg-white/20"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-            </button>
-          )}
-          {currentUrl && (
-            <a
-              href={currentUrl}
-              target="_blank"
-              rel="noreferrer"
-              aria-label={english ? "Open original image" : "فتح الصورة الأصلية"}
-              title={english ? "Open original image" : "فتح الصورة الأصلية"}
-              className="grid h-8 w-8 place-items-center rounded-md border border-white/15 bg-white/10 transition hover:bg-white/20"
-            >
-              <ExternalLink className="h-3.5 w-3.5" />
-            </a>
-          )}
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={english ? "Close preview" : "إغلاق المعاينة"}
-            title={english ? "Close preview" : "إغلاق المعاينة"}
-            className="ms-1 grid h-8 w-8 place-items-center rounded-md border border-white/15 bg-white/10 transition hover:bg-white/25"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
 
-      <div className="relative flex flex-1 items-center justify-center overflow-auto p-4" onClick={onClose}>
-        {hasMultiple && (
-          <>
+          <div className="flex shrink-0 items-center gap-1">
             <button
               type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onSelectIndex((state.index - 1 + state.images.length) % state.images.length);
-              }}
-              aria-label={english ? "Previous image" : "الصورة السابقة"}
-              className="fixed left-3 top-1/2 z-10 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-white/20 bg-black/60 text-white shadow-lg transition hover:bg-black/85 sm:left-5"
+              onClick={() => applyZoom(zoom - 0.5)}
+              disabled={zoom <= MIN_ZOOM}
+              aria-label={english ? "Zoom out" : "تصغير"}
+              title={english ? "Zoom out (-)" : "تصغير (-)"}
+              className="grid h-8 w-8 place-items-center rounded-lg border border-border bg-background text-foreground transition hover:bg-muted disabled:opacity-40"
             >
-              <ChevronLeft className="h-5 w-5" />
+              <ZoomOut className="h-4 w-4" />
             </button>
             <button
               type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onSelectIndex((state.index + 1) % state.images.length);
-              }}
-              aria-label={english ? "Next image" : "الصورة التالية"}
-              className="fixed right-3 top-1/2 z-10 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-white/20 bg-black/60 text-white shadow-lg transition hover:bg-black/85 sm:right-5"
+              onClick={() => applyZoom(zoom > 1 ? 1 : 2)}
+              title={english ? "Toggle zoom" : "تبديل التكبير"}
+              className="min-w-[3.1rem] rounded-lg border border-border bg-muted/60 px-2 py-1 text-center font-mono text-xs font-semibold text-foreground transition hover:bg-muted"
+              dir="ltr"
             >
-              <ChevronRight className="h-5 w-5" />
+              {Math.round(zoom * 100)}%
             </button>
-          </>
-        )}
-
-        {currentUrl && !currentFailed ? (
-          <img
-            src={currentUrl}
-            alt={`${state.title} ${state.index + 1}`}
-            onClick={(e) => e.stopPropagation()}
-            onDoubleClick={(e) => {
-              e.stopPropagation();
-              setZoom((z) => (z > 1 ? 1 : 2));
-            }}
-            onError={() => setFailed((prev) => ({ ...prev, [currentUrl]: true }))}
-            style={{ transform: `scale(${zoom})` }}
-            className={`max-h-full max-w-full rounded-lg object-contain shadow-2xl transition-transform duration-200 ${
-              zoom > 1 ? "cursor-zoom-out" : "cursor-zoom-in"
-            }`}
-          />
-        ) : (
-          <div className="flex flex-col items-center gap-2 text-white/70" onClick={(e) => e.stopPropagation()}>
-            <ImageOff className="h-8 w-8" />
-            <span className="text-xs">{english ? "Could not load this image" : "تعذر تحميل هذه الصورة"}</span>
-          </div>
-        )}
-      </div>
-
-      {hasMultiple && (
-        <div
-          className="flex items-center justify-center gap-2 overflow-x-auto border-t border-white/10 bg-black/60 px-4 py-2.5"
-          onClick={(e) => e.stopPropagation()}
-        >
-          {state.images.map((url, idx) => {
-            const thumbFailed = Boolean(failed[url]);
-            return (
+            <button
+              type="button"
+              onClick={() => applyZoom(zoom + 0.5)}
+              disabled={zoom >= MAX_ZOOM}
+              aria-label={english ? "Zoom in" : "تكبير"}
+              title={english ? "Zoom in (+)" : "تكبير (+)"}
+              className="grid h-8 w-8 place-items-center rounded-lg border border-border bg-background text-foreground transition hover:bg-muted disabled:opacity-40"
+            >
+              <ZoomIn className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setRotation((r) => (r + 90) % 360)}
+              aria-label={english ? "Rotate image" : "تدوير الصورة"}
+              title={english ? "Rotate 90° (R)" : "تدوير 90° (R)"}
+              className="grid h-8 w-8 place-items-center rounded-lg border border-border bg-background text-foreground transition hover:bg-muted"
+            >
+              <RotateCw className="h-4 w-4" />
+            </button>
+            {isModified && (
               <button
-                key={`${url}-${idx}`}
                 type="button"
-                onClick={() => onSelectIndex(idx)}
-                aria-label={english ? `View image ${idx + 1}` : `عرض الصورة ${idx + 1}`}
-                className={`h-12 w-12 shrink-0 overflow-hidden rounded-md border bg-white/5 transition ${
-                  idx === state.index
-                    ? "border-primary ring-2 ring-primary/60"
-                    : "border-white/20 opacity-65 hover:opacity-100"
-                }`}
+                onClick={resetView}
+                aria-label={english ? "Reset view" : "إعادة الضبط"}
+                title={english ? "Reset view (0)" : "إعادة الضبط (0)"}
+                className="grid h-8 w-8 place-items-center rounded-lg border border-border bg-background text-foreground transition hover:bg-muted"
               >
-                {thumbFailed ? (
-                  <span className="grid h-full w-full place-items-center text-white/60">
-                    <ImageOff className="h-4 w-4" />
-                  </span>
-                ) : (
-                  <img
-                    src={url}
-                    alt={`${state.title} ${idx + 1}`}
-                    onError={() => setFailed((prev) => ({ ...prev, [url]: true }))}
-                    className="h-full w-full object-contain p-0.5"
-                    loading="lazy"
-                  />
-                )}
+                <RotateCcw className="h-3.5 w-3.5" />
               </button>
-            );
-          })}
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={english ? "Close preview" : "إغلاق المعاينة"}
+              title={english ? "Close (Esc)" : "إغلاق (Esc)"}
+              className="ms-1 grid h-8 w-8 place-items-center rounded-lg border border-border bg-muted/70 text-foreground transition hover:bg-destructive hover:text-destructive-foreground hover:border-destructive"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
-      )}
+
+        <div
+          ref={stageRef}
+          className="relative flex min-h-[16rem] flex-1 select-none items-center justify-center overflow-hidden bg-muted/45 p-4 sm:min-h-[22rem] sm:p-6"
+        >
+          {hasMultiple && (
+            <>
+              <button
+                type="button"
+                onClick={() => onSelectIndex((state.index - 1 + state.images.length) % state.images.length)}
+                aria-label={english ? "Previous image" : "الصورة السابقة"}
+                className="absolute left-3 top-1/2 z-10 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full border border-border bg-background/90 text-foreground shadow-md backdrop-blur-sm transition hover:bg-background"
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onSelectIndex((state.index + 1) % state.images.length)}
+                aria-label={english ? "Next image" : "الصورة التالية"}
+                className="absolute right-3 top-1/2 z-10 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full border border-border bg-background/90 text-foreground shadow-md backdrop-blur-sm transition hover:bg-background"
+              >
+                <ChevronRight className="h-5 w-5" />
+              </button>
+            </>
+          )}
+
+          {currentUrl && !currentFailed ? (
+            <img
+              src={currentUrl}
+              alt={`${state.title} ${state.index + 1}`}
+              draggable={false}
+              onDoubleClick={() => applyZoom(zoom > 1 ? 1 : 2)}
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={handlePointerUp}
+              onError={() => setFailed((prev) => ({ ...prev, [currentUrl]: true }))}
+              style={{
+                transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom}) rotate(${rotation}deg)`,
+              }}
+              className={`max-h-[60dvh] max-w-full rounded-xl bg-background object-contain shadow-lg ${
+                dragging ? "transition-none cursor-grabbing" : "transition-transform duration-200"
+              } ${zoom > 1 ? (dragging ? "" : "cursor-grab") : "cursor-zoom-in"}`}
+            />
+          ) : (
+            <div className="flex flex-col items-center gap-2 text-muted-foreground">
+              <ImageOff className="h-9 w-9 opacity-60" />
+              <span className="text-sm">{english ? "Could not load this image" : "تعذر تحميل هذه الصورة"}</span>
+            </div>
+          )}
+
+          {currentUrl && !currentFailed && (
+            <span className="pointer-events-none absolute bottom-2.5 right-3 hidden rounded-md border border-border/70 bg-background/85 px-2 py-0.5 text-[10px] text-muted-foreground shadow-sm backdrop-blur-sm sm:inline">
+              {zoom > 1
+                ? english
+                  ? "Drag to pan · Double-click to reset"
+                  : "اسحب لتحريك الصورة · نقر مزدوج للعودة"
+                : english
+                ? "Scroll or double-click to zoom"
+                : "مرّر أو انقر مرتين للتكبير"}
+            </span>
+          )}
+        </div>
+
+        {hasMultiple && (
+          <div className="flex items-center justify-center gap-2 overflow-x-auto border-t border-border bg-card px-4 py-2.5">
+            {state.images.map((url, idx) => {
+              const thumbFailed = Boolean(failed[url]);
+              return (
+                <button
+                  key={`${url}-${idx}`}
+                  type="button"
+                  onClick={() => onSelectIndex(idx)}
+                  aria-label={english ? `View image ${idx + 1}` : `عرض الصورة ${idx + 1}`}
+                  className={`h-12 w-12 shrink-0 overflow-hidden rounded-lg border bg-muted/50 transition ${
+                    idx === state.index
+                      ? "border-primary ring-2 ring-primary/35"
+                      : "border-border opacity-70 hover:opacity-100"
+                  }`}
+                >
+                  {thumbFailed ? (
+                    <span className="grid h-full w-full place-items-center text-muted-foreground">
+                      <ImageOff className="h-4 w-4" />
+                    </span>
+                  ) : (
+                    <img
+                      src={url}
+                      alt={`${state.title} ${idx + 1}`}
+                      onError={() => setFailed((prev) => ({ ...prev, [url]: true }))}
+                      className="h-full w-full object-contain p-0.5"
+                      loading="lazy"
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </div>
   );
+
+  if (typeof document === "undefined") return null;
+  return createPortal(modal, document.body);
 }

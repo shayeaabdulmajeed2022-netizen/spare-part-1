@@ -2,7 +2,7 @@ import { useAuth } from "@/lib/auth-context";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
-import { Search, Package, Trash2, Upload, Edit, X, Image as ImageIcon, ImageOff, ZoomIn, Menu, ChevronDown, FileSpreadsheet, RefreshCw, Download } from "lucide-react";
+import { Search, Package, Trash2, Upload, Edit, X, Image as ImageIcon, ImageOff, ZoomIn, Menu, ChevronDown, ChevronUp, FileSpreadsheet, RefreshCw, Download, Copy, Check, Factory, MapPin, History, FileText } from "lucide-react";
 import { AppHeader } from "@/components/parts/AppHeader";
 import {
   PartImageGallery,
@@ -471,127 +471,20 @@ function MaterialsPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5 mt-6">
-          {filtered.map((m) => {
-            const matIndents = getMaterialIndents(m.material_number);
-            const receipt = supplyPrices.get(m.material_number);
-            const unitPrice = receipt ? receiptUnitPrice(receipt) : null;
-            const imgUrls = Array.from(new Set((m.images ?? []).filter(Boolean).map((k) => imageUrl(k))));
-            return (
-              <article key={m.id} className="bg-card rounded-md shadow-sm border border-border overflow-hidden hover:shadow-md transition">
-                {imgUrls.length > 0 ? (
-                  <PartImageGallery
-                    images={imgUrls}
-                    title={m.name}
-                    variant="card"
-                    onOpenLightbox={(index) =>
-                      setLightbox({
-                        images: imgUrls,
-                        index,
-                        title: m.name,
-                        subtitle: m.material_number,
-                      })
-                    }
-                  />
-                ) : (
-                  <PartImagePlaceholder />
-                )}
-                <div className="p-4 sm:p-6">
-                  <div className="flex items-start justify-between mb-3">
-                    <div className="flex-1">
-                      <h3 className="text-base sm:text-lg font-bold line-clamp-2">{m.name}</h3>
-                      <p className="text-xs sm:text-sm text-muted-foreground">
-                        رقم:{" "}
-                        <Link
-                          to="/history"
-                          search={{ material: m.material_number }}
-                           className="font-mono font-semibold text-primary hover:underline"
-                          title="عرض حركة الصنف"
-                        >
-                          {m.material_number}
-                        </Link>
-                      </p>
-                      {(() => {
-                        const st = movementStats.get(m.material_number);
-                        if (!st) return null;
-                        return st.moving ? (
-                          <p className="text-[10px] mt-1">
-                            <span className="px-2 py-0.5 rounded-full bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300 font-bold">صنف متحرك</span>
-                            <span className="ml-2 text-muted-foreground">متوسط 3 سنوات: {Math.round(st.avg3y).toLocaleString()}</span>
-                          </p>
-                        ) : (
-                          <p className="text-[10px] mt-1">
-                            <span className="px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300 font-bold">صنف راكد</span>
-                          </p>
-                        );
-                      })()}
-                    </div>
-                    <span className={`px-2 sm:px-3 py-1 rounded-full text-xs font-semibold flex-shrink-0 mr-2 ${m.quantity > 0 ? "bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-300" : "bg-red-100 dark:bg-red-900/50 text-red-700 dark:text-red-300"}`}>{m.quantity}</span>
-                  </div>
-                  <div className="space-y-1 mb-3 text-xs sm:text-sm">
-                    {m.manufacturer_number && <p className="text-muted-foreground"><span className="font-semibold">رقم مصنعي:</span> {m.manufacturer_number}</p>}
-                    {m.location && <p className="text-muted-foreground"><span className="font-semibold">موقع:</span> {m.location}</p>}
-                    {m.description && <p className="text-muted-foreground line-clamp-2"><span className="font-semibold">وصف:</span> {m.description}</p>}
-                    {showPrices && (
-                      <div className="mt-3 border-t border-border pt-3">
-                        <p className="flex flex-wrap items-baseline justify-between gap-2">
-                          <span className="font-semibold text-muted-foreground">سعر الحبة</span>
-                          <span className="font-bold text-primary tabular-nums">
-                            {priceState?.status === "ready"
-                              ? unitPrice === null ? "غير متوفر" : unitPrice.toLocaleString("ar-SA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-                              : priceState?.status === "error" ? "تعذر تحميل السعر" : "جاري التحميل…"}
-                          </span>
-                        </p>
-                        {priceState?.status === "ready" && receipt && unitPrice !== null && (
-                          <p className="mt-1 text-xs text-muted-foreground">آخر توريد: <time dateTime={receipt.supply_date}>{formatDate(receipt.supply_date)}</time></p>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                  {matIndents.length > 0 && (
-                    <div className="mb-3">
-                      <div className="flex items-center justify-between mb-2">
-                        <div className="flex items-center gap-2">
-                          <div className="w-1.5 h-4 bg-gradient-to-b from-indigo-500 to-indigo-700 rounded-full" />
-                          <p className="text-xs font-bold text-indigo-700 dark:text-indigo-300">الإندنتات المرتبطة</p>
-                        </div>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white">{matIndents.length}</span>
-                      </div>
-                      <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
-                        {matIndents.slice(0, 4).map((i, idx) => (
-                          <div key={idx} className="bg-gradient-to-br from-indigo-50 to-white dark:from-indigo-950/40 dark:to-card border border-indigo-200 dark:border-indigo-800 rounded-xl overflow-hidden shadow-sm hover:shadow-md transition">
-                            <div className="flex items-center justify-between px-3 py-2 bg-indigo-100/80 dark:bg-indigo-900/50 border-b border-indigo-200 dark:border-indigo-800">
-                              <span className="text-xs font-bold text-indigo-800 dark:text-indigo-200 truncate">INDENT: {i.indent_no}</span>
-                              {i.status && <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-card border border-indigo-200 dark:border-indigo-700 flex-shrink-0">{i.status}</span>}
-                            </div>
-                            <div className="px-3 py-2 space-y-1.5">
-                              <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-                                {i.ordered_date && <span><b className="text-foreground/80">التاريخ:</b> {formatDate(i.ordered_date)}</span>}
-                                {i.quantity_no > 0 && <span><b className="text-foreground/80">الكمية:</b> {i.quantity_no}</span>}
-                                {i.sp && <span><b className="text-foreground/80">SP:</b> {i.sp}</span>}
-                                {i.pr && <span><b className="text-foreground/80">PR:</b> {i.pr}</span>}
-                              </div>
-                              {i.description && (
-                                <p className="text-[11px] text-muted-foreground line-clamp-2 pt-1 border-t border-indigo-100 dark:border-indigo-900"><b className="text-foreground/80">الوصف:</b> {i.description}</p>
-                              )}
-                              {i.note && (
-                                <p className="text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 rounded-md px-2 py-1 line-clamp-2"><b>ملاحظة:</b> {i.note}</p>
-                              )}
-                            </div>
-                          </div>
-                        ))}
-                        {matIndents.length > 4 && <p className="text-xs text-center text-indigo-600 dark:text-indigo-400 font-semibold">+{matIndents.length - 4} إندنتات أخرى</p>}
-                      </div>
-                    </div>
-                  )}
-                  {can("materials_edit") && (
-                  <button onClick={() => { setEditingOldQty(m.quantity); setEditing(m); }} className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-primary text-primary-foreground rounded-lg hover:opacity-90 font-semibold text-sm">
-                    <Edit className="w-4 h-4" /> تحرير
-                  </button>
-                  )}
-                </div>
-              </article>
-            );
-          })}
+          {filtered.map((m) => (
+            <MaterialCard
+              key={m.id}
+              material={m}
+              matIndents={getMaterialIndents(m.material_number)}
+              movementStat={movementStats.get(m.material_number)}
+              showPrices={showPrices}
+              priceStatus={priceState?.status}
+              receipt={supplyPrices.get(m.material_number)}
+              canEdit={can("materials_edit")}
+              onEdit={() => { setEditingOldQty(m.quantity); setEditing(m); }}
+              onOpenLightbox={setLightbox}
+            />
+          ))}
         </div>
 
         {filtered.length === 0 && (
@@ -665,6 +558,285 @@ function Stat({ label, value, color = "" }: { label: string; value: number; colo
       <p className="text-xs sm:text-sm text-muted-foreground mb-1">{label}</p>
       <p className={`text-xl sm:text-3xl font-bold ${color}`}>{value}</p>
     </div>
+  );
+}
+
+function MaterialCard({
+  material: m,
+  matIndents,
+  movementStat,
+  showPrices,
+  priceStatus,
+  receipt,
+  canEdit,
+  onEdit,
+  onOpenLightbox,
+}: {
+  material: Material;
+  matIndents: Indent[];
+  movementStat?: { moving: boolean; avg3y: number; lastDate: string | null };
+  showPrices: boolean;
+  priceStatus?: "ready" | "loading" | "error";
+  receipt?: Parameters<typeof receiptUnitPrice>[0] & { supply_date: string };
+  canEdit: boolean;
+  onEdit: () => void;
+  onOpenLightbox: (state: PartImageLightboxState) => void;
+}) {
+  const [indentsOpen, setIndentsOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const unitPrice = receipt ? receiptUnitPrice(receipt) : null;
+  const imgUrls = useMemo(
+    () => Array.from(new Set((m.images ?? []).filter(Boolean).map((k) => imageUrl(k)))),
+    [m.images],
+  );
+  const inStock = m.quantity > 0;
+
+  const copyCode = async () => {
+    try {
+      await navigator.clipboard.writeText(m.material_number);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      toast.error("تعذر نسخ رقم المادة");
+    }
+  };
+
+  return (
+    <article className="flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg">
+      {imgUrls.length > 0 ? (
+        <PartImageGallery
+          images={imgUrls}
+          title={m.name}
+          variant="card"
+          onOpenLightbox={(index) =>
+            onOpenLightbox({
+              images: imgUrls,
+              index,
+              title: m.name,
+              subtitle: m.material_number,
+            })
+          }
+        />
+      ) : (
+        <PartImagePlaceholder />
+      )}
+
+      <div className="flex flex-1 flex-col p-4 sm:p-5">
+        {/* Header: Title + code + stock readout */}
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <h3 className="line-clamp-2 text-[15px] font-bold leading-snug text-foreground sm:text-base" title={m.name}>
+              {m.name}
+            </h3>
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              <Link
+                to="/history"
+                search={{ material: m.material_number }}
+                className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/60 px-2 py-0.5 font-mono text-xs font-semibold text-primary transition hover:border-primary/40 hover:bg-primary/10"
+                title="عرض حركة الصنف"
+                dir="ltr"
+              >
+                {m.material_number}
+              </Link>
+              <button
+                type="button"
+                onClick={() => void copyCode()}
+                className="grid h-6 w-6 place-items-center rounded-md border border-transparent text-muted-foreground transition hover:border-border hover:bg-muted hover:text-foreground"
+                title={copied ? "تم النسخ" : "نسخ رقم المادة"}
+                aria-label="نسخ رقم المادة"
+              >
+                {copied ? <Check className="h-3.5 w-3.5 text-success" /> : <Copy className="h-3.5 w-3.5" />}
+              </button>
+            </div>
+          </div>
+
+          <div
+            className={`flex min-w-[3.75rem] shrink-0 flex-col items-center justify-center rounded-lg border px-2.5 py-1.5 ${
+              inStock
+                ? "border-success/25 bg-success/10 text-success"
+                : "border-destructive/25 bg-destructive/10 text-destructive"
+            }`}
+          >
+            <span className="font-mono text-lg font-bold leading-none tabular-nums">
+              {m.quantity.toLocaleString()}
+            </span>
+            <span className="mt-1 text-[10px] font-semibold leading-none">
+              {inStock ? "متوفر" : "نفد"}
+            </span>
+          </div>
+        </div>
+
+        {/* Movement indicator */}
+        {movementStat && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-y border-border/70 py-1.5 text-[11px]">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  movementStat.moving ? "bg-success" : "bg-warning"
+                }`}
+              />
+              <span>{movementStat.moving ? "صنف متحرك" : "صنف راكد"}</span>
+            </span>
+            {movementStat.moving && (
+              <span className="text-muted-foreground tabular-nums">
+                متوسط 3 سنوات: <strong className="text-foreground">{Math.round(movementStat.avg3y).toLocaleString()}</strong>
+              </span>
+            )}
+          </div>
+        )}
+
+        {/* Structured specs */}
+        {(m.manufacturer_number || m.location || m.description) && (
+          <div className="mt-3 space-y-2">
+            {(m.manufacturer_number || m.location) && (
+              <dl className="grid grid-cols-2 gap-2 rounded-lg border border-border/70 bg-muted/35 p-2.5 text-xs">
+                {m.manufacturer_number && (
+                  <div className={`min-w-0 ${!m.location ? "col-span-2" : ""}`}>
+                    <dt className="flex items-center gap-1 text-[10px] font-medium text-muted-foreground">
+                      <Factory className="h-3 w-3 shrink-0" />
+                      <span>الرقم المصنعي</span>
+                    </dt>
+                    <dd className="mt-0.5 truncate font-mono text-xs font-semibold text-foreground" dir="ltr" title={m.manufacturer_number}>
+                      {m.manufacturer_number}
+                    </dd>
+                  </div>
+                )}
+                {m.location && (
+                  <div className={`min-w-0 ${!m.manufacturer_number ? "col-span-2" : ""}`}>
+                    <dt className="flex items-center gap-1 text-[10px] font-medium text-muted-foreground">
+                      <MapPin className="h-3 w-3 shrink-0" />
+                      <span>الموقع</span>
+                    </dt>
+                    <dd className="mt-0.5 truncate text-xs font-semibold text-foreground" title={m.location}>
+                      {m.location}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+            )}
+            {m.description && (
+              <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground" title={m.description}>
+                {m.description}
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* Permission-gated receipt price */}
+        {showPrices && (
+          <div className="mt-3 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2">
+            <div className="flex items-baseline justify-between gap-2 text-xs">
+              <span className="font-medium text-muted-foreground">سعر الحبة</span>
+              <span className="font-bold text-primary tabular-nums">
+                {priceStatus === "ready"
+                  ? unitPrice === null
+                    ? "غير متوفر"
+                    : unitPrice.toLocaleString("ar-SA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                  : priceStatus === "error"
+                  ? "تعذر تحميل السعر"
+                  : "جاري التحميل…"}
+              </span>
+            </div>
+            {priceStatus === "ready" && receipt && unitPrice !== null && (
+              <p className="mt-0.5 text-[11px] text-muted-foreground">
+                آخر توريد: <time dateTime={receipt.supply_date}>{formatDate(receipt.supply_date)}</time>
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* Collapsible linked indents */}
+        {matIndents.length > 0 && (
+          <div className="mt-3 rounded-lg border border-border bg-muted/25">
+            <button
+              type="button"
+              onClick={() => setIndentsOpen((v) => !v)}
+              aria-expanded={indentsOpen}
+              className="flex w-full items-center justify-between gap-2 px-3 py-2 text-xs font-semibold text-foreground transition hover:bg-muted/60 rounded-lg"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <FileText className="h-3.5 w-3.5 text-primary" />
+                <span>الإندنتات المرتبطة</span>
+                <span className="rounded bg-primary/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-primary">
+                  {matIndents.length}
+                </span>
+              </span>
+              {indentsOpen ? (
+                <ChevronUp className="h-4 w-4 text-muted-foreground" />
+              ) : (
+                <ChevronDown className="h-4 w-4 text-muted-foreground" />
+              )}
+            </button>
+            {indentsOpen && (
+              <div className="space-y-2 border-t border-border p-2.5 max-h-64 overflow-y-auto">
+                {matIndents.slice(0, 6).map((i, idx) => (
+                  <div key={i.id ?? idx} className="rounded-md border border-border bg-background p-2.5 text-[11px]">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate font-mono font-bold text-foreground" dir="ltr">
+                        INDENT {i.indent_no}
+                      </span>
+                      {i.status && (
+                        <span className="shrink-0 rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-foreground">
+                          {i.status}
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1 text-muted-foreground">
+                      {i.ordered_date && <span><b className="text-foreground/80">التاريخ:</b> {formatDate(i.ordered_date)}</span>}
+                      {i.quantity_no > 0 && <span><b className="text-foreground/80">الكمية:</b> {i.quantity_no}</span>}
+                      {i.sp && <span><b className="text-foreground/80">SP:</b> {i.sp}</span>}
+                      {i.pr && <span><b className="text-foreground/80">PR:</b> {i.pr}</span>}
+                    </div>
+                    {i.description && (
+                      <p className="mt-1.5 line-clamp-2 border-t border-border/60 pt-1 text-muted-foreground">
+                        {i.description}
+                      </p>
+                    )}
+                    {i.note && (
+                      <p className="mt-1.5 line-clamp-2 rounded bg-warning/15 px-2 py-1 text-foreground">
+                        <b>ملاحظة:</b> {i.note}
+                      </p>
+                    )}
+                  </div>
+                ))}
+                {matIndents.length > 6 && (
+                  <p className="text-center text-[11px] font-semibold text-primary">
+                    +{matIndents.length - 6} إندنتات أخرى
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Aligned bottom action bar */}
+        <div className="mt-auto pt-4">
+          <div className="flex items-center gap-2 border-t border-border pt-3">
+            {canEdit && (
+              <button
+                type="button"
+                onClick={onEdit}
+                className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground shadow-sm transition hover:opacity-90 sm:text-sm"
+              >
+                <Edit className="h-4 w-4" />
+                <span>تحرير</span>
+              </button>
+            )}
+            <Link
+              to="/history"
+              search={{ material: m.material_number }}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg border border-border bg-background px-3 py-2 text-xs font-semibold text-foreground transition hover:border-primary/40 hover:bg-muted sm:text-sm ${
+                canEdit ? "" : "flex-1"
+              }`}
+              title="عرض حركة الصنف"
+            >
+              <History className="h-4 w-4 text-primary" />
+              <span>الحركة</span>
+            </Link>
+          </div>
+        </div>
+      </div>
+    </article>
   );
 }
 
