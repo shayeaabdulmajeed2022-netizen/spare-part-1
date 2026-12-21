@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Package, FileText, Moon, Sun, ChevronDown, Menu, AlertTriangle, History, Sparkles, TrendingDown, Activity, Bell, Users, LogOut, ScanSearch, Camera, X, Globe, MoreHorizontal, ShoppingBag } from "lucide-react";
+import { Package, FileText, Moon, Sun, ChevronDown, Menu, AlertTriangle, History, Sparkles, TrendingDown, Activity, Bell, Users, HardDrive, LogOut, ScanSearch, Camera, X, Globe, MoreHorizontal, ShoppingBag } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { NotificationBell } from "@/components/parts/NotificationBell";
@@ -19,6 +19,7 @@ const NAV: { to: string; label: string; english: string; icon: React.ComponentTy
   { to: "/notifications", label: "مركز الإشعارات", english: "Notifications", icon: Bell, permission: "notifications_view" },
   { to: "/auto-images", label: "اقتراح صور للأصناف", english: "Image suggestions", icon: Sparkles, permission: "image_suggestions_view" },
   { to: "/users", label: "إدارة المستخدمين", english: "Users", icon: Users, permission: "users_manage" },
+  { to: "/storage", label: "قسم التخزين", english: "Storage", icon: HardDrive, permission: "storage_manage" },
 ];
 
 export type HeaderAction = {

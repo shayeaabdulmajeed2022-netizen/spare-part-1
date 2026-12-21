@@ -37,7 +37,7 @@ async function checkDelegation(actor: Awaited<ReturnType<typeof administrator>>,
   const { data: own, error } = await actor.db.from("user_permissions").select("permission").eq("user_id", actor.userId);
   if (error) throw new Error("تعذر التحقق من الصلاحيات");
   const allowed = new Set((own ?? []).map((p: { permission: string }) => p.permission));
-  if (permissions.some((p) => p === "users_manage" || !allowed.has(p))) throw new Error("يمكنك منح صلاحيات قسمك المتاحة لك فقط");
+  if (permissions.some((p) => p === "users_manage" || p === "storage_manage" || !allowed.has(p))) throw new Error("يمكنك منح صلاحيات قسمك المتاحة لك فقط");
 }
 
 export const listAppUsers = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {

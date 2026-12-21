@@ -31,7 +31,7 @@ interface AuthState {
 
 const AuthContext = createContext<AuthState | null>(null);
 
-type AuthCache = { profile: AuthProfile | null; permissions: string[]; department: { id: string; name: string } | null; departments: { id: string; name: string }[]; isDepartmentManager: boolean };
+type AuthCache = { profile: AuthProfile | null; permissions: string[]; department: { id: string; name: string } | null; departments: { id: string; name: string }[]; isDepartmentManager: boolean; isRoleAdmin?: boolean };
 
 export function authCacheKey(userId: string) {
   return `auth-cache:departments:${userId}`;
@@ -60,13 +60,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [department, setDepartment] = useState<AuthState["department"]>(null);
   const [departments, setDepartments] = useState<AuthState["departments"]>([]);
   const [isDepartmentManager, setIsDepartmentManager] = useState(false);
+  const [isRoleAdmin, setIsRoleAdmin] = useState(false);
 
   const load = useCallback(async (activeSession: Session | null) => {
     setSession(activeSession);
     if (!activeSession?.user) {
       setProfile(null);
       setPermissions(new Set());
-      setDepartment(null); setDepartments([]); setIsDepartmentManager(false); setDepartmentScope(null);
+      setDepartment(null); setDepartments([]); setIsDepartmentManager(false); setIsRoleAdmin(false); setDepartmentScope(null);
       setLoading(false);
       return;
     }
@@ -75,7 +76,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (cached) {
       setProfile(cached.profile);
       setPermissions(new Set(cached.permissions));
-      setDepartment(cached.department); setDepartments(cached.departments); setIsDepartmentManager(cached.isDepartmentManager);
+      setDepartment(cached.department); setDepartments(cached.departments); setIsDepartmentManager(cached.isDepartmentManager); setIsRoleAdmin(cached.isRoleAdmin === true);
       setDepartmentScope(cached.department ? { userId: activeSession.user.id, departmentId: cached.department.id } : null);
       setLoading(false);
     }
@@ -107,13 +108,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       setDepartmentScope(nextDepartment ? { userId: activeSession.user.id, departmentId: nextDepartment.id } : null);
       setProfile(nextProfile); setDepartment(nextDepartment); setDepartments(allDepartments ?? []); setIsDepartmentManager(membership?.role === "manager");
-      const { data: perms } = await supabase
-        .from("user_permissions")
-        .select("permission")
-        .eq("user_id", activeSession.user.id);
+      const [{ data: perms }, { data: roleRows }] = await Promise.all([
+        supabase
+          .from("user_permissions")
+          .select("permission")
+          .eq("user_id", activeSession.user.id),
+        supabase
+          .from("user_roles")
+          .select("role")
+          .eq("user_id", activeSession.user.id),
+      ]);
       const nextPerms = (perms ?? []).map((p) => p.permission);
+      const nextIsRoleAdmin = (roleRows ?? []).some((r) => {
+        const val = typeof r.role === "string" ? r.role.toLowerCase() : "";
+        return val === "super_admin" || val === "admin";
+      });
       setPermissions(new Set(nextPerms));
-      writeAuthCache(activeSession.user.id, { profile: nextProfile, permissions: nextPerms, department: nextDepartment, departments: allDepartments ?? [], isDepartmentManager: membership?.role === "manager" });
+      setIsRoleAdmin(nextIsRoleAdmin);
+      writeAuthCache(activeSession.user.id, { profile: nextProfile, permissions: nextPerms, department: nextDepartment, departments: allDepartments ?? [], isDepartmentManager: membership?.role === "manager", isRoleAdmin: nextIsRoleAdmin });
     } catch {
       if (!cached) {
         setProfile(null);
@@ -145,7 +157,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<AuthState>(() => {
     const superAdmin = profile?.is_super_admin === true;
-    const can = (permission: PermissionKey) => !!department && (superAdmin || (permission === "users_manage" && isDepartmentManager) || permissions.has(permission));
+    const can = (permission: PermissionKey) => !!department && (superAdmin || (permission === "users_manage" && isDepartmentManager) || (permission === "storage_manage" && isRoleAdmin) || permissions.has(permission));
     return {
       loading,
       user: session?.user ?? null,
@@ -174,7 +186,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         window.location.href = "/auth";
       },
     };
-  }, [loading, session, profile, permissions, load, department, departments, isDepartmentManager]);
+  }, [loading, session, profile, permissions, load, department, departments, isDepartmentManager, isRoleAdmin]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

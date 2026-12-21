@@ -22,6 +22,7 @@ export const PERMISSION_KEYS = [
   "excel_import",
   "source_update",
   "users_manage",
+  "storage_manage",
 ] as const;
 
 export type PermissionKey = (typeof PERMISSION_KEYS)[number];
@@ -49,6 +50,7 @@ export const PERMISSION_LABELS: Record<PermissionKey, string> = {
   excel_import: "استيراد Excel",
   source_update: "تحديث من المصدر",
   users_manage: "إدارة المستخدمين والصلاحيات",
+  storage_manage: "إدارة قسم التخزين",
 };
 
 export const PERMISSION_GROUPS: { title: string; keys: PermissionKey[] }[] = [
@@ -60,7 +62,7 @@ export const PERMISSION_GROUPS: { title: string; keys: PermissionKey[] }[] = [
   { title: "الصور", keys: ["image_suggestions_view", "bulk_image_upload"] },
   { title: "Excel", keys: ["excel_export", "excel_import"] },
   { title: "التحديث", keys: ["source_update"] },
-  { title: "الإدارة", keys: ["users_manage"] },
+  { title: "الإدارة", keys: ["users_manage", "storage_manage"] },
 ];
 
 export function isPermissionKey(value: string): value is PermissionKey {
