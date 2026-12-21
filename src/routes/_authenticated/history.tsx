@@ -220,7 +220,7 @@ function HistoryPage() {
           {/* Item list */}
           <section className="lg:col-span-1 bg-card border border-border rounded-xl p-4">
             <div className="flex items-center gap-2 mb-3">
-              <HistoryIcon className="w-5 h-5 text-indigo-600" />
+              <HistoryIcon className="w-5 h-5 text-primary" />
               <h2 className="font-bold">الأصناف ({filteredList.length})</h2>
             </div>
             <div className="relative mb-3">
@@ -244,7 +244,7 @@ function HistoryPage() {
                   <button
                     key={it.code}
                     onClick={() => setSelected(it.code)}
-                    className={`w-full text-right p-2 rounded-lg border transition ${selected === it.code ? "bg-indigo-50 dark:bg-indigo-900/30 border-indigo-500" : "border-border hover:bg-muted"}`}
+                    className={`w-full text-right p-2 rounded-lg border transition ${selected === it.code ? "bg-accent border-primary text-accent-foreground" : "border-border hover:bg-muted"}`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex-1 min-w-0">
@@ -291,23 +291,23 @@ function HistoryPage() {
                 </div>
 
                 <div className="grid grid-cols-3 gap-2 mb-4">
-                  <div className="p-3 rounded-lg bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800">
-                    <div className="flex items-center gap-1 text-green-700 dark:text-green-300 text-xs mb-1">
+                  <div className="p-3 rounded-lg bg-success/10 border border-success/30">
+                    <div className="flex items-center gap-1 text-success text-xs mb-1">
                       <TrendingUp className="w-3 h-3" /> موردة
                     </div>
-                    <p className="font-bold text-green-700 dark:text-green-300">{detail.supplied.toLocaleString()}</p>
+                    <p className="font-bold text-success">{detail.supplied.toLocaleString()}</p>
                   </div>
-                  <div className="p-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
-                    <div className="flex items-center gap-1 text-red-700 dark:text-red-300 text-xs mb-1">
+                  <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/30">
+                    <div className="flex items-center gap-1 text-destructive text-xs mb-1">
                       <TrendingDown className="w-3 h-3" /> مصروفة
                     </div>
-                    <p className="font-bold text-red-700 dark:text-red-300">{detail.withdrawn.toLocaleString()}</p>
+                    <p className="font-bold text-destructive">{detail.withdrawn.toLocaleString()}</p>
                   </div>
-                  <div className="p-3 rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800">
-                    <div className="flex items-center gap-1 text-blue-700 dark:text-blue-300 text-xs mb-1">
+                  <div className="p-3 rounded-lg bg-info/10 border border-info/30">
+                    <div className="flex items-center gap-1 text-info text-xs mb-1">
                       <Package className="w-3 h-3" /> المتبقي
                     </div>
-                    <p className="font-bold text-blue-700 dark:text-blue-300">{detail.remaining.toLocaleString()}</p>
+                    <p className="font-bold text-info">{detail.remaining.toLocaleString()}</p>
                   </div>
                 </div>
 
@@ -327,12 +327,12 @@ function HistoryPage() {
                           <td className="p-2"><Calendar className="w-3 h-3 inline ml-1 text-muted-foreground" />{m.posting_date}</td>
                           <td className="p-2">
                             {m.quantity > 0 ? (
-                              <span className="px-2 py-0.5 rounded-full text-xs bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300">توريد</span>
+                              <span className="px-2 py-0.5 rounded-full text-xs bg-success/15 text-success">توريد</span>
                             ) : (
-                              <span className="px-2 py-0.5 rounded-full text-xs bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300">صرف</span>
+                              <span className="px-2 py-0.5 rounded-full text-xs bg-destructive/15 text-destructive">صرف</span>
                             )}
                           </td>
-                          <td className={`p-2 font-mono font-bold ${m.quantity > 0 ? "text-green-600" : "text-red-600"}`}>{m.quantity.toLocaleString()}</td>
+                          <td className={`p-2 font-mono font-bold ${m.quantity > 0 ? "text-success" : "text-destructive"}`}>{m.quantity.toLocaleString()}</td>
                           <td className="p-2 font-mono">{m.amount.toLocaleString()}</td>
                         </tr>
                       ))}

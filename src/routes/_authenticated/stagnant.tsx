@@ -642,16 +642,16 @@ function StagnantContent() {
 
   const bucketLabel = (b: StagnantRow["bucket"]) => b === "year" ? "أكثر من سنة" : b === "6m" ? "أكثر من 6 أشهر" : b === "3m" ? "أكثر من 3 أشهر" : "نشط";
   const bucketClass = (b: StagnantRow["bucket"]) => b === "year"
-    ? "bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300"
-    : b === "6m" ? "bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300"
-    : b === "3m" ? "bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300"
-    : "bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300";
+    ? "bg-destructive/15 text-destructive"
+    : b === "6m" ? "bg-warning/20 text-warning"
+    : b === "3m" ? "bg-warning/10 text-warning"
+    : "bg-success/15 text-success";
 
   const actionClass = (a: Plan["action3"]) => a === "شراء"
-    ? "bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300"
-    : a === "راكد" ? "bg-gray-200 dark:bg-gray-800 text-gray-700 dark:text-gray-300"
-    : a === "فائض" ? "bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300"
-    : "bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300";
+    ? "bg-destructive/15 text-destructive"
+    : a === "راكد" ? "bg-muted text-muted-foreground"
+    : a === "فائض" ? "bg-info/15 text-info"
+    : "bg-success/15 text-success";
 
   if (loading) {
     return <div className="min-h-screen flex items-center justify-center bg-background">
@@ -758,13 +758,13 @@ function StagnantContent() {
         {/* Stats */}
         <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-8 gap-3 sm:gap-4 mb-6">
           <StatCard icon={Package} label="إجمالي الأصناف" value={fmtNum(stats.total)} color="text-primary" />
-          <StatCard icon={TrendingUp} label="قيمة الموردة" value={fmtMoney(stats.suppliedValue)} color="text-blue-600" />
-          <StatCard icon={TrendingDown} label="قيمة المسحوبة" value={fmtMoney(stats.withdrawnValue)} color="text-purple-600" />
-          <StatCard icon={DollarSign} label="قيمة المتبقي" value={fmtMoney(stats.totalValue)} color="text-green-600" />
-          <StatCard icon={Package} label="كمية المتبقي" value={fmtNum(stats.totalRemaining)} color="text-cyan-600" />
-          <StatCard icon={Calendar} label="ركود > 3 أشهر" value={fmtNum(stats.c3)} color="text-amber-600" onClick={() => setBucketFilter(bucketFilter === "3m" ? "all" : "3m")} active={bucketFilter === "3m"} />
-          <StatCard icon={Calendar} label="ركود > 6 أشهر" value={fmtNum(stats.c6)} color="text-orange-600" onClick={() => setBucketFilter(bucketFilter === "6m" ? "all" : "6m")} active={bucketFilter === "6m"} />
-          <StatCard icon={AlertTriangle} label="ركود > سنة" value={fmtNum(stats.cy)} color="text-red-600" onClick={() => setBucketFilter(bucketFilter === "year" ? "all" : "year")} active={bucketFilter === "year"} />
+          <StatCard icon={TrendingUp} label="قيمة الموردة" value={fmtMoney(stats.suppliedValue)} color="text-info" />
+          <StatCard icon={TrendingDown} label="قيمة المسحوبة" value={fmtMoney(stats.withdrawnValue)} color="text-primary" />
+          <StatCard icon={DollarSign} label="قيمة المتبقي" value={fmtMoney(stats.totalValue)} color="text-success" />
+          <StatCard icon={Package} label="كمية المتبقي" value={fmtNum(stats.totalRemaining)} color="text-info" />
+          <StatCard icon={Calendar} label="ركود > 3 أشهر" value={fmtNum(stats.c3)} color="text-warning" onClick={() => setBucketFilter(bucketFilter === "3m" ? "all" : "3m")} active={bucketFilter === "3m"} />
+          <StatCard icon={Calendar} label="ركود > 6 أشهر" value={fmtNum(stats.c6)} color="text-warning" onClick={() => setBucketFilter(bucketFilter === "6m" ? "all" : "6m")} active={bucketFilter === "6m"} />
+          <StatCard icon={AlertTriangle} label="ركود > سنة" value={fmtNum(stats.cy)} color="text-destructive" onClick={() => setBucketFilter(bucketFilter === "year" ? "all" : "year")} active={bucketFilter === "year"} />
         </div>
 
         {/* Filters */}
@@ -811,14 +811,14 @@ function StagnantContent() {
               <section key={year} className="mb-8">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <h2 className="text-lg sm:text-xl font-bold flex items-center gap-2">
-                    <Calendar className="w-5 h-5 text-orange-600" />
+                    <Calendar className="w-5 h-5 text-warning" />
                     سنة {year}
                     <span className="text-sm font-normal text-muted-foreground">— {list.length} صنف</span>
                   </h2>
                   <div className="text-xs sm:text-sm text-muted-foreground flex flex-wrap gap-3">
-                    <span>الموردة: <b className="text-blue-600">{fmtNum(ySup)}</b> (<b>{fmtMoney(ySupV)}</b>)</span>
-                    <span>المسحوبة: <b className="text-purple-600">{fmtNum(yWith)}</b> (<b>{fmtMoney(yWithV)}</b>)</span>
-                    <span>المتبقي: <b className="text-cyan-600">{fmtNum(yRem)}</b> (<b className="text-green-600">{fmtMoney(yVal)}</b>)</span>
+                    <span>الموردة: <b className="text-info">{fmtNum(ySup)}</b> (<b>{fmtMoney(ySupV)}</b>)</span>
+                    <span>المسحوبة: <b className="text-primary">{fmtNum(yWith)}</b> (<b>{fmtMoney(yWithV)}</b>)</span>
+                    <span>المتبقي: <b className="text-info">{fmtNum(yRem)}</b> (<b className="text-success">{fmtMoney(yVal)}</b>)</span>
                   </div>
                 </div>
                 <div className="bg-card border border-border rounded-xl overflow-hidden shadow-sm">
@@ -844,12 +844,12 @@ function StagnantContent() {
                           <tr key={`${r.material_number}-${r.year}-${idx}`} className="border-t border-border hover:bg-muted/40">
                             <td className="px-3 py-2.5 font-mono text-xs">{r.material_number}</td>
                             <td className="px-3 py-2.5 text-xs whitespace-normal break-words min-w-[260px]">{r.material_name || "-"}</td>
-                            <td className="px-3 py-2.5 text-center font-semibold text-blue-600">{fmtNum(r.suppliedQty)}</td>
-                            <td className="px-3 py-2.5 text-center font-semibold text-purple-600">{fmtNum(r.withdrawnQty)}</td>
-                            <td className="px-3 py-2.5 text-center font-bold text-cyan-600">{fmtNum(r.remainingQty)}</td>
-                            <td className="px-3 py-2.5 text-center text-xs text-blue-600">{fmtMoney(r.suppliedValue)}</td>
-                            <td className="px-3 py-2.5 text-center text-xs text-purple-600">{fmtMoney(r.withdrawnValue)}</td>
-                            <td className="px-3 py-2.5 text-center font-semibold text-xs text-green-600">{fmtMoney(r.totalValue)}</td>
+                            <td className="px-3 py-2.5 text-center font-semibold text-info">{fmtNum(r.suppliedQty)}</td>
+                            <td className="px-3 py-2.5 text-center font-semibold text-primary">{fmtNum(r.withdrawnQty)}</td>
+                            <td className="px-3 py-2.5 text-center font-bold text-info">{fmtNum(r.remainingQty)}</td>
+                            <td className="px-3 py-2.5 text-center text-xs text-info">{fmtMoney(r.suppliedValue)}</td>
+                            <td className="px-3 py-2.5 text-center text-xs text-primary">{fmtMoney(r.withdrawnValue)}</td>
+                            <td className="px-3 py-2.5 text-center font-semibold text-xs text-success">{fmtMoney(r.totalValue)}</td>
                             <td className="px-3 py-2.5 text-xs text-muted-foreground whitespace-nowrap" dir="ltr">{fmtDate(r.lastIn)}</td>
                             <td className="px-3 py-2.5 text-xs text-muted-foreground whitespace-nowrap" dir="ltr">{fmtDate(r.lastOut)}</td>
                             <td className="px-3 py-2.5 text-center">
@@ -943,12 +943,12 @@ function DashboardView({ bucketDist, monthlyFlow, top10, stats, fmtNum, fmtMoney
         </ResponsiveContainer>
       </ChartCard>
 
-      <div className="bg-gradient-to-br from-orange-50 to-red-50 dark:from-orange-950/30 dark:to-red-950/30 border border-orange-200 dark:border-orange-900 rounded-xl p-6">
-        <h3 className="font-bold text-lg mb-3 flex items-center gap-2"><AlertTriangle className="w-5 h-5 text-orange-600" /> ملخص تنفيذي</h3>
+      <div className="bg-gradient-to-br from-warning/10 to-destructive/10 border border-warning/35 rounded-xl p-6">
+        <h3 className="font-bold text-lg mb-3 flex items-center gap-2"><AlertTriangle className="w-5 h-5 text-warning" /> ملخص تنفيذي</h3>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
-          <div><span className="text-muted-foreground">إجمالي القيمة المجمّدة:</span> <b className="text-red-600 text-lg">{fmtMoney(stats.totalValue)}</b></div>
-          <div><span className="text-muted-foreground">نسبة الصرف من الموردة:</span> <b className="text-purple-600 text-lg">{stats.totalSupplied > 0 ? ((stats.totalWithdrawn / stats.totalSupplied) * 100).toFixed(1) : 0}%</b></div>
-          <div><span className="text-muted-foreground">نسبة الركود ({">"} سنة):</span> <b className="text-red-600 text-lg">{stats.total > 0 ? ((stats.cy / stats.total) * 100).toFixed(1) : 0}%</b></div>
+          <div><span className="text-muted-foreground">إجمالي القيمة المجمّدة:</span> <b className="text-destructive text-lg">{fmtMoney(stats.totalValue)}</b></div>
+          <div><span className="text-muted-foreground">نسبة الصرف من الموردة:</span> <b className="text-primary text-lg">{stats.totalSupplied > 0 ? ((stats.totalWithdrawn / stats.totalSupplied) * 100).toFixed(1) : 0}%</b></div>
+          <div><span className="text-muted-foreground">نسبة الركود ({">"} سنة):</span> <b className="text-destructive text-lg">{stats.total > 0 ? ((stats.cy / stats.total) * 100).toFixed(1) : 0}%</b></div>
         </div>
       </div>
     </div>
@@ -983,17 +983,17 @@ function PlanningView({ plans, planStats, fmtNum, fmtMoney, actionClass }: any) 
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="bg-card border border-border rounded-xl p-5">
-          <div className="flex items-center gap-2 mb-2"><Calendar className="w-5 h-5 text-amber-600" /><h4 className="font-bold">خطة 3 أشهر</h4></div>
+          <div className="flex items-center gap-2 mb-2"><Calendar className="w-5 h-5 text-warning" /><h4 className="font-bold">خطة 3 أشهر</h4></div>
           <div className="grid grid-cols-2 gap-3 mt-3">
-            <div><div className="text-xs text-muted-foreground">إجمالي الاحتياج</div><div className="text-2xl font-bold text-amber-600">{fmtNum(planStats.toBuy3)}</div></div>
-            <div><div className="text-xs text-muted-foreground">قيمة الاحتياج</div><div className="text-2xl font-bold text-amber-600">{fmtMoney(planStats.needValue3)}</div></div>
+            <div><div className="text-xs text-muted-foreground">إجمالي الاحتياج</div><div className="text-2xl font-bold text-warning">{fmtNum(planStats.toBuy3)}</div></div>
+            <div><div className="text-xs text-muted-foreground">قيمة الاحتياج</div><div className="text-2xl font-bold text-warning">{fmtMoney(planStats.needValue3)}</div></div>
           </div>
         </div>
         <div className="bg-card border border-border rounded-xl p-5">
-          <div className="flex items-center gap-2 mb-2"><Calendar className="w-5 h-5 text-orange-600" /><h4 className="font-bold">خطة 6 أشهر</h4></div>
+          <div className="flex items-center gap-2 mb-2"><Calendar className="w-5 h-5 text-warning" /><h4 className="font-bold">خطة 6 أشهر</h4></div>
           <div className="grid grid-cols-2 gap-3 mt-3">
-            <div><div className="text-xs text-muted-foreground">إجمالي الاحتياج</div><div className="text-2xl font-bold text-orange-600">{fmtNum(planStats.toBuy6)}</div></div>
-            <div><div className="text-xs text-muted-foreground">قيمة الاحتياج</div><div className="text-2xl font-bold text-orange-600">{fmtMoney(planStats.needValue6)}</div></div>
+            <div><div className="text-xs text-muted-foreground">إجمالي الاحتياج</div><div className="text-2xl font-bold text-warning">{fmtNum(planStats.toBuy6)}</div></div>
+            <div><div className="text-xs text-muted-foreground">قيمة الاحتياج</div><div className="text-2xl font-bold text-warning">{fmtMoney(planStats.needValue6)}</div></div>
           </div>
         </div>
       </div>
@@ -1022,12 +1022,12 @@ function PlanningView({ plans, planStats, fmtNum, fmtMoney, actionClass }: any) 
                 <tr key={`${p.material_number}-${idx}`} className="border-t border-border hover:bg-muted/40">
                   <td className="px-3 py-2.5 font-mono text-xs">{p.material_number}</td>
                   <td className="px-3 py-2.5 text-xs whitespace-normal break-words min-w-[260px]">{p.material_name || "-"}</td>
-                  <td className="px-3 py-2.5 text-center font-bold text-cyan-600">{fmtNum(p.remainingQty)}</td>
-                  <td className="px-3 py-2.5 text-center text-xs text-green-600 font-semibold">{fmtMoney(p.remainingValue)}</td>
+                  <td className="px-3 py-2.5 text-center font-bold text-info">{fmtNum(p.remainingQty)}</td>
+                  <td className="px-3 py-2.5 text-center text-xs text-success font-semibold">{fmtMoney(p.remainingValue)}</td>
                   <td className="px-3 py-2.5 text-center text-xs">{fmtNum(p.monthlyRate)}</td>
                   <td className="px-3 py-2.5 text-center text-xs font-semibold">{isFinite(p.monthsCoverage) ? p.monthsCoverage.toFixed(1) : "∞"}</td>
-                  <td className="px-3 py-2.5 text-center text-xs font-bold text-amber-600">{p.need3m > 0 ? fmtNum(p.need3m) : "-"}</td>
-                  <td className="px-3 py-2.5 text-center text-xs font-bold text-orange-600">{p.need6m > 0 ? fmtNum(p.need6m) : "-"}</td>
+                  <td className="px-3 py-2.5 text-center text-xs font-bold text-warning">{p.need3m > 0 ? fmtNum(p.need3m) : "-"}</td>
+                  <td className="px-3 py-2.5 text-center text-xs font-bold text-warning">{p.need6m > 0 ? fmtNum(p.need6m) : "-"}</td>
                   <td className="px-3 py-2.5 text-center">
                     <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-bold ${actionClass(p.action3)}`}>{p.action3}</span>
                   </td>

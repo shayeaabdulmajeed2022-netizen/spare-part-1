@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Loader2, LogIn, Package, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/lib/department-client";
+import { ThemeSwitcherButton } from "@/components/parts/ThemeSwitcher";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -100,7 +101,10 @@ function AuthPage() {
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background via-background to-primary/5 px-4">
+    <main className="relative min-h-screen flex items-center justify-center bg-gradient-to-br from-background via-background to-primary/5 px-4">
+      <div className="absolute top-4 end-4">
+        <ThemeSwitcherButton showSettingsLink={false} />
+      </div>
       <div className="w-full max-w-md bg-card border border-border rounded-2xl shadow-2xl p-8">
         <div className="flex flex-col items-center text-center mb-6">
           <div className="p-3 rounded-2xl bg-gradient-to-br from-primary to-primary/70 shadow-lg mb-3">

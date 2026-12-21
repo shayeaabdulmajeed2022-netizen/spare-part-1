@@ -311,9 +311,9 @@ th{background:#f1f5f9}tr:nth-child(even) td{background:#fafafa}</style></head><b
           {[
             { label: "إجمالي الإشعارات", v: stats.total, cls: "border-border", onClick: () => setType("all") },
             { label: "غير مقروء", v: stats.unread, cls: "border-primary/40", onClick: () => setOnlyUnread((x) => !x) },
-            { label: "زيادة", v: stats.inc, cls: "border-emerald-500/40", onClick: () => setType("increase") },
-            { label: "نقص", v: stats.dec, cls: "border-orange-500/40", onClick: () => setType("decrease") },
-            { label: "نفاد", v: stats.out, cls: "border-red-500/40", onClick: () => setType("out_of_stock") },
+            { label: "زيادة", v: stats.inc, cls: "border-success/40", onClick: () => setType("increase") },
+            { label: "نقص", v: stats.dec, cls: "border-warning/40", onClick: () => setType("decrease") },
+            { label: "نفاد", v: stats.out, cls: "border-destructive/40", onClick: () => setType("out_of_stock") },
           ].map((s) => (
             <button key={s.label} onClick={s.onClick} className={`text-right bg-card border ${s.cls} rounded-xl p-4 hover:shadow-md transition-shadow`}>
               <div className="text-xs text-muted-foreground">{s.label}</div>
@@ -367,10 +367,10 @@ th{background:#f1f5f9}tr:nth-child(even) td{background:#fafafa}</style></head><b
               غير المقروءة فقط
             </label>
             <div className="ms-auto flex gap-2">
-              <button onClick={doExcel} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:opacity-90">
+              <button onClick={doExcel} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-success text-success-foreground text-sm font-semibold hover:opacity-90">
                 <Download className="w-4 h-4" /> Excel
               </button>
-              <button onClick={doPdf} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-rose-600 text-white text-sm font-semibold hover:opacity-90">
+              <button onClick={doPdf} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-destructive text-destructive-foreground text-sm font-semibold hover:opacity-90">
                 <FileText className="w-4 h-4" /> PDF
               </button>
             </div>
@@ -429,7 +429,7 @@ th{background:#f1f5f9}tr:nth-child(even) td{background:#fafafa}</style></head><b
                           <Hash className="w-3 h-3 text-muted-foreground" />
                           <span className="font-mono text-foreground" dir="ltr">{n.material_number}</span>
                         </span>
-                        <span className="inline-flex items-center gap-1 rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-2 py-0.5 text-[11px] text-indigo-600 dark:text-indigo-400">
+                        <span className="inline-flex items-center gap-1 rounded-lg border border-primary/30 bg-primary/10 px-2 py-0.5 text-[11px] text-primary">
                           <Factory className="w-3 h-3" />
                           <span className="opacity-80">الرقم المصنعي:</span>
                           <span className="font-mono font-bold" dir="ltr">{meta?.manufacturer_number || "—"}</span>
@@ -439,7 +439,7 @@ th{background:#f1f5f9}tr:nth-child(even) td{background:#fafafa}</style></head><b
                       <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-[11px] text-muted-foreground">
                         <span>السابقة: <b className="text-foreground">{n.quantity_before}</b></span>
                         <span>الحالية: <b className="text-foreground">{n.quantity_after}</b></span>
-                        <span>التغيير: <b className={n.change > 0 ? "text-emerald-600" : "text-orange-600"} dir="ltr">{n.change > 0 ? `+${n.change}` : n.change}</b></span>
+                        <span>التغيير: <b className={n.change > 0 ? "text-success" : "text-warning"} dir="ltr">{n.change > 0 ? `+${n.change}` : n.change}</b></span>
                         <span>المستخدم: <b className="text-foreground">{n.actor ?? "النظام"}</b></span>
                         <span dir="ltr">{formatDateTime(n.created_at)}</span>
                       </div>

@@ -1,13 +1,14 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Package, FileText, Moon, Sun, ChevronDown, Menu, AlertTriangle, History, Sparkles, TrendingDown, Activity, Bell, Users, HardDrive, LogOut, ScanSearch, Camera, X, Globe, MoreHorizontal, ShoppingBag } from "lucide-react";
+import { Package, FileText, ChevronDown, Menu, AlertTriangle, History, Sparkles, TrendingDown, Activity, Bell, Users, HardDrive, LogOut, ScanSearch, Camera, X, Globe, MoreHorizontal, ShoppingBag, Settings } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { NotificationBell } from "@/components/parts/NotificationBell";
 import { OfflineIndicator } from "@/components/parts/OfflineIndicator";
+import { ThemeSwitcherButton } from "@/components/parts/ThemeSwitcher";
 import { useAuth } from "@/lib/auth-context";
 import type { PermissionKey } from "@/lib/permissions";
 
-const NAV: { to: string; label: string; english: string; icon: React.ComponentType<{ className?: string }>; permission: PermissionKey }[] = [
+const NAV: { to: string; label: string; english: string; icon: React.ComponentType<{ className?: string }>; permission?: PermissionKey }[] = [
   { to: "/", label: "المواد", english: "Materials", icon: Package, permission: "materials_view" },
   { to: "/visual-search", label: "البحث الذكي بالصورة", english: "Visual search", icon: ScanSearch, permission: "visual_search_view" },
   { to: "/indents", label: "الإندنتات", english: "Indents", icon: FileText, permission: "indents_view" },
@@ -20,6 +21,7 @@ const NAV: { to: string; label: string; english: string; icon: React.ComponentTy
   { to: "/auto-images", label: "اقتراح صور للأصناف", english: "Image suggestions", icon: Sparkles, permission: "image_suggestions_view" },
   { to: "/users", label: "إدارة المستخدمين", english: "Users", icon: Users, permission: "users_manage" },
   { to: "/storage", label: "قسم التخزين", english: "Storage", icon: HardDrive, permission: "storage_manage" },
+  { to: "/settings", label: "الإعدادات والمظهر", english: "Settings & themes", icon: Settings },
 ];
 
 export type HeaderAction = {
@@ -40,18 +42,19 @@ export function AppHeader({ title, subtitle, actions = [] }: {
 }) {
   const { can, profile, signOut } = useAuth();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const visibleNav = NAV.filter((n) => can(n.permission));
+  const visibleNav = NAV.filter((n) => !n.permission || can(n.permission));
   const visibleActions = actions.filter((a) => !a.permission || can(a.permission));
   const translatedTitle = NAV.find((n) => n.to === pathname)?.english ?? title;
-  const [dark, setDark] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
   const [english, setEnglish] = useState(false);
   const actionsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setDark(document.documentElement.classList.contains("dark"));
-    setEnglish(document.documentElement.lang === "en");
+    const syncLang = () => setEnglish(document.documentElement.lang === "en");
+    syncLang();
+    window.addEventListener("app-language-change", syncLang);
+    return () => window.removeEventListener("app-language-change", syncLang);
   }, []);
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
@@ -68,18 +71,13 @@ export function AppHeader({ title, subtitle, actions = [] }: {
     return () => { document.body.style.overflow = ""; };
   }, [drawerOpen]);
 
-  const toggleTheme = () => {
-    const next = !dark;
-    setDark(next);
-    document.documentElement.classList.toggle("dark", next);
-    try { localStorage.setItem("theme", next ? "dark" : "light"); } catch {}
-  };
   const toggleLanguage = () => {
     const next = !english;
     setEnglish(next);
     document.documentElement.lang = next ? "en" : "ar";
     document.documentElement.dir = next ? "ltr" : "rtl";
-    try { localStorage.setItem("app-language", next ? "en" : "ar"); } catch {}
+    try { localStorage.setItem("app-language", next ? "en" : "ar"); } catch { /* Optional preference */ }
+    window.dispatchEvent(new Event("app-language-change"));
   };
 
   const sidebar = (
@@ -139,7 +137,7 @@ export function AppHeader({ title, subtitle, actions = [] }: {
               </div>}
             </div>}
             <Button variant="ghost" size="icon" className="shrink-0" onClick={toggleLanguage} aria-label={english ? "Switch to Arabic" : "Switch to English"} title={english ? "العربية" : "English"}><Globe /></Button>
-            <Button variant="ghost" size="icon" className="shrink-0" onClick={toggleTheme} aria-label={english ? "Toggle color theme" : "تبديل الوضع الليلي"} title={english ? "Toggle color theme" : "تبديل الوضع الليلي"}>{dark ? <Sun /> : <Moon />}</Button>
+            <ThemeSwitcherButton english={english} />
           </div>
         </div>
       </header>

@@ -174,7 +174,7 @@ function VisualSearchPage() {
           <div className="flex flex-col lg:flex-row gap-6">
             <div className="flex-1 space-y-4">
               <div className="flex items-center gap-2 text-foreground">
-                <ScanSearch className="w-5 h-5 text-indigo-500" />
+                <ScanSearch className="w-5 h-5 text-primary" />
                 <h2 className="text-lg font-bold">ابحث عن قطعة بالصورة</h2>
               </div>
               <p className="text-sm text-muted-foreground leading-6">
@@ -186,7 +186,7 @@ function VisualSearchPage() {
                   type="button"
                   onClick={() => cameraRef.current?.click()}
                   disabled={loading}
-                  className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow hover:bg-indigo-700 disabled:opacity-60"
+                  className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow hover:bg-primary/90 disabled:opacity-60"
                 >
                   <Camera className="w-4 h-4" /> التقاط صورة
                 </button>
@@ -234,7 +234,7 @@ function VisualSearchPage() {
               {data && (
                 <div className="rounded-xl bg-muted/50 border border-border p-4 text-sm space-y-1">
                   <div className="font-semibold text-foreground">النص المقروء من الصورة (OCR)</div>
-                  <div className="font-mono text-indigo-600 dark:text-indigo-400 break-all" dir="ltr">
+                  <div className="font-mono text-primary break-all" dir="ltr">
                     {data.ocrText || "— لا يوجد نص واضح —"}
                   </div>
                   {data.visualDescription && (
@@ -261,7 +261,7 @@ function VisualSearchPage() {
 
         {loading && (
           <div className="bg-card border border-border rounded-2xl p-10 text-center">
-            <Loader2 className="w-8 h-8 animate-spin text-indigo-500 mx-auto" />
+            <Loader2 className="w-8 h-8 animate-spin text-primary mx-auto" />
             <p className="mt-3 text-sm font-semibold text-foreground">{stage || "جاري تحليل الصورة..."}</p>
             <p className="mt-1 text-xs text-muted-foreground">الشكل والأبعاد أولاً، ثم النص — واختلاف اللون لا يمنع التطابق</p>
           </div>
@@ -284,7 +284,7 @@ function VisualSearchPage() {
                   <button
                     type="button"
                     onClick={() => setSelected(r)}
-                    className="w-full text-right bg-card border border-border rounded-2xl p-4 shadow-sm hover:shadow-md hover:border-indigo-400 transition flex items-center gap-4"
+                    className="w-full text-right bg-card border border-border rounded-2xl p-4 shadow-sm hover:shadow-md hover:border-primary/60 transition flex items-center gap-4"
                   >
                     <span className="w-8 h-8 shrink-0 rounded-lg bg-muted flex items-center justify-center text-sm font-bold text-muted-foreground">
                       {idx + 1}
@@ -315,7 +315,7 @@ function VisualSearchPage() {
                           </span>
                         ))}
                         {r.imageScore !== null && (
-                          <span className="text-[11px] rounded-full bg-indigo-500/10 px-2 py-0.5 text-indigo-600 dark:text-indigo-400">
+                          <span className="text-[11px] rounded-full bg-primary/10 px-2 py-0.5 text-primary">
                             تشابه صورة {pct(r.imageScore)}
                           </span>
                         )}
@@ -381,7 +381,7 @@ function VisualSearchPage() {
                     <Package className="w-4 h-4 mt-0.5 text-muted-foreground" />
                     <div>
                       <dt className="text-xs text-muted-foreground">الكمية الحالية</dt>
-                      <dd className={`font-bold ${selected.quantity > 0 ? "text-emerald-600" : "text-destructive"}`}>{selected.quantity}</dd>
+                      <dd className={`font-bold ${selected.quantity > 0 ? "text-success" : "text-destructive"}`}>{selected.quantity}</dd>
                     </div>
                   </div>
                   <div className="flex items-start gap-2">
@@ -401,11 +401,11 @@ function VisualSearchPage() {
 
               <div className="rounded-xl border border-border p-4">
                 <div className="flex items-center gap-2 text-sm font-semibold text-foreground mb-2">
-                  <Activity className="w-4 h-4 text-indigo-500" /> آخر حركة
+                  <Activity className="w-4 h-4 text-primary" /> آخر حركة
                 </div>
                 {selected.lastMovement ? (
                   <div className="flex flex-wrap items-center gap-3 text-sm">
-                    <span className={`inline-flex items-center gap-1 font-bold ${selected.lastMovement.change > 0 ? "text-emerald-600" : "text-destructive"}`}>
+                    <span className={`inline-flex items-center gap-1 font-bold ${selected.lastMovement.change > 0 ? "text-success" : "text-destructive"}`}>
                       {selected.lastMovement.change > 0 ? <ArrowUpRight className="w-4 h-4" /> : <ArrowDownRight className="w-4 h-4" />}
                       {selected.lastMovement.change > 0 ? "+" : ""}{selected.lastMovement.change}
                     </span>

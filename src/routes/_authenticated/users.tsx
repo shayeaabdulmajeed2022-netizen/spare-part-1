@@ -213,7 +213,7 @@ function UsersPage() {
                     <div className="flex items-center gap-2">
                       <h3 className="font-bold text-foreground">{u.username}</h3>
                       {u.is_super_admin && (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-lg bg-success/10 text-success border border-success/30">
                           <ShieldCheck className="w-3 h-3" /> Super Admin
                         </span>
                       )}

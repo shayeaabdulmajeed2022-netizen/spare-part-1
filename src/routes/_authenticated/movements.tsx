@@ -126,13 +126,13 @@ function MovementsPage() {
 
       <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {focused && (
-          <div className="mb-4 flex items-center justify-between bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800 rounded-xl px-4 py-3">
+          <div className="mb-4 flex items-center justify-between bg-accent border border-primary/30 rounded-xl px-4 py-3">
             <div className="flex items-center gap-2">
-              <History className="w-5 h-5 text-purple-600" />
+              <History className="w-5 h-5 text-primary" />
               <span className="font-bold text-sm">S.P — سجل صنف واحد:</span>
-              <span className="font-mono text-sm text-purple-700 dark:text-purple-300">{focused}</span>
+              <span className="font-mono text-sm text-accent-foreground">{focused}</span>
             </div>
-            <button onClick={() => setFocused(null)} className="p-1.5 rounded-lg hover:bg-purple-100 dark:hover:bg-purple-900/50">
+            <button onClick={() => setFocused(null)} className="p-1.5 rounded-lg hover:bg-primary/15">
               <X className="w-4 h-4" />
             </button>
           </div>
@@ -167,8 +167,8 @@ function MovementsPage() {
 
         <div className="grid grid-cols-3 gap-3 sm:gap-6 mb-6">
           <Stat label="إجمالي الحركات" value={filtered.length} active={type === "all"} onClick={() => setType("all")} />
-          <Stat label="مجموع الزيادة" value={`+${totals.inc}`} color="text-green-600" active={type === "in"} onClick={() => setType(type === "in" ? "all" : "in")} />
-          <Stat label="مجموع النقص" value={`-${totals.dec}`} color="text-red-600" active={type === "out"} onClick={() => setType(type === "out" ? "all" : "out")} />
+          <Stat label="مجموع الزيادة" value={`+${totals.inc}`} color="text-success" active={type === "in"} onClick={() => setType(type === "in" ? "all" : "in")} />
+          <Stat label="مجموع النقص" value={`-${totals.dec}`} color="text-destructive" active={type === "out"} onClick={() => setType(type === "out" ? "all" : "out")} />
         </div>
 
         {filtered.length === 0 ? (
@@ -200,7 +200,7 @@ function MovementsPage() {
                       <td className="px-3 py-2.5 text-xs line-clamp-1 max-w-[200px]">{nameOf(m) || "-"}</td>
                       <td className="px-3 py-2.5 text-center text-muted-foreground">{m.quantity_before}</td>
                       <td className="px-3 py-2.5 text-center">
-                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold ${m.change > 0 ? "bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300" : "bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300"}`}>
+                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold ${m.change > 0 ? "bg-success/15 text-success" : "bg-destructive/15 text-destructive"}`}>
                           {m.change > 0 ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />}
                           {Math.abs(m.change)}
                         </span>
@@ -211,7 +211,7 @@ function MovementsPage() {
                         {focused !== m.material_number && (
                           <button
                             onClick={() => setFocused(m.material_number)}
-                            className="px-2 py-1 rounded-lg bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 text-[11px] font-bold hover:bg-purple-200"
+                            className="px-2 py-1 rounded-lg bg-accent text-accent-foreground text-[11px] font-bold hover:bg-primary/20"
                             title="عرض سجل هذا الصنف فقط"
                           >
                             S.P

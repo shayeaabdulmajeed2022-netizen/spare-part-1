@@ -217,7 +217,7 @@ function AutoImagesPage() {
                   ) : c.status === "loading" ? (
                     <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
                   ) : c.status === "approved" ? (
-                    <div className="flex flex-col items-center text-emerald-600 dark:text-emerald-400">
+                    <div className="flex flex-col items-center text-success">
                       <Check className="w-10 h-10" />
                       <span className="text-sm font-bold mt-1">تمت الإضافة</span>
                     </div>
@@ -233,8 +233,8 @@ function AutoImagesPage() {
                     <span
                       className={`absolute top-2 right-2 text-[10px] font-bold px-2 py-0.5 rounded-full ${
                         c.source === "web"
-                          ? "bg-emerald-600 text-white"
-                          : "bg-purple-600 text-white"
+                          ? "bg-success text-success-foreground"
+                          : "bg-primary text-primary-foreground"
                       }`}
                       title={c.sourceUrl || undefined}
                     >
@@ -263,14 +263,14 @@ function AutoImagesPage() {
                         </button>
                         <button
                           onClick={() => suggest(idx, "web")}
-                          className="flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-700 dark:text-emerald-400 text-xs font-semibold"
+                          className="flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-success/10 hover:bg-success/20 text-success text-xs font-semibold"
                           title="من الويب"
                         >
                           <Globe className="w-3.5 h-3.5" />
                         </button>
                         <button
                           onClick={() => suggest(idx, "ai")}
-                          className="flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-purple-600/10 hover:bg-purple-600/20 text-purple-700 dark:text-purple-400 text-xs font-semibold"
+                          className="flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary text-xs font-semibold"
                           title="من AI"
                         >
                           <Wand2 className="w-3.5 h-3.5" />
@@ -280,7 +280,7 @@ function AutoImagesPage() {
                       <>
                         <button
                           onClick={() => approve(idx)}
-                          className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+                          className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-success hover:bg-success/90 text-success-foreground text-xs font-semibold"
                         >
                           <Check className="w-3.5 h-3.5" /> موافق
                         </button>
@@ -311,7 +311,7 @@ function AutoImagesPage() {
                         <RefreshCw className="w-3.5 h-3.5" /> إعادة المحاولة
                       </button>
                     ) : c.status === "approved" ? (
-                      <div className="flex-1 text-center text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                      <div className="flex-1 text-center text-xs font-bold text-success">
                         ✓ أضيفت للصنف
                       </div>
                     ) : null}

@@ -460,21 +460,21 @@ function IndentsPage() {
 
         <div className="grid grid-cols-3 gap-3 sm:gap-6 mt-4 sm:mt-6">
           <Stat label="إجمالي" value={indents.length} />
-          <Stat label="بصور" value={indents.filter((i) => imagesFor(i).length > 0).length} color="text-indigo-600" />
-          <Stat label="الكميات" value={indents.reduce((s, i) => s + (i.quantity_no || 0), 0)} color="text-green-600" />
+          <Stat label="بصور" value={indents.filter((i) => imagesFor(i).length > 0).length} color="text-primary" />
+          <Stat label="الكميات" value={indents.reduce((s, i) => s + (i.quantity_no || 0), 0)} color="text-success" />
         </div>
 
         <div className="flex justify-end mt-6 mb-2">
           <div className="inline-flex bg-card border border-border rounded-xl p-1 shadow-sm">
             <button
               onClick={() => setView("grid")}
-              className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold transition ${view === "grid" ? "bg-indigo-600 text-white shadow" : "text-muted-foreground hover:text-foreground"}`}
+              className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold transition ${view === "grid" ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-foreground"}`}
             >
               <LayoutGrid className="w-4 h-4" /> شبكة
             </button>
             <button
               onClick={() => setView("list")}
-              className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold transition ${view === "list" ? "bg-indigo-600 text-white shadow" : "text-muted-foreground hover:text-foreground"}`}
+              className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold transition ${view === "list" ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-foreground"}`}
             >
               <List className="w-4 h-4" /> قائمة
             </button>
@@ -499,18 +499,18 @@ function IndentsPage() {
                     <div className="absolute top-2 right-2 px-2 py-1 bg-black/50 text-white text-xs rounded-full">{imgs.length} صورة</div>
                   </div>
                 ) : (
-                  <div className="h-32 bg-gradient-to-br from-indigo-50 to-indigo-100 dark:from-indigo-950/40 dark:to-indigo-900/20 flex items-center justify-center border-b border-border">
-                    <FileText className="w-10 h-10 text-indigo-400 opacity-60" />
+                  <div className="h-32 bg-gradient-to-br from-primary/10 to-accent/60 flex items-center justify-center border-b border-border">
+                    <FileText className="w-10 h-10 text-primary opacity-60" />
                   </div>
                 )}
                 <div className="p-4 sm:p-5">
                   <div className="flex items-start justify-between mb-3">
                     <div className="flex-1 min-w-0">
-                      <h3 className="text-base font-bold text-indigo-700 dark:text-indigo-300">INDENT: {i.indent_no}</h3>
+                      <h3 className="text-base font-bold text-primary">INDENT: {i.indent_no}</h3>
                       {i.name_of_materials && <p className="text-sm font-semibold mt-1 line-clamp-2">{i.name_of_materials}</p>}
                     </div>
                     {i.status && (
-                      <span className="px-2 py-1 rounded-full text-xs font-semibold flex-shrink-0 mr-2 bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300">{i.status}</span>
+                      <span className="px-2 py-1 rounded-full text-xs font-semibold flex-shrink-0 mr-2 bg-accent text-accent-foreground">{i.status}</span>
                     )}
                   </div>
                   <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs sm:text-sm mb-3">
@@ -521,7 +521,7 @@ function IndentsPage() {
                     {i.pr && <p><span className="font-semibold text-muted-foreground">PR:</span> {i.pr}</p>}
                   </div>
                   {i.description && <p className="text-xs text-muted-foreground line-clamp-2 mb-3"><span className="font-semibold">الوصف:</span> {i.description}</p>}
-                  {i.note && <p className="text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 rounded-lg p-2 mb-3 line-clamp-2"><span className="font-semibold">ملاحظة:</span> {i.note}</p>}
+                  {i.note && <p className="text-xs text-warning bg-warning/10 border border-warning/30 rounded-lg p-2 mb-3 line-clamp-2"><span className="font-semibold">ملاحظة:</span> {i.note}</p>}
                   {supplyOf(i).fresh > 0 ? <div className="mb-3"><ArrivalCard i={i} /></div> : <SupplyLine i={i} />}
                   <div className="flex gap-2">
                     {supplyOf(i).supplied > 0 && (
@@ -574,7 +574,7 @@ function IndentsPage() {
                           <div className="w-12 h-12 rounded-lg bg-muted flex items-center justify-center"><FileText className="w-5 h-5 text-muted-foreground opacity-50" /></div>
                         )}
                       </td>
-                      <td className="px-3 py-2 font-bold text-indigo-700 dark:text-indigo-300 whitespace-nowrap">{i.indent_no}</td>
+                      <td className="px-3 py-2 font-bold text-primary whitespace-nowrap">{i.indent_no}</td>
                       <td className="px-3 py-2 whitespace-nowrap">{i.code || "-"}</td>
                       <td className="px-3 py-2 max-w-[220px] truncate">{i.name_of_materials || "-"}</td>
                       <td className="px-3 py-2 whitespace-nowrap">{formatDate(i.ordered_date)}</td>
@@ -582,7 +582,7 @@ function IndentsPage() {
                       <td className="px-3 py-2">{i.sp || "-"}</td>
                       <td className="px-3 py-2">{i.pr || "-"}</td>
                       <td className="px-3 py-2">
-                        {i.status ? <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 whitespace-nowrap">{i.status}</span> : "-"}
+                        {i.status ? <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-accent text-accent-foreground whitespace-nowrap">{i.status}</span> : "-"}
                       </td>
                       <td className="px-3 py-2">
                         <div className="flex gap-1">
@@ -828,7 +828,7 @@ function NewIndentModal({ onClose, onCreate }: { onClose: () => void; onCreate: 
           <p className="text-xs text-muted-foreground">يمكن رفع الصور بعد إنشاء الإندنت من خلال التحرير.</p>
           <div className="flex gap-3 pt-4">
             <button onClick={onClose} className="flex-1 px-6 py-3 bg-muted text-foreground rounded-xl hover:bg-muted/80 font-semibold">إلغاء</button>
-            <button onClick={() => onCreate(i)} className="flex-1 px-6 py-3 bg-indigo-600 text-white rounded-xl hover:opacity-90 font-semibold">إنشاء</button>
+            <button onClick={() => onCreate(i)} className="flex-1 px-6 py-3 bg-primary text-primary-foreground rounded-xl hover:opacity-90 font-semibold">إنشاء</button>
           </div>
         </div>
       </div>

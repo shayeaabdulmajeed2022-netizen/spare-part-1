@@ -103,7 +103,7 @@ export function NotificationBell() {
       >
         <Bell className="w-5 h-5 text-foreground" />
         {unread > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-red-500 text-white text-[11px] font-bold flex items-center justify-center shadow">
+          <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-destructive text-destructive-foreground text-[11px] font-bold flex items-center justify-center shadow">
             {unread > 99 ? "99+" : unread}
           </span>
         )}
@@ -164,7 +164,7 @@ export function NotificationBell() {
                       <div className="flex flex-wrap items-center gap-1.5 mt-1">
                         <span className="font-mono text-[10px] rounded border border-border bg-muted/60 px-1.5 py-0.5" dir="ltr">{n.material_number}</span>
                         {meta?.manufacturer_number && (
-                          <span className="inline-flex items-center gap-1 rounded border border-indigo-500/30 bg-indigo-500/10 px-1.5 py-0.5 text-[10px] text-indigo-600 dark:text-indigo-400">
+                          <span className="inline-flex items-center gap-1 rounded border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">
                             <Factory className="w-2.5 h-2.5" />
                             <span className="font-mono font-bold" dir="ltr">{meta.manufacturer_number}</span>
                           </span>

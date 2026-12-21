@@ -16,6 +16,7 @@ import {
 import { Toaster } from "@/components/ui/sonner";
 import { SmartAssistant } from "@/components/parts/SmartAssistant";
 import { AuthProvider } from "@/lib/auth-context";
+import { ThemeProvider, useTheme } from "@/lib/theme-context";
 
 import appCss from "../styles.css?url";
 
@@ -91,6 +92,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:card", content: "summary" },
       { name: "twitter:title", content: "إدارة قطع الغيار" },
       { name: "twitter:description", content: "نظام شامل لإدارة المواد والطلبات والإندنتات" },
+      { name: "theme-color", content: "#f4f7f9" },
     ],
     links: [
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
@@ -118,7 +120,7 @@ function RootShell({ children }: { children: React.ReactNode }) {
         <HeadContent />
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var t=localStorage.getItem('theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');var l=localStorage.getItem('app-language');if(l==='en'){document.documentElement.lang='en';document.documentElement.dir='ltr'}}catch(e){}`,
+            __html: `try{var v=['steel-blue','dark-industrial','clean-light','emerald-tech'];var t=localStorage.getItem('app-theme-last')||localStorage.getItem('app-theme-guest');if(!t||v.indexOf(t)===-1){var lg=localStorage.getItem('theme');t=lg==='dark'?'dark-industrial':'steel-blue';}document.documentElement.setAttribute('data-theme',t);document.documentElement.classList.toggle('dark',t==='dark-industrial');var l=localStorage.getItem('app-language');if(l==='en'){document.documentElement.lang='en';document.documentElement.dir='ltr'}}catch(e){}`,
           }}
         />
       </head>
@@ -130,6 +132,11 @@ function RootShell({ children }: { children: React.ReactNode }) {
   );
 }
 
+function ThemedToaster() {
+  const { isDark } = useTheme();
+  return <Toaster position="top-center" theme={isDark ? "dark" : "light"} richColors closeButton />;
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
@@ -138,15 +145,15 @@ function RootComponent() {
     startOfflineQueue();
   }, []);
 
-
-
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <Outlet />
-        <SmartAssistant />
+        <ThemeProvider>
+          <Outlet />
+          <SmartAssistant />
+          <ThemedToaster />
+        </ThemeProvider>
       </AuthProvider>
-      <Toaster position="top-center" richColors closeButton />
     </QueryClientProvider>
   );
 }

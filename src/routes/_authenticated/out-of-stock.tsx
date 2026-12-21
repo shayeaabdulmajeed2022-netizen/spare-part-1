@@ -194,8 +194,8 @@ function OutOfStockPage() {
         </div>
 
         <div className="grid grid-cols-3 gap-3 sm:gap-6 mb-6">
-          <Stat label={tab === "one" ? "كميتها واحد" : "المنتهية"} value={zero.length} color="text-red-600" active={filter === "all"} onClick={() => setFilter("all")} />
-          <Stat label="لها طلب مفتوح" value={withOpen} color="text-amber-600" active={filter === "open"} onClick={() => setFilter("open")} />
+          <Stat label={tab === "one" ? "كميتها واحد" : "المنتهية"} value={zero.length} color="text-destructive" active={filter === "all"} onClick={() => setFilter("all")} />
+          <Stat label="لها طلب مفتوح" value={withOpen} color="text-warning" active={filter === "open"} onClick={() => setFilter("open")} />
           <Stat label="بدون طلب" value={zero.length - withOpen} color="text-muted-foreground" active={filter === "none"} onClick={() => setFilter("none")} />
         </div>
 
@@ -207,7 +207,7 @@ function OutOfStockPage() {
         </div>
         {filtered.length === 0 ? (
           <div className="bg-card border border-border rounded-xl p-12 text-center">
-            <CheckCircle2 className="w-12 h-12 mx-auto text-green-500 mb-2" />
+            <CheckCircle2 className="w-12 h-12 mx-auto text-success mb-2" />
             <p className="text-muted-foreground">{tab === "one" ? "لا توجد أصناف كميتها واحد" : "لا توجد أصناف منتهية"}</p>
           </div>
         ) : (
@@ -218,13 +218,13 @@ function OutOfStockPage() {
               const hasOpen = openOnes.length > 0;
               return (
                 <article key={m.id} className="bg-card rounded-xl shadow-sm border border-border overflow-hidden hover:shadow-lg transition">
-                  <div className="relative h-40 bg-gradient-to-br from-red-50 to-orange-50 dark:from-red-950/30 dark:to-orange-950/20 flex items-center justify-center border-b border-border">
+                  <div className="relative h-40 bg-gradient-to-br from-destructive/10 to-warning/10 flex items-center justify-center border-b border-border">
                     {m.images.length > 0 ? (
                       <img src={imageUrl(m.images[0])} alt={m.name} className="max-w-full max-h-full object-contain p-2" loading="lazy" />
                     ) : (
                       <Package className="w-12 h-12 text-muted-foreground opacity-40" />
                     )}
-                    <span className="absolute top-2 right-2 px-2 py-1 rounded-full text-[10px] font-bold bg-red-600 text-white shadow">{tab === "one" ? "كمية 1" : "منتهية"}</span>
+                    <span className="absolute top-2 right-2 px-2 py-1 rounded-full text-[10px] font-bold bg-destructive text-destructive-foreground shadow">{tab === "one" ? "كمية 1" : "منتهية"}</span>
                   </div>
                   <div className="p-4 sm:p-5">
                     <h3 className="text-base font-bold line-clamp-2">{m.name}</h3>
@@ -233,10 +233,10 @@ function OutOfStockPage() {
                       <Clock className="w-3.5 h-3.5" /> آخر سحب: {lastOut.get(m.material_number.trim()) ?? "غير مسجل في HISTORY"}
                     </p>
 
-                    <div className={`mt-3 rounded-xl p-3 border ${hasOpen ? "bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800" : "bg-muted/40 border-border"}`}>
+                    <div className={`mt-3 rounded-xl p-3 border ${hasOpen ? "bg-warning/10 border-warning/35" : "bg-muted/40 border-border"}`}>
                       <div className="flex items-center gap-2 mb-1">
-                        {hasOpen ? <Clock className="w-4 h-4 text-amber-600" /> : <AlertTriangle className="w-4 h-4 text-muted-foreground" />}
-                        <p className={`text-xs font-bold ${hasOpen ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground"}`}>
+                        {hasOpen ? <Clock className="w-4 h-4 text-warning" /> : <AlertTriangle className="w-4 h-4 text-muted-foreground" />}
+                        <p className={`text-xs font-bold ${hasOpen ? "text-warning" : "text-muted-foreground"}`}>
                           {hasOpen ? `يوجد طلب قيد التنفيذ (${openOnes.length})` : mi.length > 0 ? "الطلبات مغلقة" : "لا يوجد إندنت مرتبط"}
                         </p>
                       </div>

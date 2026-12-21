@@ -989,10 +989,10 @@ function BatchImageModal({ materials, batchImages, setBatchImages, busy, onClose
                   const code = img.name.match(/^([^.-]+)/)?.[1];
                   const mat = materials.find((m) => m.material_number === code);
                   return (
-                    <div key={i} className={`border-2 rounded-lg p-2 ${mat ? "border-green-500 bg-green-500/10" : "border-destructive bg-destructive/10"}`}>
+                    <div key={i} className={`border-2 rounded-lg p-2 ${mat ? "border-success bg-success/10" : "border-destructive bg-destructive/10"}`}>
                       <BatchImagePreview file={img} alt={mat?.name || img.name} />
                       <p className="text-xs mt-1 font-semibold truncate">{code || "?"}</p>
-                      <p className={`text-[10px] truncate ${mat ? "text-green-600" : "text-destructive"}`}>{mat?.name || "لم يتم العثور"}</p>
+                      <p className={`text-[10px] truncate ${mat ? "text-success" : "text-destructive"}`}>{mat?.name || "لم يتم العثور"}</p>
                     </div>
                   );
                 })}
@@ -1056,20 +1056,20 @@ function ArrivalsModal({ items, onClose, onDelete, onKeep }: {
         </div>
         <div className="p-4 sm:p-6 space-y-3">
           {items.map((a) => (
-            <div key={a.indent.id} className="border border-border rounded-xl p-4 bg-gradient-to-br from-amber-50 to-card dark:from-amber-950/30">
+            <div key={a.indent.id} className="border border-border rounded-xl p-4 bg-gradient-to-br from-warning/10 to-card">
               <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
                 <div className="flex-1 min-w-0">
                   <p className="font-bold text-sm sm:text-base">{a.material_name}</p>
                   <p className="text-xs text-muted-foreground">رقم المادة: {a.material_number}</p>
                   <p className="text-xs mt-1">
                     <span className="text-muted-foreground">الكمية: </span>
-                    <span className="font-semibold text-red-600">{a.oldQty}</span>
+                    <span className="font-semibold text-destructive">{a.oldQty}</span>
                     <span className="mx-1">→</span>
-                    <span className="font-semibold text-green-600">{a.newQty}</span>
-                    <span className="mr-2 text-green-700 dark:text-green-400 font-bold">(+{a.newQty - a.oldQty})</span>
+                    <span className="font-semibold text-success">{a.newQty}</span>
+                    <span className="mr-2 text-success font-bold">(+{a.newQty - a.oldQty})</span>
                   </p>
                 </div>
-                <span className="px-3 py-1 rounded-full text-xs font-bold bg-indigo-600 text-white flex-shrink-0">INDENT {a.indent.indent_no}</span>
+                <span className="px-3 py-1 rounded-full text-xs font-bold bg-primary text-primary-foreground flex-shrink-0">INDENT {a.indent.indent_no}</span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] text-muted-foreground mb-3">
                 {a.indent.quantity_no > 0 && <span><b className="text-foreground">الكمية:</b> {a.indent.quantity_no}</span>}
@@ -1078,7 +1078,7 @@ function ArrivalsModal({ items, onClose, onDelete, onKeep }: {
                 {a.indent.status && <span><b className="text-foreground">الحالة:</b> {a.indent.status}</span>}
               </div>
               <div className="flex gap-2">
-                <button onClick={() => onDelete(a.indent.id)} className="flex-1 px-4 py-2 bg-destructive text-white rounded-lg hover:opacity-90 text-sm font-semibold">
+                <button onClick={() => onDelete(a.indent.id)} className="flex-1 px-4 py-2 bg-destructive text-destructive-foreground rounded-lg hover:opacity-90 text-sm font-semibold">
                   تأكيد التوريد (نقل إلى التوريد)
                 </button>
                 <button onClick={() => onKeep(a.indent.id)} className="flex-1 px-4 py-2 bg-muted text-foreground rounded-lg hover:bg-muted/80 text-sm font-semibold">
