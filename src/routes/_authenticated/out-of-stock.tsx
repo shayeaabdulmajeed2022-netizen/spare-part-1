@@ -180,7 +180,7 @@ function OutOfStockPage() {
           ))}
         </div>
         {tab === "orders" ? (
-          <OrdersTab orders={orders} materials={materials} user={userName} onChange={loadOrders} />
+          <OrdersTab orders={orders} materials={materials} indents={indents} user={userName} onChange={loadOrders} />
         ) : (<>
         <div className="relative mb-4">
           <Search className="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
