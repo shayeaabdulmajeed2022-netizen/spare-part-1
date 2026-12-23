@@ -7,7 +7,7 @@ import { cachedRead, type Indent, type Material, imageUrl, listHistoryMovements,
 import { exportToExcel } from "@/lib/export-excel";
 import { toast } from "sonner";
 import { PermissionGate } from "@/components/parts/NoAccess";
-import { OrdersTab, type MaterialOrder } from "@/components/parts/OrdersTab";
+import { OrdersTab, type LocalOrderRef, type MaterialOrder } from "@/components/parts/OrdersTab";
 import { supabase } from "@/lib/department-client";
 import { useAuth } from "@/lib/auth-context";
 import { ShoppingCart } from "lucide-react";
@@ -46,9 +46,11 @@ function OutOfStockPage() {
   const [filter, setFilter] = useState<"all" | "open" | "none">("all");
   const [tab, setTab] = useState<"items" | "one" | "orders">("items");
   const [orders, setOrders] = useState<MaterialOrder[]>([]);
+  const [localOrders, setLocalOrders] = useState<LocalOrderRef[]>([]);
   const [lastOut, setLastOut] = useState<Map<string, string>>(new Map());
   const [sortDir, setSortDir] = useState<"desc" | "asc">("desc");
-  const { profile } = useAuth();
+  const { profile, can } = useAuth();
+  const canLocalOrders = can("local_orders_view");
   const userName = profile?.full_name || profile?.username || "";
 
   async function loadOrders() {
@@ -62,6 +64,45 @@ function OutOfStockPage() {
     } catch {}
   }
   useEffect(() => { loadOrders(); }, []);
+  useEffect(() => {
+    if (!canLocalOrders) {
+      setLocalOrders([]);
+      return;
+    }
+    let active = true;
+    (async () => {
+      try {
+        const rows = await cachedRead<LocalOrderRef>("local_orders", async () => {
+          const all: LocalOrderRef[] = [];
+          for (let from = 0; ; from += 1000) {
+            const { data, error } = await (supabase as unknown as {
+              from: (table: string) => {
+                select: (cols: string) => {
+                  order: (col: string, opts: { ascending: boolean }) => {
+                    range: (from: number, to: number) => Promise<{ data: LocalOrderRef[] | null; error: Error | null }>;
+                  };
+                };
+              };
+            })
+              .from("local_orders")
+              .select("*")
+              .order("id", { ascending: false })
+              .range(from, from + 999);
+            if (error) throw error;
+            all.push(...(data ?? []));
+            if (!data || data.length < 1000) break;
+          }
+          return all;
+        });
+        if (active) setLocalOrders(rows);
+      } catch {
+        if (active) setLocalOrders([]);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [canLocalOrders]);
   const orderedNos = useMemo(() => new Set(orders.map((o) => o.material_number.trim())), [orders]);
 
   async function addToOrders(m: Material) {
@@ -180,7 +221,7 @@ function OutOfStockPage() {
           ))}
         </div>
         {tab === "orders" ? (
-          <OrdersTab orders={orders} materials={materials} indents={indents} user={userName} onChange={loadOrders} />
+          <OrdersTab orders={orders} materials={materials} indents={indents} localOrders={localOrders} user={userName} onChange={loadOrders} />
         ) : (<>
         <div className="relative mb-4">
           <Search className="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />

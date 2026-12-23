@@ -17,6 +17,14 @@ export type MaterialOrder = {
   notes?: string | null;
 };
 
+export type LocalOrderRef = {
+  id: number;
+  purchase_requisition: string | null;
+  purchase_order: string | null;
+  material: string | null;
+  linked_material_number: string | null;
+};
+
 function OrderNote({ o, onSave }: { o: MaterialOrder; onSave: (v: string | null) => void }) {
   const [edit, setEdit] = useState(false);
   const [val, setVal] = useState(o.notes ?? "");
@@ -44,10 +52,11 @@ function OrderNote({ o, onSave }: { o: MaterialOrder; onSave: (v: string | null)
 const fmt = (d?: string | null) =>
   d ? new Date(d).toLocaleString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
 
-export function OrdersTab({ orders, materials, indents = [], user, onChange }: {
+export function OrdersTab({ orders, materials, indents = [], localOrders = [], user, onChange }: {
   orders: MaterialOrder[];
   materials: Material[];
   indents?: Indent[];
+  localOrders?: LocalOrderRef[];
   user: string;
   onChange: () => void;
 }) {
@@ -82,6 +91,34 @@ export function OrdersTab({ orders, materials, indents = [], user, onChange }: {
     }
     return map;
   }, [orders, indents]);
+  const localPrsByOrder = useMemo(() => {
+    const map = new Map<string, { id: number; pr: string; po: string | null }[]>();
+    if (!localOrders.length) return map;
+    for (const o of orders) {
+      const no = o.material_number.trim();
+      if (map.has(no)) continue;
+      const needle = no.toLowerCase();
+      if (!needle) {
+        map.set(no, []);
+        continue;
+      }
+      const seen = new Set<string>();
+      const items: { id: number; pr: string; po: string | null }[] = [];
+      for (const lo of localOrders) {
+        const matKey = (lo.linked_material_number || lo.material || "").trim().toLowerCase();
+        if (matKey !== needle) continue;
+        const pr = (lo.purchase_requisition ?? "").trim();
+        if (!pr) continue;
+        const po = (lo.purchase_order ?? "").trim() || null;
+        const dedupeKey = `${pr}|${po ?? ""}`;
+        if (seen.has(dedupeKey)) continue;
+        seen.add(dedupeKey);
+        items.push({ id: lo.id, pr, po });
+      }
+      map.set(no, items);
+    }
+    return map;
+  }, [orders, localOrders]);
 
   const rows = orders.filter((o) => filter === "all" || o.status === filter);
   const orderedCount = orders.filter((o) => o.status === "ordered").length;
@@ -152,6 +189,7 @@ export function OrdersTab({ orders, materials, indents = [], user, onChange }: {
           {rows.map((o) => {
             const m = byNo.get(o.material_number.trim());
             const linkedIndents = indentsByOrder.get(o.material_number.trim()) ?? [];
+            const linkedPrs = localPrsByOrder.get(o.material_number.trim()) ?? [];
             return (
               <article key={o.id} className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
                 <div className="flex h-52 items-center justify-center border-b border-border bg-muted/40">
@@ -173,24 +211,47 @@ export function OrdersTab({ orders, materials, indents = [], user, onChange }: {
                     {o.status === "ordered" && (<><dt className="text-muted-foreground">تأكيد الطلب</dt><dd>{o.confirmed_by} <span dir="ltr">{fmt(o.confirmed_at)}</span></dd></>)}
                   </dl>
                   {o.status === "not_ordered" && (
-                    <div className={`rounded-lg border p-2.5 text-xs ${linkedIndents.length > 0 ? "border-warning/35 bg-warning/10" : "border-border bg-muted/40"}`}>
-                      <div className="flex items-center gap-1.5 font-bold">
-                        <FileText className={`h-3.5 w-3.5 ${linkedIndents.length > 0 ? "text-warning" : "text-muted-foreground"}`} />
-                        <span className={linkedIndents.length > 0 ? "text-foreground" : "text-muted-foreground"}>
-                          {linkedIndents.length > 0 ? `رقم الإندنت المرتبط (${linkedIndents.length})` : "لا يوجد إندنت مرتبط"}
-                        </span>
+                    <div className="space-y-2">
+                      <div className={`rounded-lg border p-2.5 text-xs ${linkedIndents.length > 0 ? "border-warning/35 bg-warning/10" : "border-border bg-muted/40"}`}>
+                        <div className="flex items-center gap-1.5 font-bold">
+                          <FileText className={`h-3.5 w-3.5 ${linkedIndents.length > 0 ? "text-warning" : "text-muted-foreground"}`} />
+                          <span className={linkedIndents.length > 0 ? "text-foreground" : "text-muted-foreground"}>
+                            {linkedIndents.length > 0 ? `رقم الإندنت المرتبط (${linkedIndents.length})` : "لا يوجد إندنت مرتبط"}
+                          </span>
+                        </div>
+                        {linkedIndents.length > 0 && (
+                          <div className="mt-1.5 space-y-1">
+                            {linkedIndents.slice(0, 3).map((i) => (
+                              <div key={i.id} className="flex items-center justify-between gap-2 rounded bg-card/70 px-2 py-1 text-[11px]">
+                                <span className="font-mono font-semibold text-foreground" dir="ltr">INDENT {i.indent_no}</span>
+                                {i.status && <span className="truncate text-muted-foreground">{i.status}</span>}
+                              </div>
+                            ))}
+                            {linkedIndents.length > 3 && (
+                              <p className="text-center text-[10px] text-muted-foreground">+{linkedIndents.length - 3} أخرى</p>
+                            )}
+                          </div>
+                        )}
                       </div>
-                      {linkedIndents.length > 0 && (
-                        <div className="mt-1.5 space-y-1">
-                          {linkedIndents.slice(0, 3).map((i) => (
-                            <div key={i.id} className="flex items-center justify-between gap-2 rounded bg-card/70 px-2 py-1 text-[11px]">
-                              <span className="font-mono font-semibold text-foreground" dir="ltr">INDENT {i.indent_no}</span>
-                              {i.status && <span className="truncate text-muted-foreground">{i.status}</span>}
-                            </div>
-                          ))}
-                          {linkedIndents.length > 3 && (
-                            <p className="text-center text-[10px] text-muted-foreground">+{linkedIndents.length - 3} أخرى</p>
-                          )}
+                      {linkedPrs.length > 0 && (
+                        <div className="rounded-lg border border-info/35 bg-info/10 p-2.5 text-xs">
+                          <div className="flex items-center gap-1.5 font-bold">
+                            <FileText className="h-3.5 w-3.5 text-info" />
+                            <span className="text-foreground">
+                              الطلبات المحلية — رقم PR ({linkedPrs.length})
+                            </span>
+                          </div>
+                          <div className="mt-1.5 space-y-1">
+                            {linkedPrs.slice(0, 3).map((item) => (
+                              <div key={item.id} className="flex items-center justify-between gap-2 rounded bg-card/70 px-2 py-1 text-[11px]">
+                                <span className="font-mono font-semibold text-foreground" dir="ltr">PR {item.pr}</span>
+                                {item.po && <span className="truncate font-mono text-muted-foreground" dir="ltr">PO {item.po}</span>}
+                              </div>
+                            ))}
+                            {linkedPrs.length > 3 && (
+                              <p className="text-center text-[10px] text-muted-foreground">+{linkedPrs.length - 3} أخرى</p>
+                            )}
+                          </div>
                         </div>
                       )}
                     </div>
